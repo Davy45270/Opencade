@@ -257,3 +257,27 @@ for (const [width, height] of [[390, 664], [360, 430]] as const) for (const zoom
     }, { png: shot.toString('base64'), zones: [{ x: help.x, y: help.y, w: help.w, h: board.y - help.y - 8 }, tip, { x: board.x + board.w + 8, y: board.y, w: Math.max(1, canvas.x + canvas.width - board.x - board.w - 8), h: board.h }] });
     expect.soft(counts, 'pixels de case hors du cadre (ligne d’aide, message, droite)').toEqual([0, 0, 0]);
 });
+
+// Retour du 02/12 (capture d'un téléphone, grille 118) : le bouton du milieu, l'indice, était vide. Un navigateur mobile
+// peut perdre le contenu d'un canevas 2D quand l'onglet passe en arrière-plan ; l'outil et la loupe sont repeints à chaque
+// changement, l'ampoule ne l'était jamais. La perte est simulée en effaçant chaque canevas de la barre : chaque bouton
+// doit encore montrer son icône.
+test('DM-E10 les icônes des boutons survivent à la perte du contenu des canevas (onglet en arrière-plan)', async ({ page }) => {
+    await page.goto('/?test=1#/demineur');
+    await hookReady(page);
+    await page.evaluate(() => { window.__DEMINEUR_TEST__?.loadLevel(117); window.__DEMINEUR_TEST__?.advance(0); });
+    const drawn = () => page.evaluate(() => ['#demineur-tool', '#demineur-hint', '#demineur-zoom'].map(id => {
+        const icon = document.querySelector(`${id} img, ${id} canvas`);
+        if (icon instanceof HTMLImageElement) return icon.complete && icon.naturalWidth > 0 && icon.getBoundingClientRect().width > 0;
+        if (!(icon instanceof HTMLCanvasElement)) return false;
+        const data = icon.getContext('2d')?.getImageData(0, 0, icon.width, icon.height).data ?? [];
+        for (let k = 3; k < data.length; k += 4) if ((data[k] ?? 0) > 0) return true;
+        return false;
+    }));
+    await expect.poll(drawn).toEqual([true, true, true]);
+    await page.evaluate(() => {
+        for (const c of document.querySelectorAll<HTMLCanvasElement>('#touch-controls canvas')) c.getContext('2d')?.clearRect(0, 0, c.width, c.height);
+        document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(await drawn()).toEqual([true, true, true]);
+});

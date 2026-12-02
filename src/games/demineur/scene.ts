@@ -50,6 +50,15 @@ const MOBILE = '(pointer: coarse), (width < 600px)';
 /** Cells smaller than this (world px ≈ CSS px on a 390 px phone) are hard to hit with a finger: the board zooms. */
 export const MIN_TOUCH_CELL = 28;
 export const ZOOM_CELL = 38;
+/** A button icon, painted once at twice its size then kept as an image: a phone browser may drop a 2D canvas's pixels
+ * when the tab goes to the background, and an icon painted only once (the hint bulb) then stayed blank. */
+function iconImage(size: number, paint: (g: ReturnType<typeof canvasGraphics>) => void, className = ''): HTMLImageElement {
+    const c = document.createElement('canvas'); c.width = size * 2; c.height = size * 2;
+    const ctx = c.getContext('2d'); if (ctx) { ctx.scale(2, 2); paint(canvasGraphics(ctx)); }
+    const img = new Image(size * 2, size * 2); img.src = c.toDataURL('image/png'); img.alt = ''; img.draggable = false;
+    img.setAttribute('aria-hidden', 'true'); if (className) img.className = className;
+    return img;
+}
 const LONG_PRESS = 450, DRAG = 10, END_DELAY = 1300;
 interface View { transposed: boolean; cols: number; rows: number; fit: number; zoomable: boolean; zoomed: boolean; cell: number; ox: number; oy: number }
 interface Press { x: number; y: number; at: number; panned: boolean; done: boolean; touch: boolean; ox: number; oy: number }
@@ -160,19 +169,12 @@ export class DemineurScene extends Phaser.Scene {
         } else this.startLevel(this.progress.level, true);
     }
     private dressButtons(): void {
-        const icon = (id: string, paint: (g: ReturnType<typeof canvasGraphics>) => void, size = 56): HTMLCanvasElement => {
-            const c = document.createElement('canvas'); c.width = size * 2; c.height = size * 2; c.setAttribute('aria-hidden', 'true'); c.className = `${id}-icon`;
-            const ctx = c.getContext('2d'); if (ctx) { ctx.scale(2, 2); paint(canvasGraphics(ctx)); }
-            return c;
-        };
-        document.querySelector('#demineur-hint')?.replaceChildren(icon('hint', g => { bulbIcon(g, 6, 6, 44); }));
+        document.querySelector('#demineur-hint')?.replaceChildren(iconImage(56, g => { bulbIcon(g, 6, 6, 44); }, 'hint-icon'));
         this.paintTool(); this.paintZoom();
     }
     private paintTool(): void {
         const button = document.querySelector<HTMLButtonElement>('#demineur-tool'); if (!button) return;
-        const c = document.createElement('canvas'); c.width = 64; c.height = 64; c.setAttribute('aria-hidden', 'true');
-        const ctx = c.getContext('2d');
-        if (ctx) { ctx.scale(2, 2); const g = canvasGraphics(ctx); if (this.tool === 'flag') flag(g, 16, 16, 30); else pickIcon(g, 1, 1, 30); }
+        const c = iconImage(32, g => { if (this.tool === 'flag') flag(g, 16, 16, 30); else pickIcon(g, 1, 1, 30); });
         const label = document.createElement('span'); label.textContent = this.tool === 'flag' ? 'Drapeau' : 'Creuser';
         button.replaceChildren(c, label);
         button.dataset.tool = this.tool; button.setAttribute('aria-pressed', String(this.tool === 'flag'));
@@ -180,9 +182,7 @@ export class DemineurScene extends Phaser.Scene {
     }
     private paintZoom(): void {
         const button = document.querySelector<HTMLButtonElement>('#demineur-zoom'); if (!button) return;
-        const c = document.createElement('canvas'); c.width = 112; c.height = 112; c.setAttribute('aria-hidden', 'true');
-        const ctx = c.getContext('2d'); if (ctx) { ctx.scale(2, 2); loupeIcon(canvasGraphics(ctx), 6, 6, 44, this.view.zoomed); }
-        button.replaceChildren(c);
+        button.replaceChildren(iconImage(56, g => { loupeIcon(g, 6, 6, 44, this.view.zoomed); }));
         button.style.display = this.view.zoomable ? '' : 'none';
         button.setAttribute('aria-pressed', String(this.view.zoomed));
     }
