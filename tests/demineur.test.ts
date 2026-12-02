@@ -8,7 +8,7 @@ import { curated, noGuessBoard } from '../src/engines/demineur/generator';
 import { CLASSIC, LEVELS, TIPS, classicLevel, dailyLevel } from '../src/engines/demineur/levels';
 import { GRIDS } from '../src/engines/demineur/grids';
 import { SLOTS } from '../src/engines/demineur/slots';
-import { Engine, recordTime, stars } from '../src/engines/demineur/engine';
+import { Engine, recordTime, stars, type RunSave } from '../src/engines/demineur/engine';
 import { demineurDiversity } from '../scripts/demineur-diversity.js';
 import { checkGrid } from './demineur-oracles';
 
@@ -209,6 +209,64 @@ describe('Démineur : critères d’acceptation', () => {
             expect(Engine.restore({ ...save, revealed: save.revealed.slice(1) })).toBeNull();
         }
         expect(Engine.restore('n’importe quoi')).toBeNull();
+    });
+    describe('AC11b une sauvegarde incohérente est refusée (le joueur repart sur la grille)', () => {
+        const progression = (): RunSave => {
+            const e = new Engine(); e.loadLevel(130); e.advance(2000);
+            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde'); return save;
+        };
+        const classic = (): RunSave => {
+            const e = new Engine(); e.loadClassic('beginner', 45270); e.reveal(4, 4); e.advance(2000);
+            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde'); return save;
+        };
+        test('la sauvegarde intacte revient', () => {
+            expect(Engine.restore(progression())).not.toBeNull();
+            expect(Engine.restore(classic())).not.toBeNull();
+        });
+        test('ouverture de la grille effacée', () => {
+            const save = progression();
+            expect(save.revealed).toContain('1');
+            expect(Engine.restore({ ...save, revealed: '0'.repeat(save.revealed.length) })).toBeNull();
+        });
+        test('marque « ? » sur une grille qui ne la propose pas', () => {
+            const save = progression(), i = save.revealed.indexOf('0');
+            expect(Engine.restore({ ...save, marks: save.marks.slice(0, i) + '?' + save.marks.slice(i + 1) })).toBeNull();
+        });
+        test('chrono non numérique, négatif ou infini', () => {
+            const save = progression();
+            for (const elapsedMs of ['oops', Number.NaN, -1, Number.POSITIVE_INFINITY, null]) expect(Engine.restore({ ...save, elapsedMs }), String(elapsedMs)).toBeNull();
+        });
+        test('indices et tour non entiers ou négatifs', () => {
+            const save = progression();
+            for (const hints of ['2', -1, 1.5, Number.NaN]) expect(Engine.restore({ ...save, hints }), `hints ${String(hints)}`).toBeNull();
+            for (const turn of ['3', -1, 2.5, Number.NaN]) expect(Engine.restore({ ...save, turn }), `turn ${String(turn)}`).toBeNull();
+        });
+        test('caractères inconnus dans les cases ou les marques', () => {
+            const save = progression(), i = save.revealed.indexOf('0');
+            expect(Engine.restore({ ...save, revealed: save.revealed.slice(0, i) + '2' + save.revealed.slice(i + 1) })).toBeNull();
+            expect(Engine.restore({ ...save, marks: save.marks.slice(0, i) + 'X' + save.marks.slice(i + 1) })).toBeNull();
+        });
+        test('état, numéro de grille ou graine invalides', () => {
+            const save = progression();
+            expect(Engine.restore({ ...save, status: 'won' })).toBeNull();
+            expect(Engine.restore({ ...save, index: 130.5 })).toBeNull();
+            expect(Engine.restore({ ...save, index: 230 })).toBeNull();
+            expect(Engine.restore({ ...classic(), seed: 'x' })).toBeNull();
+        });
+        test('case vide ouverte dont une voisine sûre reste cachée sans drapeau', () => {
+            const save = classic(), e = Engine.restore(save);
+            const zero = e?.state.cells.findIndex(c => c.revealed && c.adjacent === 0 && !c.mine) ?? -1;
+            expect(zero).toBeGreaterThanOrEqual(0);
+            const w = e?.width ?? 0, h = e?.height ?? 0;
+            const hidden = neighbours(w, h, zero).find(j => save.revealed[j] === '1') ?? -1;
+            expect(hidden).toBeGreaterThanOrEqual(0);
+            expect(Engine.restore({ ...save, revealed: save.revealed.slice(0, hidden) + '0' + save.revealed.slice(hidden + 1) })).toBeNull();
+        });
+        test('premier clic hors de la grille ou non entier', () => {
+            const save = classic();
+            expect(Engine.restore({ ...save, firstClick: { x: 1.5, y: 2 } })).toBeNull();
+            expect(Engine.restore({ ...save, firstClick: { x: 'a', y: 2 } })).toBeNull();
+        });
     });
     test('AC13 jamais plus de mines que de cases admissibles une fois le premier clic exclu', () => {
         expect(validateLevel(example)).toEqual([]);

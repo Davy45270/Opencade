@@ -281,3 +281,43 @@ test('DM-E10 les icônes des boutons survivent à la perte du contenu des caneva
     });
     expect(await drawn()).toEqual([true, true, true]);
 });
+
+test('DM-E11 sauvegarde de partie incohérente : la grille repart proprement, la progression des niveaux reste', async ({ page }, info) => {
+    const mobile = info.project.name === 'mobile-chromium';
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => {
+        const stage = sessionStorage.getItem('dm-e11');
+        if (!stage) { sessionStorage.setItem('dm-e11', '1'); localStorage.setItem('arcade-lab:demineur:v1', JSON.stringify({ unlocked: 140, best: 0 })); return; }
+        if (stage !== '1') return;
+        // Second load: the saved run is corrupted before the game reads it (the page saves the live run again as it
+        // leaves): the opening covered again, the clock not a number.
+        const raw = localStorage.getItem('arcade-lab:demineur:run:v1');
+        if (!raw || raw === 'null') { sessionStorage.setItem('dm-e11', 'sans-sauvegarde'); return; }
+        const run = JSON.parse(raw) as { revealed: string; elapsedMs: unknown };
+        run.revealed = '0'.repeat(run.revealed.length); run.elapsedMs = 'oops';
+        localStorage.setItem('arcade-lab:demineur:run:v1', JSON.stringify(run));
+        sessionStorage.setItem('dm-e11', '2');
+    });
+    await page.goto('/?test=1#/demineur');
+    await hookReady(page);
+    await page.evaluate(() => window.__DEMINEUR_TEST__?.advance(0));
+    const fresh = await read(page);
+    expect(fresh).toMatchObject({ kind: 'progression', status: 'playing' });
+    expect(fresh.revealed).toBeGreaterThan(0);
+    const move = await page.evaluate(() => window.__DEMINEUR_TEST__?.nextMove() ?? null);
+    if (!move) throw new Error('aucun coup');
+    if (move.tool === 'flag') await tapButton(page, '#demineur-tool', mobile);
+    await touchCell(page, move.x, move.y, mobile);
+    await page.evaluate(() => window.__DEMINEUR_TEST__?.advance(1500));
+    expect((await read(page)).turn).toBeGreaterThan(fresh.turn);
+    await page.reload();
+    await hookReady(page);
+    expect(await page.evaluate(() => sessionStorage.getItem('dm-e11'))).toBe('2');
+    await page.evaluate(() => window.__DEMINEUR_TEST__?.advance(0));
+    const after = await read(page);
+    expect(after).toMatchObject({ kind: 'progression', level: fresh.level, status: 'playing', turn: fresh.turn, revealed: fresh.revealed, hints: 0 });
+    expect(Number.isFinite(after.elapsedMs)).toBe(true);
+    expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('arcade-lab:demineur:v1') ?? '{}') as { unlocked?: number }).unlocked)).toBe(140);
+    expect(errors).toEqual([]);
+});

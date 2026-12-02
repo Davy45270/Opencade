@@ -1,5 +1,5 @@
 import { LEVELS, GAME_NAME, CLASSIC, classicLevel, dailyLevel, type Classic } from './levels';
-import { applyAction, armState, initialState, inside, GENERATOR_VERSION, SCHEMA_VERSION, type GameAction, type GameEvent, type GameState, type LevelDefinition, type RefusalReason } from './rules';
+import { applyAction, armState, initialState, inside, neighbours, GENERATOR_VERSION, SCHEMA_VERSION, type GameAction, type GameEvent, type GameState, type LevelDefinition, type RefusalReason } from './rules';
 import { hint as solverHint, type Hint } from './solver';
 export { LEVELS, GAME_NAME };
 /** What is being played: a progression grid, a classic size, or the day's challenge. */
@@ -111,6 +111,14 @@ export class Engine {
         if (typeof save !== 'object' || save === null) return null;
         const r = save as Partial<RunSave>;
         if (r.schemaVersion !== SCHEMA_VERSION || r.generatorVersion !== GENERATOR_VERSION) return null;
+        // Every field the run is rebuilt from must be what serialize() writes: a count is a whole number at least 0, the
+        // clock a finite number at least 0, the run unfinished; otherwise the player starts the grid again (AC11b).
+        const count = (v: unknown): boolean => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+        if (!count(r.hints) || !count(r.turn) || typeof r.elapsedMs !== 'number' || !Number.isFinite(r.elapsedMs) || r.elapsedMs < 0) return null;
+        if (r.status !== 'ready' && r.status !== 'playing') return null;
+        if ((r.kind === 'progression' && (!count(r.index) || typeof r.seed !== 'number')) || (r.kind === 'daily' && !count(r.day))) return null;
+        if ((r.kind === 'beginner' || r.kind === 'intermediate' || r.kind === 'expert') && (typeof r.seed !== 'number' || !Number.isFinite(r.seed))) return null;
+        if (r.firstClick !== null && r.firstClick !== undefined && (!count(r.firstClick.x) || !count(r.firstClick.y))) return null;
         const e = new Engine();
         try {
             if (r.kind === 'progression') e.loadLevel(r.index ?? -1, r.seed);
@@ -127,12 +135,17 @@ export class Engine {
             else state = armState(e.level, state, r.firstClick.x, r.firstClick.y);
         }
         const revealed = r.revealed, marks = r.marks;
+        if (!/^[01]*$/.test(revealed) || !(e.level.rules.questionMarks ? /^[F?.]*$/ : /^[F.]*$/).test(marks)) return null;
+        // The opening of a curated grid is never covered again.
+        if (state.cells.some((c, i) => c.revealed && revealed[i] !== '1')) return null;
         const cells = state.cells.map((c, i) => ({ ...c, revealed: revealed[i] === '1', mark: marks[i] === 'F' ? 'flag' as const : marks[i] === '?' ? 'question' as const : 'none' as const }));
         if (cells.some(c => c.revealed && (c.mine || c.mark !== 'none'))) return null;
+        // An open empty cell has opened its neighbours, except those under a flag (the cascade stops only at flags).
+        if (cells.some((c, i) => c.revealed && c.adjacent === 0 && neighbours(e.width, e.height, i).some(j => !cells[j]?.revealed && cells[j]?.mark !== 'flag'))) return null;
         const safe = cells.filter(c => c.revealed).length;
         if (safe >= n - e.level.mineCount) return null;
         e.state = { ...state, cells, revealedSafeCount: safe, flags: cells.filter(c => c.mark === 'flag').length, turn: r.turn ?? 0, status: r.firstClick || e.level.generation.type === 'curated' ? 'playing' : 'ready' };
-        e.hints = Math.max(0, Math.floor(r.hints ?? 0)); e.elapsedMs = Math.max(0, r.elapsedMs ?? 0);
+        e.hints = r.hints ?? 0; e.elapsedMs = r.elapsedMs;
         e.clock = e.elapsedMs > 0 || (e.level.generation.type === 'curated' ? (r.turn ?? 0) > 0 : Boolean(r.firstClick));
         return e;
     }
