@@ -56,7 +56,7 @@ const ADVICE: readonly string[] = [
     'Les cases que partagent deux chiffres sont la clé : comparez leurs mines.',
     'Jamais de pari : cette grille se résout entièrement par déduction.',
     'Grille dense : vérifiez chaque drapeau avant d’ouvrir par un chiffre.',
-    'Une case marquée « ? » reste creusable : seuls les drapeaux protègent.',
+    'Un drapeau mal placé ? Marquez la case une seconde fois pour le retirer.',
     'Grille en longueur : avancez par bandes, de haut en bas.',
 ];
 const DRAWN: readonly string[] = [
@@ -72,7 +72,7 @@ export const TIPS: readonly string[] = [
     'Bloqué ? L’indice montre une déduction certaine, et l’explique.',
     'Le motif 1-2 au bord d’un mur : la mine du 2 est au bout.',
     'Les mines de cette grille dessinent quelque chose : finissez-la pour le voir.',
-    'Une case marquée « ? » reste creusable : seuls les drapeaux protègent.',
+    'Un drapeau mal placé ? Marquez la case une seconde fois pour le retirer.',
     'Suivez la rivière : chaque chiffre est une marche.',
     'Avancez par petites certitudes : jamais de pari.',
     'Le motif 1-2-1 : les mines sont sous les deux 1.',

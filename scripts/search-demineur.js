@@ -40,7 +40,11 @@ function wonByHints(level) {
 const from = Number(process.argv.find(a => a.startsWith('--from='))?.slice(7) ?? 0);
 const out = GRIDS.slice(0, from).map(g => ({ layout: [...g.layout], start: { x: g.start[0], y: g.start[1] }, difficulty: g.difficulty }));
 const only = new Set((process.argv.find(a => a.startsWith('--only='))?.slice(7) ?? '').split(',').filter(Boolean).map(k => Number(k) - 1));
-const seen = new Set(GRIDS.map(g => g.layout.join('/')));
+// Only the grids before the one searched: a run with or without cache sees the same exclusions (the frozen grids after
+// --from never hide themselves from their own search).
+const seen = new Set(out.map(g => g.layout.join('/')));
+/** Version of the search and of its constraints, part of every cache key: a cache from another version is never read. */
+const GEN = 'g2';
 const frozen = g => ({ layout: [...g.layout], start: { x: g.start[0], y: g.start[1] }, difficulty: g.difficulty });
 const cache = process.argv.find(a => a.startsWith('--cache='))?.slice(8), prefill = process.argv.includes('--prefill');
 /** Grids 131 on: 0.15 more per grid than grid 130 (56.1), the boards growing to 16 × 30 (see climb). */
@@ -51,7 +55,7 @@ const SLOPE = 0.15;
 function candidatesFor(n, slot) {
     // From grid 131 on, a drawing slot gets three times the tries: its fixed mines leave fewer hard boards to draw from.
     const want = n >= 130 && slot.drawing ? 3 * tries : tries;
-    const file = cache && `${cache}/slot-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(want)}.json`;
+    const file = cache && `${cache}/${GEN}-slot-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(want)}.json`;
     // Bounded work per slot from grid 131 on (the boards are large): at most 1500 seeded draws, about five minutes; the
     // bound counts draws, never time, so the candidates are the same on every machine.
     const draws = n >= 130 ? Math.min(want * 60, 1500) : want * 60;
@@ -80,16 +84,15 @@ function candidatesFor(n, slot) {
     if (file) { mkdirSync(cache, { recursive: true }); writeFileSync(file, JSON.stringify(candidates)); }
     return candidates;
 }
-/** Grids 131 on: each slot aims at an exact difficulty, 56.2 + 0.15 per grid rounded to a tenth (strictly rising, since
- * a step of 0.15 never rounds to the same tenth). Proven boards that hard are rare draws, so a seeded local search
+/** Grids 131 on: each slot aims at an exact difficulty, 56.2 + 0.15 per grid rounded to a tenth. When the search falls
+ * short of a target, two neighbouring grids may tie (seven do, 135 to 220): the criterion is a rank gap under five. Proven boards that hard are rare draws, so a seeded local search
  * moves one mine at a time from the nearest candidates (the drawing and the opening never move) and keeps a move only
  * when the board stays proven without guessing, solved one or two numbers at a time by the independent checker, with
  * most of the work left after the opening, and when it brings the difficulty nearer the target. At most 600 moves per
  * seed and three seeds: bounded work, the same on every machine. The board kept must also be won by the live hint. */
 const targetOf = n => Math.round(10 * (56.2 + SLOPE * (n - 130))) / 10;
 function climb(n, slot, candidates) {
-    const file = cache && `${cache}/pick-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(tries)}.json`;
-    if (file && existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
+    const file = cache && `${cache}/${GEN}-pick-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(tries)}.json`;
     const { w, h, mines, drawing: name, at = [0, 0] } = slot, target = targetOf(n);
     const drawing = new Set();
     if (name) DRAWINGS[name].forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') drawing.add((y + at[1]) * w + x + at[0]); }));
@@ -101,6 +104,13 @@ function climb(n, slot, candidates) {
         if (v.status !== 'solved' || (v.hardest !== 'single' && v.hardest !== 'two')) return null;
         return { layout, start, rounds: r, score: difficulty(proof, w * h) };
     };
+    // A cached pick is measured again like a fresh one (proof, checker, opening, exclusions, live hint): it is kept only
+    // when the search without cache could have kept it.
+    if (file && existsSync(file)) {
+        const kept = JSON.parse(readFileSync(file, 'utf8'));
+        const again = measure(kept.layout, kept.start);
+        if (again && again.score === kept.score && wonByHints(curated('x', 'learning', kept.layout, kept.start, 0))) return again;
+    }
     const random = new Random(77003 + n * 131);
     const seeds = [...candidates].sort((a, b) => Math.abs(a.score - target) - Math.abs(b.score - target)).slice(0, 3);
     let best = null;
@@ -135,7 +145,7 @@ ${body}
 }
 for (const [n, slot] of SLOTS.entries()) {
     if (n < from) continue;
-    if (only.size && !only.has(n)) { if (prefill) continue; const g = GRIDS[n]; if (!g) throw new Error(`Grille ${String(n + 1)} absente`); out.push(frozen(g)); continue; }
+    if (only.size && !only.has(n)) { if (prefill) continue; const g = GRIDS[n]; if (!g) throw new Error(`Grille ${String(n + 1)} absente`); out.push(frozen(g)); seen.add(g.layout.join('/')); continue; }
     if (prefill) {
         const pool = candidatesFor(n, slot), p = n >= 130 ? climb(n, slot, pool) : null;
         console.log(`${String(n + 1)} candidats ${String(pool.length)}${n >= 130 ? ` cible ${String(targetOf(n))} retenue ${String(p?.score)}` : ''}`);

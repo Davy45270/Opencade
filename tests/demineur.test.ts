@@ -303,6 +303,11 @@ describe('Démineur : progression, modes et moteur', () => {
         }
         expect(LEVELS.filter(l => l.drawing).length).toBeGreaterThanOrEqual(60);
     }, 60000);
+    test('DM01c aucun conseil ne parle de la marque « ? » quand la grille ne la propose pas', () => {
+        LEVELS.forEach((level, i) => {
+            if (!level.rules.questionMarks) expect(TIPS[i], `grille ${String(i + 1)}`).not.toMatch(/«\s*\?\s*»/);
+        });
+    });
     test('DM01b ids et dispositions uniques ; les 130 premières grilles et leurs ids n’ont pas bougé', () => {
         expect(LEVELS.map(l => l.id)).toEqual(LEVELS.map((_, i) => `DEM-PROG-${String(i + 1).padStart(3, '0')}`));
         expect(new Set(LEVELS.map(l => l.id)).size).toBe(LEVELS.length);
