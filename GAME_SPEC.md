@@ -5891,12 +5891,15 @@ cristal, casque, tente, pyramide, manchot, chêne), aucune nouvelle technique. C
 difficulté exacte, 56,2 + 0,15 par grille arrondie au dixième (71,1 à la grille 230) : les plateaux
 aussi durs sont rares au tirage, alors `search-demineur.js` part des candidats les plus proches et
 déplace une mine à la fois (ni le dessin ni l’ouverture), en ne gardant un déplacement que si la grille
-reste prouvée sans devinette, résolue un ou deux chiffres à la fois par le vérificateur indépendant et
-gagnée par le seul indice (600 déplacements au plus par départ, trois départs). Borne de tirages : 150
-candidats visés par case, 450 pour une case à dessin, et jamais plus de 1500 tirages par case ; la borne
-compte des tirages, jamais du temps, donc la sortie est la même sur toute machine. La recherche n’exclut
-que les grilles qui précèdent celle qu’elle cherche, et ses caches portent la version de la recherche : avec
-ou sans cache, même sortie (grilles 131, 134 et 230 régénérées sans cache, identiques à l’octet). Mesures de `validate-demineur.js` sur les 230 : écart de rang maximal 4, diversité 17,9, aucun
+reste prouvée sans devinette et résolue un ou deux chiffres à la fois par le vérificateur indépendant
+(600 déplacements au plus par départ, trois départs) ; parmi les grilles d’arrivée des trois départs, seule
+une grille gagnée par le seul indice peut être retenue (test DD07 sur les 230). Borne de génération : 150
+candidats visés par case, 450 pour une case à dessin, et jamais plus de 1500 appels au générateur par case,
+chacun tirant au plus 30 dispositions de mines (45 000 dispositions au plus) ; la borne compte des appels,
+jamais du temps, donc la sortie est la même sur toute machine. La recherche n’exclut que les grilles qui
+précèdent celle qu’elle cherche, et ses caches portent la version de la recherche et l’empreinte de ces
+exclusions : avec ou sans cache, même sortie (grilles 131, 134 et 230 régénérées sans cache, identiques à
+l’octet). Mesures de `validate-demineur.js` sur les 230 : écart de rang maximal 4, diversité 17,9, aucun
 clone, écart sans nouveauté 3 ; `audit-demineur.js` : 3 grilles à un chiffre, 227 à deux, aucune au-delà.
 
 ### Modes

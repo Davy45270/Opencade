@@ -430,7 +430,7 @@ describe('Démineur : vérificateur indépendant et indices expliqués', () => {
         expect(hint(level, cells)).toMatchObject({ status: 'safe_move', cells: [16], sources: [8, 9], shared: [14, 15],
             proof: 'Le 2 n’a que 3 cases cachées pour 2 mines : au moins une est dans les 2 cases qu’il partage avec le 1. Le 1 a donc déjà sa mine là : son autre case est sûre.' });
     });
-    test('DD07 sur les 230 grilles, chaque indice entoure exactement les chiffres et les cases qu’il cite', () => {
+    test('DD07 sur les 230 grilles, chaque indice entoure exactement les chiffres et les cases qu’il cite, jusqu’à la victoire', () => {
         let checked = 0;
         const word = (n: number): string => n === 1 ? '(une|qu’une|son autre|L’autre|cette)' : String(n);
         for (const level of LEVELS) {
@@ -457,6 +457,8 @@ describe('Démineur : vérificateur indépendant et indices expliqués', () => {
                 if (h.status === 'safe_move') cells = cascade(level, cells, h.cells).cells;
                 else cells = cells.map((c, i) => h.cells.includes(i) ? { ...c, mark: 'flag' as const } : c);
             }
+            // Won by the hint alone: every safe cell open when the hints stop.
+            expect(cells.filter(c => c.revealed).length, level.id).toBe(safe);
         }
         expect(checked).toBeGreaterThan(1000);
     }, 60000);

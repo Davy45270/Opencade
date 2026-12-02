@@ -14,6 +14,7 @@
 // last run with the same --tries, are the same with or without the cache.
 //   node --import ./scripts/ts-loader.js scripts/search-demineur.js [--tries=40] [--from=30] [--only=14,19] [--cache=<dir> [--prefill]]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { noGuessBoard } from '../src/engines/demineur/generator.ts';
 import { difficulty } from '../src/engines/demineur/solver.ts';
 import { neighbours, initialState, applyAction } from '../src/engines/demineur/rules.ts';
@@ -44,7 +45,9 @@ const only = new Set((process.argv.find(a => a.startsWith('--only='))?.slice(7) 
 // --from never hide themselves from their own search).
 const seen = new Set(out.map(g => g.layout.join('/')));
 /** Version of the search and of its constraints, part of every cache key: a cache from another version is never read. */
-const GEN = 'g2';
+const GEN = 'g3';
+/** The exclusions a search sees, as part of its cache keys: a choice made with other exclusions is never read back. */
+const excluded = () => createHash('sha256').update([...seen].sort().join('|')).digest('hex').slice(0, 12);
 const frozen = g => ({ layout: [...g.layout], start: { x: g.start[0], y: g.start[1] }, difficulty: g.difficulty });
 const cache = process.argv.find(a => a.startsWith('--cache='))?.slice(8), prefill = process.argv.includes('--prefill');
 /** Grids 131 on: 0.15 more per grid than grid 130 (56.1), the boards growing to 16 × 30 (see climb). */
@@ -55,9 +58,9 @@ const SLOPE = 0.15;
 function candidatesFor(n, slot) {
     // From grid 131 on, a drawing slot gets three times the tries: its fixed mines leave fewer hard boards to draw from.
     const want = n >= 130 && slot.drawing ? 3 * tries : tries;
-    const file = cache && `${cache}/${GEN}-slot-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(want)}.json`;
-    // Bounded work per slot from grid 131 on (the boards are large): at most 1500 seeded draws, about five minutes; the
-    // bound counts draws, never time, so the candidates are the same on every machine.
+    const file = cache && `${cache}/${GEN}-slot-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(want)}-x${excluded()}.json`;
+    // Bounded work per slot from grid 131 on (the boards are large): at most 1500 calls to the seeded generator, each
+    // drawing at most 30 mine layouts (45 000 layouts), about five minutes; the bound counts calls, never time.
     const draws = n >= 130 ? Math.min(want * 60, 1500) : want * 60;
     if (file && existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
     const { w, h, mines, drawing: name, at = [0, 0], need = [], forbid = [] } = slot;
@@ -92,7 +95,7 @@ function candidatesFor(n, slot) {
  * seed and three seeds: bounded work, the same on every machine. The board kept must also be won by the live hint. */
 const targetOf = n => Math.round(10 * (56.2 + SLOPE * (n - 130))) / 10;
 function climb(n, slot, candidates) {
-    const file = cache && `${cache}/${GEN}-pick-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(tries)}.json`;
+    const file = cache && `${cache}/${GEN}-pick-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(tries)}-x${excluded()}.json`;
     const { w, h, mines, drawing: name, at = [0, 0] } = slot, target = targetOf(n);
     const drawing = new Set();
     if (name) DRAWINGS[name].forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') drawing.add((y + at[1]) * w + x + at[0]); }));
