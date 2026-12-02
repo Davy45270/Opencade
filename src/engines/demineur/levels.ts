@@ -6,8 +6,8 @@ export { type Theme };
 export const GAME_NAME = 'Démineur';
 /** A progression grid: the spec's level contract plus its title (FR/EN), board theme and drawing. */
 export interface Grid extends LevelDefinition { name: string; en: string; theme: Theme; drawing: string | null; difficulty: number }
-/** The 130 progression grids, each proven without guessing from its opening (src/engines/demineur/grids.ts). The ids
- * DEM-PROG-001…130 follow the slot order: new grids are only ever appended, so saved progress stays valid. */
+/** The 230 progression grids, each proven without guessing from its opening (src/engines/demineur/grids.ts). The ids
+ * DEM-PROG-001…230 follow the slot order: new grids are only ever appended, so saved progress stays valid. */
 export const LEVELS: readonly Grid[] = SLOTS.map((slot, i) => {
     const grid = GRIDS[i];
     if (!grid) throw new Error(`Grille ${String(i + 1)} absente`);
@@ -40,8 +40,9 @@ export function dailyLevel(day: number): LevelDefinition {
     return curated(`DEM-DAY-${String(day)}`, 'challenge', found.layout, found.start, day, true);
 }
 /** Level-list tabs: ten grids each, named after the boards they hold. */
-export const TIER_NAMES: readonly string[] = ['Les bases', 'Mer et ciel', 'Néons et nuit', 'Arcade de nuit', 'Jardins', 'Mer et étoiles', 'Ombres', 'Campagne', 'Grand large', 'Veillée', 'Saisons', 'Cosmos', 'Le sommet'];
-/** Grids 31–130 bring no new technique: their line under the board is advice, or the drawing announced. */
+export const TIER_NAMES: readonly string[] = ['Les bases', 'Mer et ciel', 'Néons et nuit', 'Arcade de nuit', 'Jardins', 'Mer et étoiles', 'Ombres', 'Campagne', 'Grand large', 'Veillée', 'Saisons', 'Cosmos', 'Le sommet',
+    'Jeux et bosquets', 'Rivages et orbites', 'Bornes de minuit', 'Salon et sentiers', 'Marées lunaires', 'Néons et brumes', 'Jeux de saison', 'Large et lointain', 'Dernière partie', 'Les cimes'];
+/** Grids 31–230 bring no new technique: their line under the board is advice, or the drawing announced. */
 const ADVICE: readonly string[] = [
     'Grande grille : faites glisser pour vous déplacer, la loupe montre tout.',
     'Commencez par le bord de l’ouverture : c’est là que les chiffres parlent.',

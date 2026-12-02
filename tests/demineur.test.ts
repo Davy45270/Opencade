@@ -283,14 +283,16 @@ describe('Démineur : propriétés (1000 cas seedés par famille)', () => {
 });
 
 describe('Démineur : progression, modes et moteur', () => {
-    test('DM01 cent trente grilles 6 × 6 à 16 × 24, portrait, titrées FR/EN, prouvées sans devinette depuis leur ouverture', () => {
-        expect(LEVELS).toHaveLength(130); expect(GRIDS).toHaveLength(130); expect(TIPS).toHaveLength(130);
+    test('DM01 deux cent trente grilles 6 × 6 à 16 × 30, portrait, titrées FR/EN, prouvées sans devinette depuis leur ouverture', () => {
+        expect(LEVELS).toHaveLength(230); expect(GRIDS).toHaveLength(230); expect(TIPS).toHaveLength(230);
         expect([LEVELS[0]?.width, LEVELS[0]?.height, LEVELS[29]?.width, LEVELS[29]?.height]).toEqual([6, 6, 16, 16]);
-        expect(Math.max(...LEVELS.map(l => l.width * l.height))).toBe(16 * 24);
+        expect(Math.max(...LEVELS.slice(0, 130).map(l => l.width * l.height))).toBe(16 * 24);
+        expect(Math.max(...LEVELS.map(l => l.width * l.height))).toBe(16 * 30);
         for (const level of LEVELS) {
             expect(level.width).toBeLessThanOrEqual(level.height);
-            // Mobile: at most 16 columns and 24 rows (the expert board, 16 × 30 once turned, stays the largest).
-            expect(level.width).toBeLessThanOrEqual(16); expect(level.height).toBeLessThanOrEqual(24);
+            // Mobile: at most 16 columns; 24 rows up to grid 130, then 30 (the expert board, 16 × 30 once turned, stays the
+            // largest: no progression grid is bigger).
+            expect(level.width).toBeLessThanOrEqual(16); expect(level.height).toBeLessThanOrEqual(LEVELS.indexOf(level) < 130 ? 24 : 30);
             expect(TIPS[LEVELS.indexOf(level)]?.length).toBeGreaterThan(0);
             expect(level.name.length * level.en.length).toBeGreaterThan(0);
             const p = proveBoard(level);
@@ -299,9 +301,9 @@ describe('Démineur : progression, modes et moteur', () => {
             // The opening leaves most of the work.
             expect(initialState(level).revealedSafeCount).toBeLessThanOrEqual(0.55 * (level.width * level.height - level.mineCount));
         }
-        expect(LEVELS.filter(l => l.drawing).length).toBeGreaterThanOrEqual(35);
-    });
-    test('DM01b ids et dispositions uniques ; les 30 premières grilles (sauf 14 et 19, refaites) et leurs ids n’ont pas bougé', () => {
+        expect(LEVELS.filter(l => l.drawing).length).toBeGreaterThanOrEqual(60);
+    }, 60000);
+    test('DM01b ids et dispositions uniques ; les 130 premières grilles et leurs ids n’ont pas bougé', () => {
         expect(LEVELS.map(l => l.id)).toEqual(LEVELS.map((_, i) => `DEM-PROG-${String(i + 1).padStart(3, '0')}`));
         expect(new Set(LEVELS.map(l => l.id)).size).toBe(LEVELS.length);
         expect(new Set(LEVELS.map(l => (l.layout ?? []).join('/'))).size).toBe(LEVELS.length);
@@ -311,6 +313,8 @@ describe('Démineur : progression, modes et moteur', () => {
         // because they needed a whole-group placement and the mine counter: ids and order unchanged, saves stay valid.
         const kept = GRIDS.slice(0, 30).filter((_, i) => i !== 13 && i !== 18);
         expect(createHash('sha256').update(JSON.stringify(kept)).digest('hex').slice(0, 16)).toBe('3f10a2eb11235267');
+        // Fingerprint of the 130 grids published before grids 131–230 were appended (main fa8132a): saves stay valid.
+        expect(createHash('sha256').update(JSON.stringify(GRIDS.slice(0, 130))).digest('hex').slice(0, 16)).toBe('222a45251dd7f21a');
     });
     test('DM02 difficulté croissante : aucune grille à 5 rangs ou plus de sa place', () => {
         const scores = LEVELS.map(l => difficulty(proveBoard(l), l.width * l.height));
@@ -323,11 +327,11 @@ describe('Démineur : progression, modes et moteur', () => {
         const first = (k: 'pair' | 'enumeration' | 'count') => LEVELS.findIndex(l => proveBoard(l).rounds[k] > 0) + 1;
         // Two numbers compared arrive at grid 3; no grid of the progression needs a whole-group placement or the counter.
         expect([first('pair'), first('enumeration'), first('count')]).toEqual([3, 0, 0]);
-    });
+    }, 60000);
     test('DM03 diversité : aucun clone, une nouveauté au moins toutes les cinq grilles', () => {
         const report = demineurDiversity(LEVELS);
         expect(report.cloneShare).toBe(0); expect(report.maxGapWithoutNovelty).toBeLessThanOrEqual(5); expect(report.score).toBeLessThanOrEqual(25);
-    });
+    }, 60000);
     test('DM04 modes classiques (exemple de la spec) et défi du jour reproductible et prouvé', () => {
         expect(classicLevel('beginner', 45270)).toMatchObject({ width: example.width, height: example.height, mineCount: example.mineCount, rules: example.rules, mode: 'classic' });
         expect(CLASSIC.expert).toMatchObject({ width: 30, height: 16, mines: 99 });
@@ -373,7 +377,7 @@ function seen(layout: string[], revealed: number[], flags: number[] = []): { lev
     return { level, cells: initialState(level).cells.map((c, i) => ({ ...c, revealed: open.has(i), mark: marked.has(i) ? 'flag' as const : 'none' as const })) };
 }
 describe('Démineur : vérificateur indépendant et indices expliqués', () => {
-    test('DD01 les 130 grilles se résolvent depuis leur ouverture par un ou deux chiffres à la fois (vérificateur indépendant)', () => {
+    test('DD01 les 230 grilles se résolvent depuis leur ouverture par un ou deux chiffres à la fois (vérificateur indépendant)', () => {
         const hard = LEVELS.flatMap((level, i) => {
             const v = checkGrid(level);
             return v.status === 'solved' && (v.hardest === 'single' || v.hardest === 'two') ? [] : [`${String(i + 1)}:${v.status}:${String(v.hardest)}`];
@@ -383,7 +387,7 @@ describe('Démineur : vérificateur indépendant et indices expliqués', () => {
         expect(checkGrid(COIN).status).toBe('guess');
         expect(checkGrid(curated('groupe', 'learning', ['..*.', '....', '*...', '....'], { x: 0, y: 0 }, 1))).toMatchObject({ status: 'solved', hardest: 'local' });
         expect(checkGrid(curated('compteur', 'learning', ['..**', '...*', '..*.', '..*.'], { x: 0, y: 0 }, 1))).toMatchObject({ status: 'solved', hardest: 'counter' });
-    });
+    }, 60000);
     test('DD02 case pleine : un chiffre qui n’a que des mines autour de lui', () => {
         const { level, cells } = seen(['..*...', '......', '*.....', '....*.', '......', '*.**..'], [0, 1, 6, 7, 8, 9, 13, 14, 15, 19, 20, 21, 25, 26, 27]);
         expect(hint(level, cells)).toMatchObject({ status: 'mine_proven', cells: [2], sources: [1], shared: [],
@@ -409,7 +413,7 @@ describe('Démineur : vérificateur indépendant et indices expliqués', () => {
         expect(hint(level, cells)).toMatchObject({ status: 'safe_move', cells: [16], sources: [8, 9], shared: [14, 15],
             proof: 'Le 2 n’a que 3 cases cachées pour 2 mines : au moins une est dans les 2 cases qu’il partage avec le 1. Le 1 a donc déjà sa mine là : son autre case est sûre.' });
     });
-    test('DD07 sur les 130 grilles, chaque indice entoure exactement les chiffres et les cases qu’il cite', () => {
+    test('DD07 sur les 230 grilles, chaque indice entoure exactement les chiffres et les cases qu’il cite', () => {
         let checked = 0;
         const word = (n: number): string => n === 1 ? '(une|qu’une|son autre|L’autre|cette)' : String(n);
         for (const level of LEVELS) {
@@ -438,11 +442,11 @@ describe('Démineur : vérificateur indépendant et indices expliqués', () => {
             }
         }
         expect(checked).toBeGreaterThan(1000);
-    });
+    }, 60000);
     test('DD08 le bandeau « sans devinette » ne vient que d’une grille prouvée', () => {
         for (const level of LEVELS) expect(level.generation.noGuess && proveBoard(level).status === 'solvable').toBe(true);
         // A daily challenge with no proven candidate falls back to a classic board, which says it may need a guess.
         const e = new Engine(); e.loadClassic('beginner', 1);
         expect(e.noGuess).toBe(false);
-    });
+    }, 60000);
 });

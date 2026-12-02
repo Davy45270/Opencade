@@ -1,6 +1,6 @@
 /* global console */
 // node --import ./scripts/ts-loader.js scripts/validate-demineur.js
-// Démineur: at least 130 progression grids with unique ids and layouts; every one is valid, proven without guessing from its opening (frozen difficulty recomputed),
+// Démineur: at least 230 progression grids with unique ids and layouts; every one is valid, proven without guessing from its opening (frozen difficulty recomputed),
 // and won by the real engine following only its hints; difficulty rises (no grid 5 ranks or more from its place);
 // two numbers compared from grid 3, never a whole-group placement nor the counter; diversity; seven daily challenges proven; classic boards never mined at the first click.
 import assert from 'node:assert/strict';
@@ -67,7 +67,7 @@ for (const [i, level] of LEVELS.entries()) {
     const r = proof.rounds, opened = initialState(level).revealedSafeCount;
     console.log(`| ${i + 1} ${level.name} | ${level.width}×${level.height} | ${level.mineCount} | ${level.drawing ?? '—'} | ${opened} | ${r.simple} | ${r.pair} | ${r.enumeration} | ${r.count} | ${score} | ${hints} |`);
 }
-assert(LEVELS.length >= 130, `grilles ${LEVELS.length}`);
+assert(LEVELS.length >= 230, `grilles ${LEVELS.length}`);
 assert.equal(new Set(LEVELS.map(l => l.id)).size, LEVELS.length, 'ids uniques');
 assert.equal(new Set(LEVELS.map(l => l.layout.join('/'))).size, LEVELS.length, 'dispositions uniques');
 const ranks = scores.map(v => scores.filter(u => u < v).length), worst = Math.max(...ranks.map((r, i) => Math.abs(r - i)));

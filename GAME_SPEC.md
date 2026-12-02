@@ -5879,9 +5879,24 @@ prouvée sans devinette, gagnée par le moteur guidé par ses seuls indices et c
 schéma de niveau reçu (`validate-demineur.js`, qui imprime le tableau complet). Mode
 `learning` comme les trente premières : une seule série, mêmes règles de déblocage.
 
+Grilles 131 à 230 (ids DEM-PROG-131…230, ajoutées après les cent trente, qui ne bougent pas :
+empreinte des 130 dans `tests/demineur.test.ts`) : plateaux portrait de 13 à 16 colonnes sur 24 à
+30 lignes, jamais plus grands que l’Expert une fois tourné (16 × 30), densité 22 à 25 % (23 % hors
+dessin, les mines du dessin en plus), thèmes par blocs de cinq, vingt-cinq nouveaux dessins (un
+toutes les quatre grilles : chapeau, cactus, baleine, robot, avion, trophée, hibou, théière, trèfle,
+citrouille, crabe, montgolfière, guitare, renard, moulin, marteau, canard, pieuvre, cerf-volant,
+cristal, casque, tente, pyramide, manchot, chêne), aucune nouvelle technique. Chaque grille vise une
+difficulté exacte, 56,2 + 0,15 par grille arrondie au dixième (71,1 à la grille 230) : les plateaux
+aussi durs sont rares au tirage, alors `search-demineur.js` part des candidats les plus proches et
+déplace une mine à la fois (ni le dessin ni l’ouverture), en ne gardant un déplacement que si la grille
+reste prouvée sans devinette, résolue un ou deux chiffres à la fois par le vérificateur indépendant et
+gagnée par le seul indice (600 déplacements au plus par départ, trois départs ; 1500 tirages au plus par
+case). Mesures de `validate-demineur.js` sur les 230 : écart de rang maximal 4, diversité 17,9, aucun
+clone, écart sans nouveauté 3 ; `audit-demineur.js` : 3 grilles à un chiffre, 227 à deux, aucune au-delà.
+
 ### Modes
 
-- **Progression** : les cent trente grilles (onglets de dix), débloquées une à une (Progression du
+- **Progression** : les deux cent trente grilles (vingt-trois onglets de dix), débloquées une à une (Progression du
   socle) ; étoiles : 3 sans indice, 2 avec un ou deux, 1 au-delà ; score = 10 par
   mine + 100 par étoile.
 - **Classique** (sélecteur de niveaux) : Débutant 9 × 9 / 10 (l’exemple
