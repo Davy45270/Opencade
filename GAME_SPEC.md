@@ -5881,8 +5881,10 @@ schéma de niveau reçu (`validate-demineur.js`, qui imprime le tableau complet)
 
 Grilles 131 à 230 (ids DEM-PROG-131…230, ajoutées après les cent trente, qui ne bougent pas :
 empreinte des 130 dans `tests/demineur.test.ts`) : plateaux portrait de 13 à 16 colonnes sur 24 à
-30 lignes, jamais plus grands que l’Expert une fois tourné (16 × 30), densité 22 à 25 % (23 % hors
-dessin, les mines du dessin en plus), thèmes par blocs de cinq, vingt-cinq nouveaux dessins (un
+30 lignes, jamais plus grands que l’Expert une fois tourné (16 × 30). Densité : 22 à 25 % sur les
+soixante-quinze grilles sans dessin ; sur les vingt-cinq grilles à dessin, 22 à 23,5 % des cases hors du
+dessin, plus les mines pleines du dessin, soit 25 à 30 % du plateau (le dessin seul dépasse la borne des
+grilles 31 à 130 ; test DM01d). Thèmes par blocs de cinq, vingt-cinq nouveaux dessins (un
 toutes les quatre grilles : chapeau, cactus, baleine, robot, avion, trophée, hibou, théière, trèfle,
 citrouille, crabe, montgolfière, guitare, renard, moulin, marteau, canard, pieuvre, cerf-volant,
 cristal, casque, tente, pyramide, manchot, chêne), aucune nouvelle technique. Chaque grille vise une
@@ -5890,8 +5892,11 @@ difficulté exacte, 56,2 + 0,15 par grille arrondie au dixième (71,1 à la gril
 aussi durs sont rares au tirage, alors `search-demineur.js` part des candidats les plus proches et
 déplace une mine à la fois (ni le dessin ni l’ouverture), en ne gardant un déplacement que si la grille
 reste prouvée sans devinette, résolue un ou deux chiffres à la fois par le vérificateur indépendant et
-gagnée par le seul indice (600 déplacements au plus par départ, trois départs ; 1500 tirages au plus par
-case). Mesures de `validate-demineur.js` sur les 230 : écart de rang maximal 4, diversité 17,9, aucun
+gagnée par le seul indice (600 déplacements au plus par départ, trois départs). Borne de tirages : 150
+candidats visés par case, 450 pour une case à dessin, et jamais plus de 1500 tirages par case ; la borne
+compte des tirages, jamais du temps, donc la sortie est la même sur toute machine. La recherche n’exclut
+que les grilles qui précèdent celle qu’elle cherche, et ses caches portent la version de la recherche : avec
+ou sans cache, même sortie (grilles 131, 134 et 230 régénérées sans cache, identiques à l’octet). Mesures de `validate-demineur.js` sur les 230 : écart de rang maximal 4, diversité 17,9, aucun
 clone, écart sans nouveauté 3 ; `audit-demineur.js` : 3 grilles à un chiffre, 227 à deux, aucune au-delà.
 
 ### Modes

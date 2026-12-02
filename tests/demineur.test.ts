@@ -7,6 +7,7 @@ import { boardOf, deduce, difficulty, hint, LIMITS, proveBoard, viewOf } from '.
 import { curated, noGuessBoard } from '../src/engines/demineur/generator';
 import { CLASSIC, LEVELS, TIPS, classicLevel, dailyLevel } from '../src/engines/demineur/levels';
 import { GRIDS } from '../src/engines/demineur/grids';
+import { SLOTS } from '../src/engines/demineur/slots';
 import { Engine, recordTime, stars } from '../src/engines/demineur/engine';
 import { demineurDiversity } from '../scripts/demineur-diversity.js';
 import { checkGrid } from './demineur-oracles';
@@ -306,6 +307,17 @@ describe('Démineur : progression, modes et moteur', () => {
     test('DM01c aucun conseil ne parle de la marque « ? » quand la grille ne la propose pas', () => {
         LEVELS.forEach((level, i) => {
             if (!level.rules.questionMarks) expect(TIPS[i], `grille ${String(i + 1)}`).not.toMatch(/«\s*\?\s*»/);
+        });
+    });
+    test('DM01d densité des grilles 131 à 230 : 22 à 25 % sans dessin, 22 à 23,5 % hors du dessin sinon', () => {
+        SLOTS.slice(130).forEach((slot, k) => {
+            const grid = GRIDS[130 + k], cells = grid?.layout.join('') ?? '';
+            const drawn = cells.split('#').length - 1, mines = cells.split('*').length - 1 + drawn;
+            expect(mines, `grille ${String(131 + k)}`).toBe(slot.mines);
+            const density = slot.drawing ? (mines - drawn) / (cells.length - drawn) : mines / cells.length;
+            expect(density, `grille ${String(131 + k)}`).toBeGreaterThanOrEqual(0.22);
+            expect(density, `grille ${String(131 + k)}`).toBeLessThanOrEqual(slot.drawing ? 0.235 : 0.25);
+            expect(drawn > 0, `grille ${String(131 + k)}`).toBe(Boolean(slot.drawing));
         });
     });
     test('DM01b ids et dispositions uniques ; les 130 premières grilles et leurs ids n’ont pas bougé', () => {
