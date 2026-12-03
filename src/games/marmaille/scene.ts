@@ -17,12 +17,11 @@ import { aim, planZones, screenRect, toScreen, type ZonePlan } from '../zones';
 /** World regions of the 360 × 640 layout for the full-screen plan. With a keyboard, the text panel under the field is
  * the HUD region; on a touch screen that panel is hidden (its text lives in the pause page) and the field stands alone
  * (a 1-px HUD region, never shown). */
-const FIELD = { x: 0, y: FIELD_Y, w: COLS * CELL, h: ROWS * CELL };
-const PANEL = { x: 0, y: FIELD_Y + ROWS * CELL, w: 360, h: 164 }, NO_PANEL = { x: 0, y: 0, w: 360, h: 1 };
-const DESK_BOARD = { x: 0, y: 0, w: 360, h: FIELD_Y + ROWS * CELL };
-import { backdrop, CARD, paintCell, repaintBox, portals, roleProp, worldOf, WORLD_NAME, type World } from './art';
+const PANEL = { x: 0, y: FIELD_BOTTOM, w: 360, h: 164 }, NO_PANEL = { x: 0, y: 0, w: 360, h: 1 };
+const DESK_BOARD = { x: 0, y: 0, w: 360, h: FIELD_BOTTOM };
+import { backdrop, CARD, paintCell, paintStrata, repaintBox, portals, roleProp, STRATA_HEIGHT, worldOf, WORLD_NAME, type World } from './art';
 /** Field geometry: 20 × 22 cells of 18 px under a 40 px band. */
-import { CELL, FIELD_Y } from './layout';
+import { CELL, FIELD, FIELD_BOTTOM, FIELD_Y, portraitBoard } from './layout';
 export { CELL, FIELD_Y };
 export const ROLE_SYMBOL: Record<Role, string> = { block: '✋', build: '▟', dig: '⇣', bash: '⇢', float: '☂', climb: '⇡' };
 export const ROLE_NAME: Record<Role, string> = { block: 'Bloqueur', build: 'Bâtisseur', dig: 'Creuseur', bash: 'Mineur', float: 'Parachute', climb: 'Grimpeur' };
@@ -58,7 +57,7 @@ export interface MarmailleHook {
     toCanvas(x: number, y: number): { x: number; y: number };
     loadLevel(index: number, seed?: number): void;
     advance(ms: number): void;
-    /** Screen position (logical canvas pixels) of a kid's centre, for real taps. */
+    /** World position of a kid's centre, projected by toCanvas for real taps. */
     kidPoint(id: number): { x: number; y: number } | null;
 }
 declare global { interface Window { __MARMAILLE_TEST__?: MarmailleHook } }
@@ -78,6 +77,7 @@ export class MarmailleScene extends Phaser.Scene {
     /** Static layers: the backdrop is one baked image per world and companion; terrain cells live in a
      * render texture and are repainted only where a digger, miner or builder changed them. */
     private backdropImage?: Phaser.GameObjects.Image;
+    private strata?: Phaser.GameObjects.TileSprite;
     private terrain?: Phaser.GameObjects.RenderTexture;
     private scratch?: Phaser.GameObjects.Graphics;
     /** Kids and the companion are baked sprites (a few frames per pose), not tessellated every frame. */
@@ -113,15 +113,20 @@ export class MarmailleScene extends Phaser.Scene {
     /** A tap on the field hands the selected role to the designated kid. */
     /** Full-screen plan: the main camera shows the field, a second camera the text panel (keyboard only). */
     private plan: ZonePlan = planZones(360, 640, PANEL, DESK_BOARD);
+    private portrait: ReturnType<typeof portraitBoard> = null;
     private hudCam?: Phaser.Cameras.Scene2D.Camera;
     private measure(): void {
         const touch = matchMedia(MOBILE_PLAY).matches;
         // The shell's DOM HUD floats over the top of a full-screen canvas: keep that band free.
         const canvas = this.game.canvas.getBoundingClientRect(), hud = document.querySelector('#hud')?.getBoundingClientRect();
-        const top = hud && hud.height > 0 && hud.bottom > canvas.top ? Math.ceil(hud.bottom - canvas.top) + 4 : 0;
-        const p = this.plan = planZones(this.scale.width, this.scale.height, touch ? NO_PANEL : PANEL, touch ? FIELD : DESK_BOARD, { pauseCorner: touch ? 60 : 0, top });
+        const top = hud && hud.height > 0 && hud.bottom > canvas.top ? Math.ceil(hud.bottom - canvas.top) : 0;
+        const { width, height } = this.scale;
+        const portrait = this.portrait = touch ? portraitBoard(width, height, top) : null;
+        const p = this.plan = planZones(width, height, touch ? NO_PANEL : PANEL, touch ? FIELD : DESK_BOARD, { pauseCorner: touch ? 60 : 0, top: top > 0 ? top + 4 : 0 });
+        if (portrait) { p.width = width; p.height = height; p.board = portrait; }
         aim(this.cameras.main, p.board);
         if (this.hudCam) { aim(this.hudCam, p.hud); this.hudCam.setVisible(!touch); }
+        this.layoutBackdrop();
     }
     private tap(x: number, y: number): void {
         if (!this.active() || !this.selected) return;
@@ -131,6 +136,7 @@ export class MarmailleScene extends Phaser.Scene {
     create(): void {
         const receipts = fingerReceipts(this.inputs);
         document.body.classList.add('marmaille');
+        this.strata = undefined;
         this.backdropImage = this.add.image(0, 0, '__DEFAULT').setOrigin(0).setDepth(0);
         this.terrain = this.add.renderTexture(0, 0, 360, 640).setOrigin(0).setDepth(1);
         this.scratch = this.make.graphics({}, false);
@@ -161,6 +167,7 @@ export class MarmailleScene extends Phaser.Scene {
         }
         this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
             const w = this.hudCam ? this.cameras.main.getWorldPoint(p.x, p.y) : { x: p.x, y: p.y };
+            if (this.portrait && (w.y < FIELD.y || w.y >= FIELD_BOTTOM)) return;
             this.tap(w.x, w.y);
         });
         this.inputs.on(document, 'keydown', event => {
@@ -207,10 +214,28 @@ export class MarmailleScene extends Phaser.Scene {
         const key = `marmaille-bg-${world}-${this.hero.id}`;
         if (!this.textures.exists(key)) {
             const g = this.make.graphics({}, false);
-            backdrop(g, world, CARD[this.hero.id] ?? 0x2f7a3a, FIELD_Y + ROWS * CELL);
+            backdrop(g, world, CARD[this.hero.id] ?? 0x2f7a3a, FIELD_BOTTOM);
             g.generateTexture(key, 360, 640); g.destroy();
         }
         this.backdropImage?.setTexture(key);
+        this.layoutBackdrop(world);
+    }
+    private layoutBackdrop(world = worldOf(this.engine.level)): void {
+        const zone = this.portrait?.zone;
+        const skyTop = Math.min(0, zone?.y ?? 0);
+        // Extend the distant scenery upward while keeping its lower edge aligned with the field.
+        this.backdropImage?.setY(skyTop).setScale(1, (FIELD_BOTTOM - skyTop) / FIELD_BOTTOM);
+        const depth = zone ? Math.ceil(zone.y + zone.h - FIELD_BOTTOM) : 0;
+        this.strata?.setVisible(depth > 0);
+        if (depth <= 0) return;
+        const key = `marmaille-strata-${world}`;
+        if (!this.textures.exists(key)) {
+            const g = this.make.graphics({}, false);
+            paintStrata(g, world);
+            g.generateTexture(key, FIELD.w, STRATA_HEIGHT); g.destroy();
+        }
+        this.strata ??= this.add.tileSprite(0, FIELD_BOTTOM, FIELD.w, depth, key).setOrigin(0).setDepth(.5);
+        this.strata.setTexture(key).setSize(FIELD.w, depth);
     }
     /** Repaints changed terrain cells (all of them on a new board) into the render texture. */
     private syncTerrain(): void {

@@ -137,3 +137,46 @@ for (const [width, height] of [[360, 430], [390, 664]] as const) for (const leve
         expect.soft(meets({ x: b.x, y: b.y, w: b.width, h: b.height }, { x: canvas.x, y: canvas.y, w: canvas.width, h: canvas.height }), 'bouton hors du canevas').toBe(false);
     }
 });
+
+/** Longest run of canvas rows (CSS px) painted in the page's clear colour #101827, under the DOM counters band: the
+ *  part of the screen the world leaves empty. Read from a real screenshot of the canvas, decoded in the page. */
+async function emptyBand(page: Page): Promise<{ run: number; height: number }> {
+    const png = (await page.locator('#game canvas').screenshot()).toString('base64');
+    return page.evaluate(async data => {
+        const box = document.querySelector('#game canvas')?.getBoundingClientRect(), hud = document.querySelector('#hud')?.getBoundingClientRect();
+        const top = box && hud && hud.height > 0 && hud.bottom > box.top ? hud.bottom - box.top : 0;
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+        const c = new OffscreenCanvas(bitmap.width, bitmap.height), g = c.getContext('2d'); if (!g) throw new Error('2d');
+        g.drawImage(bitmap, 0, 0);
+        const { data: px, width, height } = g.getImageData(0, 0, bitmap.width, bitmap.height);
+        const scale = bitmap.height / (box?.height ?? bitmap.height);
+        let run = 0, best = 0;
+        for (let y = Math.ceil(top * scale); y < height; y++) {
+            let clear = 0;
+            for (let x = 0; x < width; x++) {
+                const i = (y * width + x) * 4;
+                if (Math.abs((px[i] ?? 0) - 16) + Math.abs((px[i + 1] ?? 0) - 24) + Math.abs((px[i + 2] ?? 0) - 39) <= 18) clear++;
+            }
+            run = clear >= 0.9 * width ? run + 1 : 0; best = Math.max(best, run);
+        }
+        return { run: best / scale, height: height / scale };
+    }, png);
+}
+// MA-PLEIN: in portrait the world fills the canvas: no empty band under (or above) the field, at any level.
+for (const [width, height] of [[390, 844], [360, 740]] as const) test(`MA-PLEIN ${String(width)}×${String(height)} : aucune bande vide sous le monde`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile-chromium', 'téléphone');
+    await page.setViewportSize({ width, height });
+    await open(page); await play(page);
+    for (const level of [0, 1, 11, 29]) {
+        await page.evaluate(l => { window.__MARMAILLE_TEST__?.loadLevel(l); window.__MARMAILLE_TEST__?.advance(0); }, level);
+        await page.waitForTimeout(150);
+        const band = await emptyBand(page);
+        expect.soft(band.run, `niveau ${String(level + 1)} : bande vide la plus longue (px CSS) sur ${String(band.height)}`).toBeLessThanOrEqual(12);
+        const canvas = await page.locator('#game canvas').boundingBox(); if (!canvas) throw new Error('Canevas absent');
+        const u = await page.evaluate(() => window.__MARMAILLE_TEST__?.usefulArea()); if (!u) throw new Error('zone');
+        const k = canvas.width / (await page.evaluate(() => window.__MARMAILLE_TEST__?.rects().width) ?? 360);
+        // The field keeps the whole width and stays entirely on screen.
+        expect.soft(u.width * k, `niveau ${String(level + 1)} : largeur du terrain`).toBeGreaterThanOrEqual(0.95 * canvas.width);
+        expect.soft(u.y * k + u.height * k, `niveau ${String(level + 1)} : terrain entier`).toBeLessThanOrEqual(canvas.height + 0.5);
+    }
+});

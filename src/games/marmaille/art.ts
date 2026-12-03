@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { Tile } from '../../engines/marmaille/engine';
+import { CELL, FIELD } from './layout';
 /**
  * Marmaille scenery after the charter's three troop-guiding boards: bamboo bridge (levels 1-10),
  * pink cliffs (11-20), dragon mine (21-30). Everything here is static: the backdrop is baked
@@ -119,6 +120,16 @@ export function paintCell(g: G, world: World, tile: Tile, around: Around, built:
         g.fillStyle(p.cap); g.fillTriangle(px + 2, py + s * .3, px + 6, py + s * .3, px + 4, py + s * .48); g.fillTriangle(px + 10, py + s * .3, px + 14, py + s * .3, px + 12, py + s * .44);
         if (h % 4 === 0) { g.fillStyle(p.bloom); g.fillCircle(px + s * .6, py - 1, 2.2); }
     }
+}
+export const STRATA_HEIGHT = 12 * CELL;
+/** A repeating slab of decorative subsoil, using the same grain as the playable cells. */
+export function paintStrata(g: G, world: World): void {
+    const solid: Around = { up: 'X', left: 'X', right: 'X' };
+    for (let y = 0; y < STRATA_HEIGHT / CELL; y++) {
+        const tile = world === 'bambou' && y % 6 < 3 ? '#' : 'X';
+        for (let x = 0; x < FIELD.w / CELL; x++) paintCell(g, world, tile, solid, false, x, y, CELL, 0);
+    }
+    g.fillStyle(0x000000, .24); g.fillRect(0, 0, FIELD.w, STRATA_HEIGHT);
 }
 /** Trapdoor (wooden hatch, arrow sign) and exit (striped arch, dark tunnel, flag), static on the terrain layer. */
 export function portals(g: G, spawn: { x: number; y: number }, exit: { x: number; y: number }, dir: 1 | -1, s: number, top: number): void {
