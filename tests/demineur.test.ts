@@ -502,6 +502,11 @@ describe('Démineur : progression, modes et moteur', () => {
         expect(script).toContain('const pool = poolFor(n, slot), p = n >= 130 ? climb(n, slot, pool) : null;');
         expect(script).toContain('const candidates = poolFor(n, slot);');
     });
+    test('DM01g la recherche vise 150 candidats par défaut, comme la spec', () => {
+        const script = readFileSync('scripts/search-demineur.js', 'utf8');
+        expect(script).toContain("const tries = Number(process.argv.find(a => a.startsWith('--tries='))?.slice(8) ?? 150);");
+        expect(PROVENANCE.tries).toBe(150);
+    });
     test('DM01b ids et dispositions uniques ; les 130 premières grilles et leurs ids n’ont pas bougé', () => {
         expect(LEVELS.map(l => l.id)).toEqual(LEVELS.map((_, i) => `DEM-PROG-${String(i + 1).padStart(3, '0')}`));
         expect(new Set(LEVELS.map(l => l.id)).size).toBe(LEVELS.length);

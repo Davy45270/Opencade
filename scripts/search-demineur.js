@@ -25,7 +25,9 @@ import { SLOTS, DRAWINGS } from '../src/engines/demineur/slots.ts';
 import { GRIDS } from '../src/engines/demineur/grids.ts';
 import { checkGrid } from '../tests/demineur-oracles.ts';
 
-const tries = Number(process.argv.find(a => a.startsWith('--tries='))?.slice(8) ?? 40);
+// 150 candidates aimed at per slot (450 with a drawing from grid 131 on), as GAME_SPEC.md states: the default, so the
+// documented command (--from=130) searches with it.
+const tries = Number(process.argv.find(a => a.startsWith('--tries='))?.slice(8) ?? 150);
 /** The player's path: following only the live hint (one cell at a time, flags included) must win the board, as
  * validate-demineur.js checks with the real engine. A proof found by the batch solver is not always reachable that way. */
 function wonByHints(level) {

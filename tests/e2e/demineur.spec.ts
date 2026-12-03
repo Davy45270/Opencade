@@ -403,3 +403,70 @@ test('DM-E15 sauvegarde de partie d’une version antérieure (sans les coups) :
     expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('arcade-lab:demineur:v1') ?? '{}') as { unlocked?: number }).unlocked)).toBe(140);
     expect(errors).toEqual([]);
 });
+
+/** A revealed number whose flags match it and that still has covered unflagged neighbours (a chord would open them). */
+function chordable(r: { width: number; height: number; cells: string }): { x: number; y: number } | null {
+    const { width: w, height: h, cells } = r;
+    for (let i = 0; i < cells.length; i++) {
+        const d = Number(cells[i]); if (!(d > 0)) continue;
+        const x = i % w, y = Math.floor(i / w), around: string[] = [];
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if ((dx || dy) && nx >= 0 && ny >= 0 && nx < w && ny < h) around.push(cells[ny * w + nx] ?? ''); }
+        if (around.filter(c => c === 'F').length === d && around.includes('#')) return { x, y };
+    }
+    return null;
+}
+test('DM-E16 F et le clic droit ne font que marquer : jamais d’ouverture par accord sur un chiffre', async ({ page }, info) => {
+    const mobile = info.project.name === 'mobile-chromium';
+    await page.goto('/?test=1#/demineur');
+    await hookReady(page);
+    await page.evaluate(() => { window.__DEMINEUR_TEST__?.loadLevel(10); window.__DEMINEUR_TEST__?.advance(0); });
+    let target: { x: number; y: number } | null = null;
+    for (let n = 0; n < 200; n++) {
+        const r = await read(page); target = chordable(r); if (target) break;
+        const move = await page.evaluate(() => window.__DEMINEUR_TEST__?.nextMove() ?? null);
+        if (!move) throw new Error('Aucun coup prouvé');
+        if (r.tool !== move.tool) await tapButton(page, '#demineur-tool', mobile);
+        await touchCell(page, move.x, move.y, mobile);
+    }
+    if (!target) throw new Error('aucun chiffre à accord');
+    const before = await read(page);
+    // Right button on the number.
+    const w = await page.evaluate(([x, y]) => window.__DEMINEUR_TEST__?.cellPoint(x, y), [target.x, target.y] as const);
+    if (!w) throw new Error('case');
+    const p = await screen(page, w.x, w.y);
+    await page.mouse.click(p.x, p.y, { button: 'right' });
+    expect(await read(page)).toMatchObject({ revealed: before.revealed, cells: before.cells, status: 'playing' });
+    // F on the number, the cursor brought there with the arrows from the centre of the board.
+    await page.keyboard.press('ArrowLeft'); // the first arrow shows the cursor where it is, without moving it
+    const cx = Math.floor(before.width / 2), cy = Math.floor(before.height / 2);
+    for (let k = 0; k < Math.abs(target.x - cx); k++) await page.keyboard.press(target.x > cx ? 'ArrowRight' : 'ArrowLeft');
+    for (let k = 0; k < Math.abs(target.y - cy); k++) await page.keyboard.press(target.y > cy ? 'ArrowDown' : 'ArrowUp');
+    await page.keyboard.press('KeyF');
+    expect(await read(page)).toMatchObject({ revealed: before.revealed, cells: before.cells, status: 'playing' });
+    // The chord itself is still there, on Enter.
+    await page.keyboard.press('Enter');
+    expect((await read(page)).revealed).toBeGreaterThan(before.revealed);
+});
+test('DM-E17 victoire sur une grande grille zoomée : le plateau entier revient à l’écran, dessin compris', async ({ page }) => {
+    test.setTimeout(240000);
+    await page.goto('/?test=1#/demineur');
+    await hookReady(page);
+    // The smallest grid that the phone shows zoomed in (the drawings sit on such boards from grid 131 on).
+    const index = await page.evaluate(() => {
+        const hook = window.__DEMINEUR_TEST__; if (!hook) return -1;
+        let best = -1, area = Infinity;
+        for (let i = 0; i < 230; i++) {
+            hook.loadLevel(i); const r = hook.read();
+            if (r.view.zoomable && r.width * r.height < area) { best = i; area = r.width * r.height; }
+        }
+        return best;
+    });
+    expect(index).toBeGreaterThanOrEqual(0);
+    await page.evaluate(i => { window.__DEMINEUR_TEST__?.loadLevel(i); window.__DEMINEUR_TEST__?.advance(0); }, index);
+    const start = await read(page);
+    expect(start.view).toMatchObject({ zoomable: true, zoomed: true });
+    await playToEnd(page, true, 700);
+    const end = await read(page);
+    expect(end.status).toBe('won');
+    expect(end.view.zoomed).toBe(false);
+});

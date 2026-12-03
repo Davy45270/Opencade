@@ -281,7 +281,7 @@ export class DemineurScene extends Phaser.Scene {
         if (this.blocked() || this.engine.status !== 'playing') return;
         this.cursor.shown = false;
         const touch = p.wasTouch;
-        if (!touch && p.rightButtonDown()) { const c = this.cellAt(p.worldX, p.worldY); if (c) this.act(c.x, c.y, 'flag'); return; }
+        if (!touch && p.rightButtonDown()) { const c = this.cellAt(p.worldX, p.worldY); if (c) this.act(c.x, c.y, 'flag', true); return; }
         this.press = { x: p.worldX, y: p.worldY, at: this.engine.time, panned: false, moved: false, done: false, touch, ox: this.view.ox, oy: this.view.oy };
     }
     private pointerMove(p: Phaser.Input.Pointer): void {
@@ -324,22 +324,28 @@ export class DemineurScene extends Phaser.Scene {
         if (e.repeat) return;
         const c = this.cursor;
         if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); c.shown = true; this.act(c.x, c.y, 'dig'); }
-        else if (e.code === 'KeyF' || e.code === 'KeyM') { e.preventDefault(); c.shown = true; this.act(c.x, c.y, 'flag'); }
+        else if (e.code === 'KeyF' || e.code === 'KeyM') { e.preventDefault(); c.shown = true; this.act(c.x, c.y, 'flag', true); }
         else if (e.code === 'KeyH') { e.preventDefault(); this.askHint(); }
         else if (e.code === 'KeyT') { e.preventDefault(); this.button('demineur-tool'); }
         else if (e.code === 'KeyZ') { e.preventDefault(); this.button('demineur-zoom'); }
         else if (e.code === 'KeyR') { e.preventDefault(); this.progress.retry(); this.restart(); }
     }
     // ——— Actions ———
-    private act(x: number, y: number, tool: Tool): void {
+    /** One play on (x, y): a touch, Space or Enter goes through press() (a number chords); F, M and the right button only
+     * mark (`markOnly`): they never open a cell. */
+    private act(x: number, y: number, tool: Tool, markOnly = false): void {
         if (this.blocked() || this.engine.status !== 'playing') return;
         const e = this.engine, before = e.state.revealedSafeCount;
-        if (!e.press(x, y, tool)) { if (e.refused !== 'INVALID_CHORD') sound.playEffect('refused'); this.hero.impact = 200; this.sync(); return; }
+        if (!(markOnly ? e.flag(x, y) : e.press(x, y, tool))) { if (e.refused !== 'INVALID_CHORD') sound.playEffect('refused'); this.hero.impact = 200; this.sync(); return; }
         const types = e.events.map(ev => ev.type), opened = e.state.revealedSafeCount - before;
         if (types.includes('GAME_LOST')) {
             const lost = e.events.find(ev => ev.type === 'GAME_LOST')?.payload as { x: number; y: number } | undefined;
             this.boom = { i: (lost?.y ?? y) * e.width + (lost?.x ?? x), t: 0 }; this.ended = 0; this.hero.impact = 600; sound.playEffect('boom');
-        } else if (types.includes('GAME_WON')) { this.ended = 0; this.hero.move(0, true); sound.playEffect('won'); }
+        } else if (types.includes('GAME_WON')) {
+            this.ended = 0; this.hero.move(0, true); sound.playEffect('won');
+            // The whole board on screen at the win: the drawing the mines make is never left out of view.
+            if (this.view.zoomed) this.setZoom(false);
+        }
         else if (types.includes('MARK_CHANGED')) sound.playEffect(e.state.cells[y * e.width + x]?.mark === 'flag' ? 'flag' : 'unflag');
         else { sound.playEffect(opened > 6 ? 'cascade' : 'dig'); if (opened > 6) this.hero.move(0, true); }
         if (e.status !== 'playing') this.finish();
