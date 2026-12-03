@@ -25,7 +25,7 @@ import { Random } from '../src/engines/shared/random.ts';
 import { SLOTS, DRAWINGS } from '../src/engines/demineur/slots.ts';
 import { GRIDS, PROVENANCE } from '../src/engines/demineur/grids.ts';
 import { checkGrid } from '../tests/demineur-oracles.ts';
-import { drawBoards } from './demineur-draws.js';
+import { drawBoards, drawingCells, hasDrawing, slotKey } from './demineur-draws.js';
 
 // 150 candidates aimed at per slot (450 with a drawing from grid 131 on), as GAME_SPEC.md states: the default, so the
 // documented command (--from=130) searches with it.
@@ -65,11 +65,10 @@ const SLOPE = 0.15;
 function candidatesFor(n, slot) {
     // From grid 131 on, a drawing slot gets three times the tries: its fixed mines leave fewer hard boards to draw from.
     const want = n >= 130 && slot.drawing ? 3 * tries : tries;
-    const file = cache && `${cache}/${GEN}-${GENERATOR_VERSION}-${CONSTRAINTS}-slot-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(want)}-x${excluded()}.json`;
+    const file = cache && `${cache}/${GEN}-${GENERATOR_VERSION}-${CONSTRAINTS}-slot-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-d${slotKey(slot, DRAWINGS)}-t${String(want)}-x${excluded()}.json`;
     if (file && existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
-    const { w, h, mines, drawing: name, at = [0, 0], need = [], forbid = [] } = slot;
-    const drawing = new Set();
-    if (name) DRAWINGS[name].forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') drawing.add((y + at[1]) * w + x + at[0]); }));
+    const { w, h, mines, need = [], forbid = [] } = slot;
+    const drawing = drawingCells(slot, DRAWINGS);
     // Openings: cells whose 3 × 3 block stays clear of the drawing, nearest the centre first.
     const starts = Array.from({ length: w * h }, (_, i) => i)
         .filter(i => ![i, ...neighbours(w, h, i)].some(j => drawing.has(j)))
@@ -96,10 +95,9 @@ function candidatesFor(n, slot) {
  * seed and three seeds: bounded work, the same on every machine. The board kept must also be won by the live hint. */
 const targetOf = n => Math.round(10 * (56.2 + SLOPE * (n - 130))) / 10;
 function climb(n, slot, candidates) {
-    const file = cache && `${cache}/${GEN}-${GENERATOR_VERSION}-${CONSTRAINTS}-pick-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(tries)}-x${excluded()}.json`;
-    const { w, h, mines, drawing: name, at = [0, 0] } = slot, target = targetOf(n);
-    const drawing = new Set();
-    if (name) DRAWINGS[name].forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') drawing.add((y + at[1]) * w + x + at[0]); }));
+    const file = cache && `${cache}/${GEN}-${GENERATOR_VERSION}-${CONSTRAINTS}-pick-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-d${slotKey(slot, DRAWINGS)}-t${String(tries)}-x${excluded()}.json`;
+    const { w, h, mines } = slot, target = targetOf(n);
+    const drawing = drawingCells(slot, DRAWINGS);
     const measure = (layout, start) => {
         const level = curated('x', 'learning', layout, start, 0), proof = proveBoard(level), r = proof.rounds;
         if (proof.status !== 'solvable' || r.enumeration > 0 || r.count > 0 || r.simple + r.pair < 3) return null;
@@ -108,11 +106,12 @@ function climb(n, slot, candidates) {
         if (v.status !== 'solved' || (v.hardest !== 'single' && v.hardest !== 'two')) return null;
         return { layout, start, rounds: r, score: difficulty(proof, w * h) };
     };
-    // A cached pick is measured again like a fresh one (proof, checker, opening, exclusions, live hint): it is kept only
+    // A cached pick is measured again like a fresh one (drawing mines exactly the slot's mask, proof, checker, opening,
+    // exclusions, live hint): it is kept only
     // when the search without cache could have kept it.
     if (file && existsSync(file)) {
         const kept = JSON.parse(readFileSync(file, 'utf8'));
-        const again = measure(kept.layout, kept.start);
+        const again = hasDrawing(kept.layout, drawing) ? measure(kept.layout, kept.start) : null;
         if (again && again.score === kept.score && wonByHints(curated('x', 'learning', kept.layout, kept.start, 0))) return again;
     }
     const random = new Random(77003 + n * 131);

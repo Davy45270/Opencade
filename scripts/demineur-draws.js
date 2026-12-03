@@ -1,7 +1,27 @@
 // Bounded draws of one Démineur slot for scripts/search-demineur.js: the seeded generator is called a counted number of
-// times (never a time limit), so the search gives the same output on any machine. Kept apart so that a test counts the
-// calls with a stand-in generator (tests/demineur.test.ts, DM01i).
+// times (never a time limit), so the search gives the same output on any machine; and the identity of a slot in the
+// search caches. Kept apart so that tests count the calls with a stand-in generator (DM01j) and check the keys (DM01k).
+import { createHash } from 'node:crypto';
 import { Random } from '../src/engines/shared/random.ts';
+
+/** The cells of a slot's drawing (its '#' mask placed at `at`), as indices in the w × h board. */
+export function drawingCells(slot, drawings) {
+    const { w, drawing: name, at = [0, 0] } = slot, cells = new Set();
+    if (name) drawings[name].forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') cells.add((y + at[1]) * w + x + at[0]); }));
+    return cells;
+}
+/** Fingerprint of everything that defines a slot for the search (size, mines, drawing mask and place, rounds required or
+ * forbidden), part of its cache keys: a slot defined otherwise never reads another's cache. */
+export function slotKey(slot, drawings) {
+    const { w, h, mines, drawing = null, at = [0, 0], need = [], forbid = [] } = slot;
+    const mask = drawing ? drawings[drawing] : null;
+    return createHash('sha256').update(JSON.stringify({ w, h, mines, drawing, mask, at, need, forbid })).digest('hex').slice(0, 12);
+}
+/** True when the drawing mines ('#') of a layout are exactly the slot's drawing cells. */
+export function hasDrawing(layout, cells) {
+    const marks = layout.join('').split('').flatMap((c, i) => c === '#' ? [i] : []);
+    return marks.length === cells.size && marks.every(i => cells.has(i));
+}
 
 /** From grid 131 on (n ≥ 130, the boards are large): at most 1500 calls to the generator per slot, each drawing at most
  * 30 mine layouts (45 000 layouts). Before, 60 calls per candidate aimed at. */

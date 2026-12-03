@@ -8,10 +8,10 @@ import { boardOf, deduce, difficulty, hint, LIMITS, proveBoard, viewOf } from '.
 import { curated, noGuessBoard } from '../src/engines/demineur/generator';
 import { CLASSIC, LEVELS, TIPS, classicLevel, dailyLevel } from '../src/engines/demineur/levels';
 import { GRIDS, PROVENANCE } from '../src/engines/demineur/grids';
-import { SLOTS } from '../src/engines/demineur/slots';
+import { DRAWINGS, SLOTS } from '../src/engines/demineur/slots';
 import { Engine, recordTime, stars } from '../src/engines/demineur/engine';
 import { demineurDiversity } from '../scripts/demineur-diversity.js';
-import { drawBoards } from '../scripts/demineur-draws.js';
+import { drawBoards, drawingCells, hasDrawing, slotKey } from '../scripts/demineur-draws.js';
 import { checkGrid } from './demineur-oracles';
 
 const example = JSON.parse(readFileSync('tests/fixtures/demineur-classic-9x9.json', 'utf8')) as LevelDefinition;
@@ -373,6 +373,21 @@ describe('Démineur : progression, modes et moteur', () => {
         expect([...big.attempts]).toEqual([layouts]);
         expect(count(140, 20).calls).toBe(1200);
         expect(count(50, 30).calls).toBe(1800);
+    });
+    test('DM01k le cache d’une case dépend de son dessin et de sa place : un dessin déplacé ne relit jamais l’ancien choix', () => {
+        const slot = SLOTS[133]; if (!slot?.drawing) throw new Error('la case 134 a un dessin');
+        const moved = { ...slot, at: [(slot.at?.[0] ?? 0) + 1, slot.at?.[1] ?? 0] as const };
+        expect(slotKey(moved, DRAWINGS)).not.toBe(slotKey(slot, DRAWINGS));
+        expect(slotKey({ ...slot, need: ['pair'] }, DRAWINGS)).not.toBe(slotKey(slot, DRAWINGS));
+        expect(slotKey({ ...slot, drawing: Object.keys(DRAWINGS).find(k => k !== slot.drawing) }, DRAWINGS)).not.toBe(slotKey(slot, DRAWINGS));
+        expect(slotKey({ ...slot }, DRAWINGS)).toBe(slotKey(slot, DRAWINGS));
+        // The frozen grid 134 carries its drawing where the slot puts it, not one column further.
+        const layout = GRIDS[133]?.layout ?? [];
+        expect(hasDrawing(layout, drawingCells(slot, DRAWINGS))).toBe(true);
+        expect(hasDrawing(layout, drawingCells(moved, DRAWINGS))).toBe(false);
+        const script = readFileSync('scripts/search-demineur.js', 'utf8');
+        expect(script.match(/-d\$\{slotKey\(slot, DRAWINGS\)\}/g)).toHaveLength(2);
+        expect(script).toContain('hasDrawing(kept.layout, drawing)');
     });
     test('DM01b ids et dispositions uniques ; les 130 premières grilles et leurs ids n’ont pas bougé', () => {
         expect(LEVELS.map(l => l.id)).toEqual(LEVELS.map((_, i) => `DEM-PROG-${String(i + 1).padStart(3, '0')}`));
