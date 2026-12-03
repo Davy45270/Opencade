@@ -369,11 +369,9 @@ export class DemineurScene extends Phaser.Scene {
         }
         writeValue(browserStorage(), RUN_KEY, 'null');
     }
-    /** Saves the run in play. When it cannot be saved (past the move cap) or written (storage full), the previous save
-     * is cleared, never left behind: a reload then starts the grid again instead of an older state of the run. */
     private save(): void {
-        const run = this.engine.serialize(), storage = browserStorage();
-        if (!run || !writeValue(storage, RUN_KEY, JSON.stringify(run))) writeValue(storage, RUN_KEY, 'null');
+        const run = this.engine.serialize();
+        if (run) writeValue(browserStorage(), RUN_KEY, JSON.stringify(run));
     }
     private renderSelector(): void {
         document.querySelector('#demineur-modes')?.remove();

@@ -1,5 +1,5 @@
 import { LEVELS, GAME_NAME, CLASSIC, classicLevel, dailyLevel, type Classic } from './levels';
-import { applyAction, initialState, inside, GENERATOR_VERSION, SCHEMA_VERSION, type GameAction, type GameEvent, type GameState, type LevelDefinition, type RefusalReason } from './rules';
+import { applyAction, armState, initialState, inside, GENERATOR_VERSION, SCHEMA_VERSION, type GameAction, type GameEvent, type GameState, type LevelDefinition, type RefusalReason } from './rules';
 import { hint as solverHint, type Hint } from './solver';
 export { LEVELS, GAME_NAME };
 /** What is being played: a progression grid, a classic size, or the day's challenge. */
@@ -13,16 +13,7 @@ export interface RunSave {
     schemaVersion: string; generatorVersion: string; kind: Kind; index: number; seed: number; day: number;
     firstClick: { x: number; y: number } | null; width: number; height: number; mineCount: number;
     revealed: string; marks: string; elapsedMs: number; status: 'ready' | 'playing'; hints: number; turn: number;
-    /** Version of this record: 2 adds `moves`, the accepted actions in order, replayed by restore(). */
-    run: number; moves: string;
 }
-/** Version of the saved run. A save of another version is ignored: the grid starts again, the level progress stays. */
-export const RUN_VERSION = 2;
-/** Accepted actions kept for the replay, three characters each (R reveal, F mark, C chord, then the cell in base 36).
- * Beyond this many, the run is no longer saved: 32 kB at most, far under what the browser storage allows. */
-export const MAX_MOVES = 10000;
-const MOVE = { REVEAL: 'R', FLAG: 'F', CHORD: 'C' } as const;
-const ACTION = { R: 'REVEAL', F: 'FLAG', C: 'CHORD' } as const;
 /** Stateful wrapper around the pure reducer for the scene, the demo and the tests. The clock is outside the rules:
  * it runs only once the first cell is revealed, through `advance(ms)`. */
 export class Engine {
@@ -40,19 +31,16 @@ export class Engine {
     elapsedMs = 0;
     /** True once the player revealed a cell (the opening of a curated board does not count). */
     clock = false;
-    /** Accepted actions since the board was loaded (see RunSave.moves). */
-    moves = '';
     constructor() { this.loadLevel(0); }
     private load(level: LevelDefinition): void {
         this.level = level; this.state = initialState(level); this.status = 'playing'; this.hints = 0; this.lastHint = null;
-        this.events = []; this.refused = null; this.elapsedMs = 0; this.clock = false; this.moves = '';
+        this.events = []; this.refused = null; this.elapsedMs = 0; this.clock = false;
     }
     loadLevel(index: number, seed = 28): void {
         const level = LEVELS[index]; if (!level) throw new RangeError('Niveau');
-        this.kind = 'progression'; this.index = index; this.seed = seed; this.day = 0; this.load(level);
+        this.kind = 'progression'; this.index = index; this.seed = seed; this.load(level);
     }
-    // Each mode sets every field a save holds (kind, index, seed, day): nothing carries over from the previous mode.
-    loadClassic(kind: Classic, seed: number): void { this.kind = kind; this.index = 0; this.seed = seed >>> 0; this.day = 0; this.load(classicLevel(kind, this.seed)); }
+    loadClassic(kind: Classic, seed: number): void { this.kind = kind; this.index = 0; this.seed = seed >>> 0; this.load(classicLevel(kind, this.seed)); }
     loadDaily(day: number): void { this.kind = 'daily'; this.index = 0; this.day = day; this.seed = day; this.load(dailyLevel(day)); }
     /** Same board again (a classic board takes a new seed, given by the caller). */
     restart(seed = this.seed): void {
@@ -78,7 +66,6 @@ export class Engine {
         const result = applyAction(this.level, this.state, action);
         if (!result.accepted) { this.refused = result.reason; this.events = []; return false; }
         this.refused = null; this.state = result.state; this.events = result.events; this.lastHint = null;
-        if (action.type !== 'RESTART') this.moves += MOVE[action.type] + (action.y * this.width + action.x).toString(36).padStart(2, '0');
         if (action.type === 'REVEAL' || action.type === 'CHORD') this.clock = true;
         this.status = this.state.status === 'won' ? 'won' : this.state.status === 'lost' ? 'lost' : 'playing';
         return true;
@@ -110,46 +97,43 @@ export class Engine {
     }
     step(ms: number): void { this.advance(ms); }
     serialize(): RunSave | null {
-        if (this.status !== 'playing' || this.moves.length > 3 * MAX_MOVES) return null;
+        if (this.status !== 'playing') return null;
         const s = this.state;
         return {
             schemaVersion: SCHEMA_VERSION, generatorVersion: this.level.generation.generatorVersion, kind: this.kind, index: this.index, seed: this.seed, day: this.day,
             firstClick: s.firstClick ? { ...s.firstClick } : null, width: this.width, height: this.height, mineCount: this.level.mineCount,
             revealed: s.cells.map(c => c.revealed ? '1' : '0').join(''), marks: s.cells.map(c => c.mark === 'flag' ? 'F' : c.mark === 'question' ? '?' : '.').join(''),
-            elapsedMs: Math.round(this.elapsedMs), status: s.status === 'ready' ? 'ready' : 'playing', hints: this.hints, turn: s.turn, run: RUN_VERSION, moves: this.moves,
+            elapsedMs: Math.round(this.elapsedMs), status: s.status === 'ready' ? 'ready' : 'playing', hints: this.hints, turn: s.turn,
         };
     }
-    /** Rebuilds a saved run by replaying its moves in the engine (AC11, AC11b, AC11c), or null when the save is from
-     * another version (of the levels, the generator or this record), finished, holds a move the rules refuse, or does
-     * not describe exactly the state its moves lead to (cells, marks, first click, status, turn, size). The time and the
-     * help used are kept: a whole number of hints, a finite time at least 0, above 0 only once the player revealed a
-     * cell. Then the player starts the grid again; the level progress is never touched. */
+    /** Rebuilds a saved run, or null if the save is from another version, inconsistent or finished (AC11). */
     static restore(save: unknown): Engine | null {
         if (typeof save !== 'object' || save === null) return null;
         const r = save as Partial<RunSave>;
-        if (r.schemaVersion !== SCHEMA_VERSION || r.generatorVersion !== GENERATOR_VERSION || r.run !== RUN_VERSION) return null;
-        const count = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
-        if (!count(r.hints) || typeof r.elapsedMs !== 'number' || !Number.isFinite(r.elapsedMs) || r.elapsedMs < 0) return null;
-        if (typeof r.moves !== 'string' || r.moves.length > 3 * MAX_MOVES || !/^(?:[RFC][0-9a-z]{2})*$/.test(r.moves)) return null;
+        if (r.schemaVersion !== SCHEMA_VERSION || r.generatorVersion !== GENERATOR_VERSION) return null;
         const e = new Engine();
         try {
-            if (r.kind === 'progression') { if (!count(r.index) || typeof r.seed !== 'number' || !Number.isFinite(r.seed)) return null; e.loadLevel(r.index, r.seed); }
-            else if (r.kind === 'daily') { if (!count(r.day)) return null; e.loadDaily(r.day); }
-            else if (r.kind === 'beginner' || r.kind === 'intermediate' || r.kind === 'expert') { if (typeof r.seed !== 'number' || !Number.isFinite(r.seed)) return null; e.loadClassic(r.kind, r.seed); }
+            if (r.kind === 'progression') e.loadLevel(r.index ?? -1, r.seed);
+            else if (r.kind === 'daily') e.loadDaily(r.day ?? 0);
+            else if (r.kind === 'beginner' || r.kind === 'intermediate' || r.kind === 'expert') e.loadClassic(r.kind, r.seed ?? 0);
             else return null;
         } catch { return null; }
-        for (let k = 0; k < r.moves.length; k += 3) {
-            const i = parseInt(r.moves.slice(k + 1, k + 3), 36), type = ACTION[r.moves[k] as keyof typeof ACTION];
-            if (i >= e.width * e.height || e.status !== 'playing' || !e.act({ type, x: i % e.width, y: Math.floor(i / e.width) })) return null;
+        const n = e.width * e.height;
+        if (r.width !== e.width || r.height !== e.height || r.mineCount !== e.level.mineCount || typeof r.revealed !== 'string' || typeof r.marks !== 'string' || r.revealed.length !== n || r.marks.length !== n) return null;
+        let state = e.state;
+        if (e.level.generation.type !== 'curated') {
+            if (!r.firstClick) { if (r.revealed.includes('1')) return null; }
+            else if (!inside(e.width, e.height, r.firstClick.x, r.firstClick.y)) return null;
+            else state = armState(e.level, state, r.firstClick.x, r.firstClick.y);
         }
-        if (e.status !== 'playing' || (r.elapsedMs > 0 && !e.clock)) return null;
-        e.hints = r.hints; e.elapsedMs = r.elapsedMs;
-        const again = e.serialize();
-        if (!again) return null;
-        // The state the moves lead to must be the one saved, field for field.
-        for (const key of Object.keys(again) as (keyof RunSave)[]) if (JSON.stringify(again[key]) !== JSON.stringify(r[key])) return null;
-        if (Object.keys(r).some(key => !(key in again))) return null;
-        e.events = []; e.time = 0;
+        const revealed = r.revealed, marks = r.marks;
+        const cells = state.cells.map((c, i) => ({ ...c, revealed: revealed[i] === '1', mark: marks[i] === 'F' ? 'flag' as const : marks[i] === '?' ? 'question' as const : 'none' as const }));
+        if (cells.some(c => c.revealed && (c.mine || c.mark !== 'none'))) return null;
+        const safe = cells.filter(c => c.revealed).length;
+        if (safe >= n - e.level.mineCount) return null;
+        e.state = { ...state, cells, revealedSafeCount: safe, flags: cells.filter(c => c.mark === 'flag').length, turn: r.turn ?? 0, status: r.firstClick || e.level.generation.type === 'curated' ? 'playing' : 'ready' };
+        e.hints = Math.max(0, Math.floor(r.hints ?? 0)); e.elapsedMs = Math.max(0, r.elapsedMs ?? 0);
+        e.clock = e.elapsedMs > 0 || (e.level.generation.type === 'curated' ? (r.turn ?? 0) > 0 : Boolean(r.firstClick));
         return e;
     }
     snapshot() {

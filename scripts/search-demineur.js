@@ -6,8 +6,9 @@
 // 130's 56.1, each new grid strictly harder than the one before it). Writes
 // src/engines/demineur/grids.ts (frozen layouts). `--from=N` keeps the first N frozen grids as they are (players' saved
 // progress stays valid) and searches only the slots after them.
-// `--only=14,19` searches only those grids (1-based) and keeps every other frozen grid. Every grid kept must be solved
-// by one or two numbers at a time, as the independent checker of tests/demineur-oracles.ts sees it: no grid of the
+// `--only=14,19` searches only those grids (1-based) and keeps every other frozen grid; it is refused unless the run
+// has the provenance grids.ts states (--from, --tries and the versions), which it would write on all the grids.
+// Every grid kept must be solved by one or two numbers at a time, as the independent checker of tests/demineur-oracles.ts sees it: no grid of the
 // progression needs every placement of a group, nor the mine counter (a hint must explain it in a sentence or two).
 // `--cache=<dir>` keeps each slot's candidates in <dir> (outside the repository): `--prefill` with `--only` computes and
 // stores them without picking, so several processes can fill the slots side by side; the picks, made in order by a
@@ -22,8 +23,9 @@ import { hint, proveBoard } from '../src/engines/demineur/solver.ts';
 import { curated } from '../src/engines/demineur/generator.ts';
 import { Random } from '../src/engines/shared/random.ts';
 import { SLOTS, DRAWINGS } from '../src/engines/demineur/slots.ts';
-import { GRIDS } from '../src/engines/demineur/grids.ts';
+import { GRIDS, PROVENANCE } from '../src/engines/demineur/grids.ts';
 import { checkGrid } from '../tests/demineur-oracles.ts';
+import { drawBoards } from './demineur-draws.js';
 
 // 150 candidates aimed at per slot (450 with a drawing from grid 131 on), as GAME_SPEC.md states: the default, so the
 // documented command (--from=130) searches with it.
@@ -64,9 +66,6 @@ function candidatesFor(n, slot) {
     // From grid 131 on, a drawing slot gets three times the tries: its fixed mines leave fewer hard boards to draw from.
     const want = n >= 130 && slot.drawing ? 3 * tries : tries;
     const file = cache && `${cache}/${GEN}-${GENERATOR_VERSION}-${CONSTRAINTS}-slot-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(want)}-x${excluded()}.json`;
-    // Bounded work per slot from grid 131 on (the boards are large): at most 1500 calls to the seeded generator, each
-    // drawing at most 30 mine layouts (45 000 layouts), about five minutes; the bound counts calls, never time.
-    const draws = n >= 130 ? Math.min(want * 60, 1500) : want * 60;
     if (file && existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
     const { w, h, mines, drawing: name, at = [0, 0], need = [], forbid = [] } = slot;
     const drawing = new Set();
@@ -75,20 +74,17 @@ function candidatesFor(n, slot) {
     const starts = Array.from({ length: w * h }, (_, i) => i)
         .filter(i => ![i, ...neighbours(w, h, i)].some(j => drawing.has(j)))
         .sort((a, b) => Math.hypot(a % w - w / 2, Math.floor(a / w) - h / 2) - Math.hypot(b % w - w / 2, Math.floor(b / w) - h / 2));
-    const random = new Random(4527 + n * 31), candidates = [];
-    for (let t = 0; t < draws && candidates.length < want; t++) {
-        const s = starts[Math.floor(random.next() * Math.min(starts.length, 12))] ?? 0;
-        const c = noGuessBoard(w, h, mines, 1000 * (n + 1) + t, { start: { x: s % w, y: Math.floor(s / w) }, drawing, attempts: 30 });
-        if (!c) continue;
+    // Bounded work per slot (scripts/demineur-draws.js): from grid 131 on, 1500 calls at most, 30 layouts each.
+    const candidates = drawBoards({ n, want, w, h, mines, starts, drawing }, noGuessBoard, c => {
         const r = c.proof.rounds;
-        if (need.some(k => r[k] === 0) || forbid.some(k => r[k] > 0) || r.enumeration > 0 || r.count > 0) continue;
+        if (need.some(k => r[k] === 0) || forbid.some(k => r[k] > 0) || r.enumeration > 0 || r.count > 0) return null;
         // The opening shows the way but leaves most of the work: at most 55 % of the safe cells, three rounds at least.
         const opened = initialState(curated('x', 'learning', c.layout, c.start, 0)).revealedSafeCount;
-        if (opened > 0.55 * (w * h - mines) || r.simple + r.pair + r.enumeration + r.count < 3 || seen.has(c.layout.join('/'))) continue;
+        if (opened > 0.55 * (w * h - mines) || r.simple + r.pair + r.enumeration + r.count < 3 || seen.has(c.layout.join('/'))) return null;
         const v = checkGrid(curated('x', 'learning', c.layout, c.start, 0));
-        if (v.status !== 'solved' || (v.hardest !== 'single' && v.hardest !== 'two')) continue;
-        candidates.push({ layout: c.layout, start: c.start, rounds: r, score: difficulty(c.proof, w * h) });
-    }
+        if (v.status !== 'solved' || (v.hardest !== 'single' && v.hardest !== 'two')) return null;
+        return { layout: c.layout, start: c.start, rounds: r, score: difficulty(c.proof, w * h) };
+    });
     if (file) { mkdirSync(cache, { recursive: true }); writeFileSync(file, JSON.stringify(candidates)); }
     return candidates;
 }
@@ -154,6 +150,16 @@ export const GRIDS: readonly { start: readonly [number, number]; difficulty: num
 ${body}
 ];
 `);
+}
+// --only keeps every other grid as it is frozen: refused unless this run has the provenance grids.ts states (start,
+// search, board generator and constraints versions, tries, slope), which write() would otherwise put on all of them.
+if (only.size && !prefill) {
+    const wanted = { from, search: GEN, generatorVersion: GENERATOR_VERSION, constraints: CONSTRAINTS, tries, slope: SLOPE };
+    const differ = Object.keys(wanted).filter(k => PROVENANCE[k] !== wanted[k]);
+    if (differ.length) {
+        console.error(`--only refusé : ${differ.map(k => `${k} ${String(wanted[k])} au lieu de ${String(PROVENANCE[k])}`).join(', ')} (provenance de grids.ts). Relancer toute la suite sans --only.`);
+        process.exit(2);
+    }
 }
 /** The candidates a slot is chosen from, in the one order every path uses (prefill or not): the grids already chosen
  * left out, easiest first. climb() breaks ties in this order, so a pick never depends on the path that made it. */

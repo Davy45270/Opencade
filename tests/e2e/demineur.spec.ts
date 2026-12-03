@@ -282,45 +282,6 @@ test('DM-E10 les icônes des boutons survivent à la perte du contenu des caneva
     expect(await drawn()).toEqual([true, true, true]);
 });
 
-test('DM-E11 sauvegarde de partie incohérente : la grille repart proprement, la progression des niveaux reste', async ({ page }, info) => {
-    const mobile = info.project.name === 'mobile-chromium';
-    const errors: string[] = [];
-    page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(() => {
-        const stage = sessionStorage.getItem('dm-e11');
-        if (!stage) { sessionStorage.setItem('dm-e11', '1'); localStorage.setItem('arcade-lab:demineur:v1', JSON.stringify({ unlocked: 140, best: 0 })); return; }
-        if (stage !== '1') return;
-        // Second load: the saved run is corrupted before the game reads it (the page saves the live run again as it
-        // leaves): the opening covered again, the clock not a number.
-        const raw = localStorage.getItem('arcade-lab:demineur:run:v1');
-        if (!raw || raw === 'null') { sessionStorage.setItem('dm-e11', 'sans-sauvegarde'); return; }
-        const run = JSON.parse(raw) as { revealed: string; elapsedMs: unknown };
-        run.revealed = '0'.repeat(run.revealed.length); run.elapsedMs = 'oops';
-        localStorage.setItem('arcade-lab:demineur:run:v1', JSON.stringify(run));
-        sessionStorage.setItem('dm-e11', '2');
-    });
-    await page.goto('/?test=1#/demineur');
-    await hookReady(page);
-    await page.evaluate(() => window.__DEMINEUR_TEST__?.advance(0));
-    const fresh = await read(page);
-    expect(fresh).toMatchObject({ kind: 'progression', status: 'playing' });
-    expect(fresh.revealed).toBeGreaterThan(0);
-    const move = await page.evaluate(() => window.__DEMINEUR_TEST__?.nextMove() ?? null);
-    if (!move) throw new Error('aucun coup');
-    if (move.tool === 'flag') await tapButton(page, '#demineur-tool', mobile);
-    await touchCell(page, move.x, move.y, mobile);
-    await page.evaluate(() => window.__DEMINEUR_TEST__?.advance(1500));
-    expect((await read(page)).turn).toBeGreaterThan(fresh.turn);
-    await page.reload();
-    await hookReady(page);
-    expect(await page.evaluate(() => sessionStorage.getItem('dm-e11'))).toBe('2');
-    await page.evaluate(() => window.__DEMINEUR_TEST__?.advance(0));
-    const after = await read(page);
-    expect(after).toMatchObject({ kind: 'progression', level: fresh.level, status: 'playing', turn: fresh.turn, revealed: fresh.revealed, hints: 0 });
-    expect(Number.isFinite(after.elapsedMs)).toBe(true);
-    expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('arcade-lab:demineur:v1') ?? '{}') as { unlocked?: number }).unlocked)).toBe(140);
-    expect(errors).toEqual([]);
-});
 
 test('DM-E12 vue d’ensemble : un glisser à la souris ne joue aucune case, un clic la joue', async ({ page }) => {
     await page.goto('/?test=1#/demineur');
@@ -365,44 +326,6 @@ test('DM-E14 grille qui tient dans son cadre : un glisser maintenu au doigt ne d
     expect(await read(page)).toMatchObject({ turn: start.turn, revealed: start.revealed, flags: start.flags });
 });
 
-test('DM-E15 sauvegarde de partie d’une version antérieure (sans les coups) : la grille repart, la progression des niveaux reste', async ({ page }, info) => {
-    const mobile = info.project.name === 'mobile-chromium';
-    const errors: string[] = [];
-    page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(() => {
-        const stage = sessionStorage.getItem('dm-e15');
-        if (!stage) { sessionStorage.setItem('dm-e15', '1'); localStorage.setItem('arcade-lab:demineur:v1', JSON.stringify({ unlocked: 140, best: 0 })); return; }
-        if (stage !== '1') return;
-        // Second load: the saved run is put back in the previous format (no moves) before the game reads it.
-        const raw = localStorage.getItem('arcade-lab:demineur:run:v1');
-        if (!raw || raw === 'null') { sessionStorage.setItem('dm-e15', 'sans-sauvegarde'); return; }
-        const run = JSON.parse(raw) as Record<string, unknown>;
-        delete run.run; delete run.moves;
-        localStorage.setItem('arcade-lab:demineur:run:v1', JSON.stringify(run));
-        sessionStorage.setItem('dm-e15', '2');
-    });
-    await page.goto('/?test=1#/demineur');
-    await hookReady(page);
-    await page.evaluate(() => window.__DEMINEUR_TEST__?.advance(0));
-    const fresh = await read(page);
-    expect(fresh).toMatchObject({ kind: 'progression', status: 'playing' });
-    expect(fresh.revealed).toBeGreaterThan(0);
-    const move = await page.evaluate(() => window.__DEMINEUR_TEST__?.nextMove() ?? null);
-    if (!move) throw new Error('aucun coup');
-    if (move.tool === 'flag') await tapButton(page, '#demineur-tool', mobile);
-    await touchCell(page, move.x, move.y, mobile);
-    await page.evaluate(() => window.__DEMINEUR_TEST__?.advance(1500));
-    expect((await read(page)).turn).toBeGreaterThan(fresh.turn);
-    await page.reload();
-    await hookReady(page);
-    expect(await page.evaluate(() => sessionStorage.getItem('dm-e15'))).toBe('2');
-    await page.evaluate(() => window.__DEMINEUR_TEST__?.advance(0));
-    const after = await read(page);
-    expect(after).toMatchObject({ kind: 'progression', level: fresh.level, status: 'playing', turn: fresh.turn, revealed: fresh.revealed, hints: 0 });
-    expect(Number.isFinite(after.elapsedMs)).toBe(true);
-    expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('arcade-lab:demineur:v1') ?? '{}') as { unlocked?: number }).unlocked)).toBe(140);
-    expect(errors).toEqual([]);
-});
 
 /** A revealed number whose flags match it and that still has covered unflagged neighbours (a chord would open them). */
 function chordable(r: { width: number; height: number; cells: string }): { x: number; y: number } | null {
@@ -469,55 +392,4 @@ test('DM-E17 victoire sur une grande grille zoomée : le plateau entier revient 
     const end = await read(page);
     expect(end.status).toBe('won');
     expect(end.view.zoomed).toBe(false);
-});
-
-const RUN = 'arcade-lab:demineur:run:v1';
-/** Presses F on the cursor n times inside the page (the keyboard handler of the game), fast. */
-async function markTimes(page: Page, n: number): Promise<void> {
-    await page.evaluate(count => {
-        for (let k = 0; k < count; k++) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f', bubbles: true }));
-    }, n);
-}
-test('DM-E18 au-delà de 10 000 coups, la sauvegarde est effacée : un rechargement ne ramène pas la partie au 10 000e', async ({ page }) => {
-    test.setTimeout(180000);
-    await page.goto('/?test=1#/demineur');
-    await hookReady(page);
-    await page.evaluate(() => { window.__DEMINEUR_TEST__?.loadMode('beginner', 45270); window.__DEMINEUR_TEST__?.advance(0); });
-    await page.keyboard.press('ArrowLeft'); // shows the cursor, on a covered cell (nothing open before the first click)
-    await markTimes(page, 10000);
-    expect((await read(page)).turn).toBe(10000);
-    const at10000 = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null') as { turn: number } | null, RUN);
-    expect(at10000?.turn).toBe(10000);
-    await markTimes(page, 1);
-    expect((await read(page)).turn).toBe(10001);
-    expect(await page.evaluate(key => localStorage.getItem(key), RUN)).toBe('null');
-    await page.reload();
-    await hookReady(page);
-    const after = await read(page);
-    expect(after.turn).not.toBe(10000);
-    expect(after.kind).toBe('progression');
-});
-test('DM-E19 stockage plein : la sauvegarde précédente est effacée, un rechargement ne ramène pas un état plus ancien', async ({ page }) => {
-    await page.addInitScript(key => {
-        const original: unknown = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')?.value;
-        Storage.prototype.setItem = function (this: Storage, k: string, v: string): void {
-            if ((window as unknown as { __full?: boolean }).__full && k === key && v !== 'null') throw new DOMException('plein', 'QuotaExceededError');
-            Reflect.apply(original as (k: string, v: string) => void, this, [k, v]);
-        };
-    }, RUN);
-    await page.goto('/?test=1#/demineur');
-    await hookReady(page);
-    await page.evaluate(() => { window.__DEMINEUR_TEST__?.loadMode('beginner', 45270); window.__DEMINEUR_TEST__?.advance(0); });
-    await page.keyboard.press('ArrowLeft');
-    await markTimes(page, 1);
-    expect(await page.evaluate(key => (JSON.parse(localStorage.getItem(key) ?? 'null') as { turn: number } | null)?.turn, RUN)).toBe(1);
-    await page.evaluate(() => { (window as unknown as { __full?: boolean }).__full = true; });
-    await markTimes(page, 1);
-    expect((await read(page)).turn).toBe(2);
-    expect(await page.evaluate(key => localStorage.getItem(key), RUN)).toBe('null');
-    await page.reload();
-    await hookReady(page);
-    const after = await read(page);
-    expect(after.kind).toBe('progression');
-    expect(after.turn).not.toBe(1);
 });

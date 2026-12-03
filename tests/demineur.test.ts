@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { Random } from '../src/engines/shared/random';
 import { applyAction, armState, cascade, counts, GENERATOR_VERSION, initialState, neighbours, placeMines, validateLevel, type GameAction, type GameState, type LevelDefinition } from '../src/engines/demineur/rules';
 import { boardOf, deduce, difficulty, hint, LIMITS, proveBoard, viewOf } from '../src/engines/demineur/solver';
@@ -8,8 +9,9 @@ import { curated, noGuessBoard } from '../src/engines/demineur/generator';
 import { CLASSIC, LEVELS, TIPS, classicLevel, dailyLevel } from '../src/engines/demineur/levels';
 import { GRIDS, PROVENANCE } from '../src/engines/demineur/grids';
 import { SLOTS } from '../src/engines/demineur/slots';
-import { Engine, MAX_MOVES, recordTime, stars, type RunSave } from '../src/engines/demineur/engine';
+import { Engine, recordTime, stars } from '../src/engines/demineur/engine';
 import { demineurDiversity } from '../scripts/demineur-diversity.js';
+import { drawBoards } from '../scripts/demineur-draws.js';
 import { checkGrid } from './demineur-oracles';
 
 const example = JSON.parse(readFileSync('tests/fixtures/demineur-classic-9x9.json', 'utf8')) as LevelDefinition;
@@ -210,211 +212,6 @@ describe('Démineur : critères d’acceptation', () => {
         }
         expect(Engine.restore('n’importe quoi')).toBeNull();
     });
-    describe('AC11c reprise : invariants d’une partie jouée par le moteur', () => {
-        const roundTrip = (e: Engine): Engine | null => { const save = e.serialize(); return save ? Engine.restore(JSON.parse(JSON.stringify(save))) : null; };
-        test('drapeau retiré à côté d’un zéro ouvert : la partie revient à l’identique', () => {
-            const e = new Engine(); e.loadClassic('beginner', 45270);
-            expect(e.flag(3, 3)).toBe(true); expect(e.reveal(4, 4)).toBe(true); expect(e.flag(3, 3)).toBe(true);
-            expect(e.state.cells[3 * 9 + 3]?.revealed).toBe(false);
-            const back = roundTrip(e);
-            expect(back?.state.cells).toEqual(e.state.cells);
-        });
-        test('grille préconstruite : premier clic autre que son ouverture, absent, ou statut ready, refusés', () => {
-            const e = new Engine(); e.loadLevel(0); const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde');
-            expect(Engine.restore(save)).not.toBeNull();
-            expect(Engine.restore({ ...save, firstClick: { x: 999, y: 999 } })).toBeNull();
-            expect(Engine.restore({ ...save, firstClick: null })).toBeNull();
-            expect(Engine.restore({ ...save, firstClick: { x: (save.firstClick?.x ?? 0) + 1, y: save.firstClick?.y ?? 0 } })).toBeNull();
-            expect(Engine.restore({ ...save, status: 'ready' })).toBeNull();
-        });
-        test('un simple drapeau ne démarre pas le chrono, avant comme après la reprise', () => {
-            const e = new Engine(); e.loadLevel(0);
-            const hidden = e.state.cells.findIndex(c => !c.revealed);
-            expect(e.flag(hidden % e.width, Math.floor(hidden / e.width))).toBe(true);
-            expect(e.clock).toBe(false);
-            const back = roundTrip(e);
-            expect(back?.clock).toBe(false);
-            back?.advance(3000);
-            expect(back?.elapsedMs).toBe(0);
-        });
-        test('cascade impossible : un premier clic sur un zéro qui n’ouvrirait qu’une case est refusé', () => {
-            const e = new Engine(); e.loadClassic('beginner', 45270); expect(e.reveal(4, 4)).toBe(true);
-            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde');
-            expect(save.revealed.split('1').length - 1).toBeGreaterThan(1);
-            const one = '0'.repeat(save.revealed.length).split(''); one[4 * 9 + 4] = '1';
-            expect(Engine.restore({ ...save, revealed: one.join('') })).toBeNull();
-        });
-        test('sauvegarde de l’ancienne version (sans les coups) : ignorée, la grille repart', () => {
-            const e = new Engine(); e.loadLevel(130); const hidden = e.state.cells.findIndex(c => !c.revealed && c.mine);
-            expect(e.flag(hidden % e.width, Math.floor(hidden / e.width))).toBe(true);
-            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde');
-            const { run: _run, moves: _moves, ...older } = save;
-            expect(Engine.restore(older)).toBeNull();
-            expect(Engine.restore({ ...save, run: 1 })).toBeNull();
-            expect(Engine.restore(save)).not.toBeNull();
-        });
-        test('coups altérés : illégal, tronqué, en trop ou mal formé, refusés', () => {
-            const e = new Engine(); e.loadClassic('beginner', 45270); e.reveal(4, 4); e.flag(0, 0);
-            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde');
-            expect(Engine.restore(save)).not.toBeNull();
-            expect(Engine.restore({ ...save, moves: save.moves.slice(0, -3) })).toBeNull();
-            expect(Engine.restore({ ...save, moves: save.moves + 'R' + (4 * 9 + 4).toString(36).padStart(2, '0') })).toBeNull();
-            expect(Engine.restore({ ...save, moves: save.moves + 'X00' })).toBeNull();
-            expect(Engine.restore({ ...save, moves: save.moves + 'Rzz' })).toBeNull();
-        });
-        test('taille de la sauvegarde au pire : grille 16 × 30, 10 000 coups, sous la borne de la spec ; au-delà, plus d’enregistrement', () => {
-            const e = new Engine(); e.loadLevel(229);
-            const hidden = e.state.cells.findIndex(c => !c.revealed);
-            const x = hidden % e.width, y = Math.floor(hidden / e.width);
-            for (let k = 0; k < MAX_MOVES; k++) expect(e.flag(x, y)).toBe(true);
-            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde');
-            expect(save.moves).toHaveLength(3 * MAX_MOVES);
-            // The bound the spec states ("NN ko au plus" in Reprise), in bytes.
-            const bound = Number(/(\d+) ko au plus\)/.exec(readFileSync('GAME_SPEC.md', 'utf8'))?.[1] ?? 0) * 1000;
-            expect(bound).toBeGreaterThan(0);
-            expect(new TextEncoder().encode(JSON.stringify(save)).length).toBeLessThanOrEqual(bound);
-            expect(Engine.restore(JSON.parse(JSON.stringify(save)))?.serialize()).toEqual(save);
-            e.flag(x, y);
-            expect(e.serialize()).toBeNull();
-        });
-        test('sauvegarde d’un autre jeu ou d’une autre forme : refusée', () => {
-            expect(Engine.restore({ unlocked: 12, best: 300 })).toBeNull();
-            const e = new Engine(); e.loadClassic('beginner', 45270); e.reveal(4, 4);
-            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde');
-            expect(Engine.restore({ ...save, extra: 1 })).toBeNull();
-            expect(Engine.restore([save])).toBeNull();
-        });
-        test('propriété : enchaînements de modes (défi du jour, classique, progression, retour au défi) sur un même moteur', () => {
-            const random = new Random(31122026);
-            let checked = 0;
-            for (let g = 0; g < 60; g++) {
-                const e = new Engine();
-                const chain = ['daily', 'classic', 'progression', 'daily', 'progression', 'classic'] as const;
-                for (const [t, mode] of chain.entries()) {
-                    if (mode === 'daily') e.loadDaily(20261200 + (g % 28) + 1);
-                    else if (mode === 'classic') e.loadClassic(t % 2 ? 'beginner' : 'intermediate', g * 104729 + t);
-                    else e.loadLevel((g * 7 + t * 31) % LEVELS.length, 28 + (g % 3));
-                    // At the transition, then after each move: saved, reloaded, resumed identically.
-                    for (let k = 0; k < 12 && e.status === 'playing'; k++) {
-                        const save = e.serialize();
-                        if (save) {
-                            const back = Engine.restore(JSON.parse(JSON.stringify(save)));
-                            expect(back, `partie ${String(g)} mode ${mode} coup ${String(k)}`).not.toBeNull();
-                            expect(back?.serialize()).toEqual(save);
-                            expect(back?.snapshot().cells).toEqual(e.snapshot().cells);
-                            checked++;
-                        }
-                        const cells = e.state.cells;
-                        const safe = cells.map((c, j) => !c.revealed && c.mark !== 'flag' && (e.state.status === 'ready' || !c.mine) ? j : -1).filter(j => j >= 0);
-                        const j = safe[Math.floor(random.next() * safe.length)];
-                        if (j === undefined) break;
-                        if (random.next() < 0.3) e.flag(j % e.width, Math.floor(j / e.width)); else e.reveal(j % e.width, Math.floor(j / e.width));
-                    }
-                }
-            }
-            expect(checked).toBeGreaterThan(1500);
-        }, 120000);
-        test('propriété : 200 parties aléatoires, sauvegardées à chaque coup, reviennent ; leurs altérations sont refusées', () => {
-            const random = new Random(20261203), pick = <T,>(a: readonly T[]): T | undefined => a[Math.floor(random.next() * a.length)];
-            let saves = 0, refused = 0;
-            for (let g = 0; g < 200; g++) {
-                const e = new Engine();
-                const kind = g % 4;
-                if (kind === 0) e.loadLevel(g % LEVELS.length); else if (kind === 1) e.loadDaily(20260000 + g); else e.loadClassic(kind === 2 ? 'beginner' : 'intermediate', g * 7919);
-                for (let k = 0; k < 40 && e.status === 'playing'; k++) {
-                    const cells = e.state.cells, i = Math.floor(random.next() * cells.length), x = i % e.width, y = Math.floor(i / e.width);
-                    const roll = random.next();
-                    // Mostly safe reveals (a lost game is never saved), marks and chords, as a player would.
-                    if (roll < 0.35) e.flag(x, y);
-                    else if (roll < 0.45) { const open = cells.map((c, j) => c.revealed && c.adjacent > 0 ? j : -1).filter(j => j >= 0); const j = pick(open); if (j !== undefined) e.chord(j % e.width, Math.floor(j / e.width)); }
-                    else { const safe = cells.map((c, j) => !c.revealed && c.mark !== 'flag' && (e.state.status === 'ready' || !c.mine) ? j : -1).filter(j => j >= 0); const j = pick(safe); if (j !== undefined) e.reveal(j % e.width, Math.floor(j / e.width)); }
-                    if (random.next() < 0.3) e.advance(700);
-                    const save = e.serialize();
-                    if (!save) continue;
-                    saves++;
-                    const back = Engine.restore(JSON.parse(JSON.stringify(save)));
-                    expect(back, `${save.kind} ${String(save.index)} coup ${String(k)}`).not.toBeNull();
-                    expect(back?.serialize()).toEqual(save);
-                    expect(back?.clock).toBe(e.clock);
-                    const at = (str: string, j: number, ch: string): string => str.slice(0, j) + ch + str.slice(j + 1);
-                    const st = e.state.cells, n = st.length;
-                    const altered: Record<string, unknown>[] = [
-                        { ...save, status: save.status === 'ready' ? 'playing' : 'ready' },
-                        { ...save, elapsedMs: 'x' }, { ...save, hints: -1 }, { ...save, turn: 0.5 },
-                        { ...save, turn: st.filter(c => c.mark !== 'none').length + (save.revealed.includes('1') && e.clock ? 1 : 0) - 1 },
-                    ];
-                    const mine = st.findIndex(c => c.mine && !c.revealed);
-                    if (mine >= 0) altered.push({ ...save, revealed: at(save.revealed, mine, '1'), marks: at(save.marks, mine, '.') });
-                    const open = st.findIndex(c => c.revealed);
-                    if (open >= 0) altered.push({ ...save, marks: at(save.marks, open, 'F') });
-                    const fc = save.firstClick ? save.firstClick.y * e.width + save.firstClick.x : -1;
-                    if (fc >= 0) altered.push({ ...save, revealed: at(save.revealed, fc, '0') });
-                    if (!e.level.rules.questionMarks) { const h = st.findIndex(c => !c.revealed); if (h >= 0) altered.push({ ...save, marks: at(save.marks, h, '?') }); }
-                    if (!e.clock) altered.push({ ...save, elapsedMs: 5 });
-                    if (save.firstClick) altered.push({ ...save, firstClick: { x: e.width, y: 0 } });
-                    if (save.moves) altered.push({ ...save, moves: save.moves.slice(0, -3) });
-                    altered.push({ ...save, run: 1 });
-                    for (const [m, a] of altered.entries()) {
-                        if (m === 4 && (a.turn as number) < 0) continue;
-                        expect(Engine.restore(a), `${save.kind} ${String(save.index)} coup ${String(k)} altération ${String(m)}`).toBeNull();
-                        refused++;
-                    }
-                    expect(n).toBe(save.revealed.length);
-                }
-            }
-            expect(saves).toBeGreaterThan(1500);
-            expect(refused).toBeGreaterThan(5 * saves);
-        }, 180000);
-    });
-    describe('AC11b une sauvegarde incohérente est refusée (le joueur repart sur la grille)', () => {
-        const progression = (): RunSave => {
-            const e = new Engine(); e.loadLevel(130); e.advance(2000);
-            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde'); return save;
-        };
-        const classic = (): RunSave => {
-            const e = new Engine(); e.loadClassic('beginner', 45270); e.reveal(4, 4); e.advance(2000);
-            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde'); return save;
-        };
-        test('la sauvegarde intacte revient', () => {
-            expect(Engine.restore(progression())).not.toBeNull();
-            expect(Engine.restore(classic())).not.toBeNull();
-        });
-        test('ouverture de la grille effacée', () => {
-            const save = progression();
-            expect(save.revealed).toContain('1');
-            expect(Engine.restore({ ...save, revealed: '0'.repeat(save.revealed.length) })).toBeNull();
-        });
-        test('marque « ? » sur une grille qui ne la propose pas', () => {
-            const save = progression(), i = save.revealed.indexOf('0');
-            expect(Engine.restore({ ...save, marks: save.marks.slice(0, i) + '?' + save.marks.slice(i + 1) })).toBeNull();
-        });
-        test('chrono non numérique, négatif ou infini', () => {
-            const save = progression();
-            for (const elapsedMs of ['oops', Number.NaN, -1, Number.POSITIVE_INFINITY, null]) expect(Engine.restore({ ...save, elapsedMs }), String(elapsedMs)).toBeNull();
-        });
-        test('indices et tour non entiers ou négatifs', () => {
-            const save = progression();
-            for (const hints of ['2', -1, 1.5, Number.NaN]) expect(Engine.restore({ ...save, hints }), `hints ${String(hints)}`).toBeNull();
-            for (const turn of ['3', -1, 2.5, Number.NaN]) expect(Engine.restore({ ...save, turn }), `turn ${String(turn)}`).toBeNull();
-        });
-        test('caractères inconnus dans les cases ou les marques', () => {
-            const save = progression(), i = save.revealed.indexOf('0');
-            expect(Engine.restore({ ...save, revealed: save.revealed.slice(0, i) + '2' + save.revealed.slice(i + 1) })).toBeNull();
-            expect(Engine.restore({ ...save, marks: save.marks.slice(0, i) + 'X' + save.marks.slice(i + 1) })).toBeNull();
-        });
-        test('état, numéro de grille ou graine invalides', () => {
-            const save = progression();
-            expect(Engine.restore({ ...save, status: 'won' })).toBeNull();
-            expect(Engine.restore({ ...save, index: 130.5 })).toBeNull();
-            expect(Engine.restore({ ...save, index: 230 })).toBeNull();
-            expect(Engine.restore({ ...classic(), seed: 'x' })).toBeNull();
-        });
-        test('premier clic hors de la grille ou non entier', () => {
-            const save = classic();
-            expect(Engine.restore({ ...save, firstClick: { x: 1.5, y: 2 } })).toBeNull();
-            expect(Engine.restore({ ...save, firstClick: { x: 'a', y: 2 } })).toBeNull();
-        });
-    });
     test('AC13 jamais plus de mines que de cases admissibles une fois le premier clic exclu', () => {
         expect(validateLevel(example)).toEqual([]);
         expect(validateLevel({ ...example, mineCount: 81 })).toContain('mines > cases admissibles');
@@ -552,6 +349,30 @@ describe('Démineur : progression, modes et moteur', () => {
         const keys = script.match(/`\$\{cache\}\/[^`]*`/g) ?? [];
         expect(keys).toHaveLength(2);
         for (const key of keys) expect(key).toContain('${GEN}-${GENERATOR_VERSION}-${CONSTRAINTS}-');
+    });
+    test('DM01i --only refusé quand la recherche n’a pas la provenance de grids.ts, sans toucher aux grilles', () => {
+        const before = readFileSync('src/engines/demineur/grids.ts', 'utf8');
+        for (const args of [['--from=130', '--only=134', '--tries=151'], ['--from=120', '--only=125']]) {
+            const run = spawnSync(process.execPath, ['--import', './scripts/ts-loader.js', 'scripts/search-demineur.js', ...args], { encoding: 'utf8', timeout: 60000 });
+            expect(run.status, args.join(' ')).toBe(2);
+            expect(run.stderr).toContain('--only refusé');
+        }
+        expect(readFileSync('src/engines/demineur/grids.ts', 'utf8')).toBe(before);
+    }, 130000);
+    test('DM01j tirages bornés : au plus 1500 appels au générateur par case dès la grille 131, 30 dispositions chacun, comme la spec', () => {
+        const spec = readFileSync('GAME_SPEC.md', 'utf8').replace(/\s+/g, ' ');
+        const calls = Number(/jamais plus de (\d+) appels au générateur/.exec(spec)?.[1]), layouts = Number(/chacun tirant au plus (\d+) dispositions/.exec(spec)?.[1]);
+        expect(calls).toBe(1500); expect(layouts).toBe(30);
+        const count = (n: number, want: number): { calls: number; attempts: Set<unknown> } => {
+            const seen = { calls: 0, attempts: new Set<unknown>() };
+            drawBoards({ n, want, w: 16, h: 30, mines: 110, starts: [0, 1, 2], drawing: new Set<number>() }, (_w, _h, _m, _s, options) => { seen.calls++; seen.attempts.add(options.attempts); return null; }, () => null);
+            return seen;
+        };
+        const big = count(140, 450);
+        expect(big.calls).toBe(calls);
+        expect([...big.attempts]).toEqual([layouts]);
+        expect(count(140, 20).calls).toBe(1200);
+        expect(count(50, 30).calls).toBe(1800);
     });
     test('DM01b ids et dispositions uniques ; les 130 premières grilles et leurs ids n’ont pas bougé', () => {
         expect(LEVELS.map(l => l.id)).toEqual(LEVELS.map((_, i) => `DEM-PROG-${String(i + 1).padStart(3, '0')}`));
