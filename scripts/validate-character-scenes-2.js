@@ -160,6 +160,8 @@ for (const game of ['derapage', 'bubble', 'serpentin']) {
             assert(engine.last.attached); assert.equal(engine.last.popped.length, 0);
         } else {
             engine.loadState({ segments: [{ x: 14, y: 10 }], direction: 'right', apple: { x: 2, y: 2 }, obstacles: [], eaten: 0, score: 0, crystal: null, crystalUntil: 0 });
+            // The snake waits for the player's first direction: give it the one it already has.
+            tap('serpentin-right');
             for (let i = 0; i < 10; i++) frame(1000 / 60);
             assert.equal(engine.status, 'lost');
         }

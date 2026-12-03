@@ -44,6 +44,7 @@ export class SerpentinScene extends Phaser.Scene {
     private progress = new Progression(readSave(browserStorage(), 'serpentin', 30), 30);
     private inputs = new Inputs();
     private selecting = false;
+    private awaitingGesture = true;
     private frames = 0;
     private testManual = false;
     private testAdvancing = false;
@@ -58,7 +59,9 @@ export class SerpentinScene extends Phaser.Scene {
     constructor(private session = new PlaySession(true)) { super('serpentin'); }
     private panels(): void { renderPanels(this.engine.status, this.progress.state, this.engine.level, this.engine.state.score, this.progress.total, this.selecting); }
     private start(index: number, seed?: number, fresh = false): void {
-        this.testManual = false; this.progress.start(index, fresh); this.engine.loadLevel(index, seed); this.selecting = false; this.panels();
+        this.testManual = false;
+        this.awaitingGesture = true;
+        this.progress.start(index, fresh); this.engine.loadLevel(index, seed); this.selecting = false; this.panels();
     }
     create(): void {
         const receipts = fingerReceipts(this.inputs);
@@ -72,6 +75,7 @@ export class SerpentinScene extends Phaser.Scene {
         const direction = (value: Direction | 'special'): void => {
             if (this.session.state === 'ready') this.session.send('start');
             if (this.session.paused || this.selecting || this.engine.status !== 'playing') return;
+            this.awaitingGesture = false;
             if (value === 'special') { this.engine.special(); return; }
             const before = this.engine.snapshot().queue.length;
             this.engine.input(value);
@@ -97,9 +101,14 @@ export class SerpentinScene extends Phaser.Scene {
         };
         for (const id of ['levels', 'result-levels', 'close-levels']) this.inputs.on(document.querySelector(`#${id}`), 'click', choose);
         this.inputs.on(document.querySelector('#next-level'), 'click', () => { if (this.progress.state === 'won') this.start(this.engine.level + 1); });
-        const retry = (): void => { this.progress.retry(); this.engine.loadLevel(this.engine.level, this.engine.seed); this.panels(); };
+        const retry = (): void => { this.progress.retry(); this.engine.loadLevel(this.engine.level, this.engine.seed); this.awaitingGesture = true; this.panels(); };
         for (const id of ['retry-level', 'replay-level', 'restart']) this.inputs.on(document.querySelector(`#${id}`), 'click', retry);
         this.game.canvas.setAttribute('aria-label', 'Serpentin : glisser pour guider la tête lumineuse');
+        const loadFixture = (index: number, seed?: number): void => {
+            this.start(index, seed, true);
+            // Fixtures can advance immediately, while normal starts still wait in test mode.
+            this.awaitingGesture = false;
+        };
         if (new URLSearchParams(location.search).get('test') === '1') window.__SERPENTIN_TEST__ = {
             ...fingerProof,
             renderedFrames: () => this.frames,
@@ -109,16 +118,16 @@ export class SerpentinScene extends Phaser.Scene {
             performance: () => ({ frames: this.game.loop.frame, gameMs: this.engine.snapshot().ticks * 1000 / 60 }),
             fingerReceipts: receipts,
             read: () => ({ fingerInput: { paused: this.session.paused }, ...this.engine.snapshot(), character: this.hero.snapshot(), cumulativeScore: this.progress.total, progression: this.progress.state }),
-            loadLevel: (index, seed) => { this.start(index, seed, true); },
+            loadLevel: loadFixture,
             marks: () => ({ ...this.drawn }),
             scenario: name => {
                 if (name === 'benchmark') {
                     // Real toroidal movement, no growth or obstacle collision during sampling.
-                    this.start(4, 454, true);
+                    loadFixture(4, 454);
                     this.engine.state.obstacles = []; this.engine.state.apple = { x: 7, y: 0 };
                     return;
                 }
-                this.start(0, 454, true);
+                loadFixture(0, 454);
                 if (name === 'body') {
                     this.engine.loadState({ segments: [{ x: 4, y: 10 }, { x: 4, y: 9 }, { x: 5, y: 9 }, { x: 6, y: 9 }, { x: 7, y: 9 }, { x: 8, y: 9 }, ...Array.from({ length: 6 }, (_, i) => ({ x: 8, y: 10 + i }))], direction: 'right', apple: { x: 2, y: 2 }, obstacles: [], eaten: 0, score: 0, crystal: null, crystalUntil: 0 });
                     return;
@@ -153,7 +162,7 @@ export class SerpentinScene extends Phaser.Scene {
     private tick(delta: number): void {
         const before = this.engine.state.score;
         const previous = this.engine.state.segments[0], status = this.engine.status;
-        if (!this.selecting && !this.session.paused) this.engine.step(delta);
+        if (!this.awaitingGesture && !this.selecting && !this.session.paused) this.engine.step(delta);
         const head = this.engine.state.segments[0];
         if (previous && head && (previous.x !== head.x || previous.y !== head.y)) this.hero.move(head.x - previous.x);
         if (status === 'playing' && this.engine.status === 'lost') this.hero.impact = 350;
@@ -226,7 +235,9 @@ export class SerpentinScene extends Phaser.Scene {
         const timer = l.timeMs ? ` · ⏱ ${String(Math.ceil((this.engine.state.timeLeft ?? 0) / 1000))} s` : '';
         const ending = this.engine.status === 'lost' ? ({ wall: 'Mur !', obstacle: 'Rocher !', body: 'Corps !', gate: 'Écluse fermée !', patrol: 'Sentinelle !', time: 'Temps écoulé !', full: 'Plus de place !' })[this.engine.reason ?? 'wall'] : '';
         const tip = levelTip(this.engine.level), touch = matchMedia(MOBILE_PLAY).matches;
-        this.hud?.setText(`NIVEAU ${String(this.engine.level + 1)} · ${l.name.toUpperCase()} · ${d.walls ? 'MURS' : 'TORE'}\nÉTINCELLES ${String(this.engine.state.eaten)}/${String(d.goal)}    SCORE ${String(this.engine.state.score)}${timer}\nESQUIVE ${String(this.engine.specialUses)}/1${this.engine.specialArmed ? ' · prête' : ''}${ending || crystal ? ` · ${ending || 'CRISTAL !'}` : touch ? '' : ` · ${tip}`}`);
+        const instruction = this.awaitingGesture ? (touch ? 'Glissez pour partir' : 'Flèche pour partir') : touch ? '' : tip;
+        const detail = ending || (crystal ? 'CRISTAL !' : instruction);
+        this.hud?.setText(`NIVEAU ${String(this.engine.level + 1)} · ${l.name.toUpperCase()} · ${d.walls ? 'MURS' : 'TORE'}\nÉTINCELLES ${String(this.engine.state.eaten)}/${String(d.goal)}    SCORE ${String(this.engine.state.score)}${timer}\nESQUIVE ${String(this.engine.specialUses)}/1${this.engine.specialArmed ? ' · prête' : ''}${detail ? ` · ${detail}` : ''}`);
         // On touch screens the level tip lives in the pause page, not over the field's panel.
         if (touch && tip !== this.brief) { this.brief = tip; setBrief(tip); }
         const status = document.querySelector('#status');

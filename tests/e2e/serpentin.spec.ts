@@ -149,3 +149,23 @@ test('N20 tactile : une icône (Esquive), pas de croix éclatée, terrain dégag
     const centres = await page.evaluate(() => ['left', 'up', 'down', 'right'].map(name => { const r = document.querySelector(`#serpentin-${name}`)?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : { x: 0, y: 0 }; }));
     for (const a of centres) for (const b of centres) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(140);
 });
+test('N21 le serpent attend le premier geste : rien ne bouge ni ne se perd sans entrée', async ({ page }, info) => {
+    const mobile = info.project.name === 'mobile-chromium';
+    await page.goto('/?test=1#/serpentin');
+    await expect.poll(() => page.evaluate(() => Boolean(window.__ARCADE_TEST__?.games.serpentin))).toBe(true);
+    await expect(page.locator('#pause-title')).toHaveText('Prêt ?');
+    await tap(page, '#resume', mobile);
+    const before = await read(page);
+    expect(before?.status).toBe('playing');
+    // Five seconds with no input: at level 1 the head would have hit the right wall long before.
+    await page.evaluate(() => { window.__SERPENTIN_TEST__?.advance(5000); });
+    const after = await read(page);
+    expect(after?.status).toBe('playing');
+    expect(after?.segments).toEqual(before?.segments);
+    // The first gesture starts the run, in the direction it asks for.
+    if (mobile) await swipe(page, 0, -40); else await page.keyboard.press('ArrowUp');
+    await page.evaluate(() => { window.__SERPENTIN_TEST__?.advance(400); });
+    const moved = await read(page);
+    expect(moved?.status).toBe('playing');
+    expect(moved?.segments[0]?.y).toBeLessThan(before?.segments[0]?.y ?? 0);
+});

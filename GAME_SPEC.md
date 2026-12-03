@@ -1225,6 +1225,7 @@ Tout est en TypeScript, compatible avec Phaser externe et un bundle unique.
 Passe 72 : le compagnon choisi mène le serpent ; Esquive et ses preuves suivent le contrat Characters ci-dessus.
 
 Grille originale 15×21, départ de trois segments au centre vers la droite.
+À chaque essai, le serpent et le chrono attendent la première commande de direction ou l’Esquive.
 Une pomme-étincelle ajoute un segment et 10×(index+1) points. Victoire à
 l'objectif ; mur, obstacle ou corps : défaite. La queue libérée au même
 pas reste traversable, sauf en mangeant. Aucun demi-tour : validation contre
