@@ -5,6 +5,7 @@ import './pwa';
 import Phaser from 'phaser';
 import type { CatalogueLink, GameDefinition, GameTestHook } from '../games/definition';
 import { readSave, browserStorage } from './storage';
+import { Progression } from './progression';
 import { setupSound, sound, device } from './services';
 import '../style.css';
 import { Inputs } from './input';
@@ -65,7 +66,9 @@ export function startApp({ games, links = [], order = games.map(entry => entry.i
             const cards = document.querySelector('#game-cards');
             cards?.replaceChildren();
             for (const entry of [...links, ...games].sort((a, b) => rank(a.id) - rank(b.id))) {
-                const save = readSave(browserStorage(), entry.id, entry.levelCount);
+                // Read through Progression, as the game does: a campaign cleared before the catalogue grew counts the new
+                // next level as unlocked, here as in the level list.
+                const save = new Progression(readSave(browserStorage(), entry.id, entry.levelCount), entry.levelCount).save;
                 const button = document.createElement('button');
                 button.className = 'game-card';
                 const icon = document.createElement('canvas');

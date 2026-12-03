@@ -5899,7 +5899,8 @@ chacun tirant au plus 30 dispositions de mines (45 000 dispositions au plus) ; l
 jamais du temps, donc la sortie est la même sur toute machine. La recherche n’exclut que les grilles qui
 précèdent celle qu’elle cherche, et ses caches portent la version de la recherche et l’empreinte de ces
 exclusions : avec ou sans cache, même sortie (grilles 131, 134 et 230 régénérées sans cache, identiques à
-l’octet). Mesures de `validate-demineur.js` sur les 230 : écart de rang maximal 4, diversité 17,9, aucun
+l’octet). `grids.ts` porte sa provenance (`PROVENANCE` : versions de la recherche, du générateur de plateaux
+et des contraintes d’admission, essais et pente ; test DM01e). Mesures de `validate-demineur.js` sur les 230 : écart de rang maximal 4, diversité 17,9, aucun
 clone, écart sans nouveauté 3 ; `audit-demineur.js` : 3 grilles à un chiffre, 227 à deux, aucune au-delà.
 
 ### Modes

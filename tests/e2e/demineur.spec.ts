@@ -321,3 +321,25 @@ test('DM-E11 sauvegarde de partie incohérente : la grille repart proprement, la
     expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('arcade-lab:demineur:v1') ?? '{}') as { unlocked?: number }).unlocked)).toBe(140);
     expect(errors).toEqual([]);
 });
+
+test('DM-E12 vue d’ensemble : un glisser à la souris ne joue aucune case, un clic la joue', async ({ page }) => {
+    await page.goto('/?test=1#/demineur');
+    await hookReady(page);
+    await page.evaluate(() => { window.__DEMINEUR_TEST__?.loadMode('beginner', 45270); window.__DEMINEUR_TEST__?.advance(0); });
+    const start = await read(page);
+    expect(start.view.cols * start.view.cell).toBeLessThanOrEqual(start.view.cols * start.view.fit + 0.5);
+    const w = await page.evaluate(() => window.__DEMINEUR_TEST__?.cellPoint(4, 4));
+    if (!w) throw new Error('case');
+    const p = await screen(page, w.x, w.y);
+    await page.mouse.move(p.x, p.y); await page.mouse.down();
+    await page.mouse.move(p.x + 40, p.y + 30, { steps: 6 }); await page.mouse.up();
+    expect(await read(page)).toMatchObject({ turn: start.turn, revealed: start.revealed, flags: start.flags });
+    await page.mouse.click(p.x, p.y);
+    expect((await read(page)).turn).toBeGreaterThan(start.turn);
+});
+
+test('DM-E13 campagne finie à 130 grilles : l’accueil compte la grille 131 débloquée, comme la liste', async ({ page }) => {
+    await page.addInitScript(() => { localStorage.setItem('arcade-lab:demineur:v1', JSON.stringify({ unlocked: 130, best: 1234, cleared: 130 })); });
+    await page.goto('/');
+    await expect(page.locator('.game-card', { hasText: 'Démineur' })).toContainText('Niveaux débloqués : 131/230');
+});

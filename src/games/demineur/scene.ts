@@ -61,7 +61,7 @@ function iconImage(size: number, paint: (g: ReturnType<typeof canvasGraphics>) =
 }
 const LONG_PRESS = 450, DRAG = 10, END_DELAY = 1300;
 interface View { transposed: boolean; cols: number; rows: number; fit: number; zoomable: boolean; zoomed: boolean; cell: number; ox: number; oy: number }
-interface Press { x: number; y: number; at: number; panned: boolean; done: boolean; touch: boolean; ox: number; oy: number }
+interface Press { x: number; y: number; at: number; panned: boolean; moved: boolean; done: boolean; touch: boolean; ox: number; oy: number }
 export interface DemineurHook {
     fingerReceipts: ReturnType<typeof fingerReceipts>;
     read(): ReturnType<Engine['snapshot']> & { tool: Tool; view: View; panel: boolean; progression: string; cumulativeScore: number; records: Records; character: ReturnType<GameCharacter['snapshot']>; fingerInput: { paused: boolean; tool: Tool; zoomed: boolean } };
@@ -282,17 +282,19 @@ export class DemineurScene extends Phaser.Scene {
         this.cursor.shown = false;
         const touch = p.wasTouch;
         if (!touch && p.rightButtonDown()) { const c = this.cellAt(p.worldX, p.worldY); if (c) this.act(c.x, c.y, 'flag'); return; }
-        this.press = { x: p.worldX, y: p.worldY, at: this.engine.time, panned: false, done: false, touch, ox: this.view.ox, oy: this.view.oy };
+        this.press = { x: p.worldX, y: p.worldY, at: this.engine.time, panned: false, moved: false, done: false, touch, ox: this.view.ox, oy: this.view.oy };
     }
     private pointerMove(p: Phaser.Input.Pointer): void {
         const press = this.press; if (!press || !p.isDown || press.done) return;
         const dx = p.worldX - press.x, dy = p.worldY - press.y;
-        if (!press.panned && Math.hypot(dx, dy) > DRAG && (this.view.cols * this.view.cell > this.area.w || this.view.rows * this.view.cell > this.area.h)) press.panned = true;
+        // A press that travels more than DRAG is a drag, never a play, even when the board fits and nothing pans.
+        if (Math.hypot(dx, dy) > DRAG) press.moved = true;
+        if (!press.panned && press.moved && (this.view.cols * this.view.cell > this.area.w || this.view.rows * this.view.cell > this.area.h)) press.panned = true;
         if (press.panned) { this.view.ox = press.ox + dx; this.view.oy = press.oy + dy; this.clamp(); }
     }
     private pointerUp(): void {
         const press = this.press; this.press = null;
-        if (!press || press.done || press.panned || this.blocked()) return;
+        if (!press || press.done || press.panned || press.moved || this.blocked()) return;
         const c = this.cellAt(press.x, press.y); if (!c) return;
         // Overview of a board too small for a finger: the touch zooms there instead of playing blind.
         if (press.touch && this.view.zoomable && !this.view.zoomed) { this.setZoom(true, c); this.sync(); return; }

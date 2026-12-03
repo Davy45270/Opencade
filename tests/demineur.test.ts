@@ -2,11 +2,11 @@ import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Random } from '../src/engines/shared/random';
-import { applyAction, armState, cascade, counts, initialState, neighbours, placeMines, validateLevel, type GameAction, type GameState, type LevelDefinition } from '../src/engines/demineur/rules';
+import { applyAction, armState, cascade, counts, GENERATOR_VERSION, initialState, neighbours, placeMines, validateLevel, type GameAction, type GameState, type LevelDefinition } from '../src/engines/demineur/rules';
 import { boardOf, deduce, difficulty, hint, LIMITS, proveBoard, viewOf } from '../src/engines/demineur/solver';
 import { curated, noGuessBoard } from '../src/engines/demineur/generator';
 import { CLASSIC, LEVELS, TIPS, classicLevel, dailyLevel } from '../src/engines/demineur/levels';
-import { GRIDS } from '../src/engines/demineur/grids';
+import { GRIDS, PROVENANCE } from '../src/engines/demineur/grids';
 import { SLOTS } from '../src/engines/demineur/slots';
 import { Engine, recordTime, stars, type RunSave } from '../src/engines/demineur/engine';
 import { demineurDiversity } from '../scripts/demineur-diversity.js';
@@ -377,6 +377,15 @@ describe('Démineur : progression, modes et moteur', () => {
             expect(density, `grille ${String(131 + k)}`).toBeLessThanOrEqual(slot.drawing ? 0.235 : 0.25);
             expect(drawn > 0, `grille ${String(131 + k)}`).toBe(Boolean(slot.drawing));
         });
+    });
+    test('DM01e les grilles figées portent les versions de la recherche, du générateur et des contraintes', () => {
+        const script = readFileSync('scripts/search-demineur.js', 'utf8');
+        expect(PROVENANCE.from).toBe(130);
+        expect(script).toContain(`const GEN = '${PROVENANCE.search}';`);
+        expect(script).toContain(`const CONSTRAINTS = '${PROVENANCE.constraints}';`);
+        expect(script).toContain(`const SLOPE = ${String(PROVENANCE.slope)};`);
+        expect(PROVENANCE.generatorVersion).toBe(GENERATOR_VERSION);
+        expect(PROVENANCE.tries).toBeGreaterThan(0);
     });
     test('DM01b ids et dispositions uniques ; les 130 premières grilles et leurs ids n’ont pas bougé', () => {
         expect(LEVELS.map(l => l.id)).toEqual(LEVELS.map((_, i) => `DEM-PROG-${String(i + 1).padStart(3, '0')}`));
