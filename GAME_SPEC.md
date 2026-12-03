@@ -5950,7 +5950,8 @@ dessinés en traits épais, distincts par la forme et par la couleur.
   diffère de l’état enregistré, rend la sauvegarde incohérente. Une autre version
   (des grilles, du générateur ou de l’enregistrement) ou une sauvegarde
   incohérente est ignorée : la grille repart, la progression des niveaux reste.
-  Au-delà de 10 000 coups, la partie n’est plus enregistrée (30 ko au plus).
+  Au-delà de 10 000 coups, la partie n’est plus enregistrée et la sauvegarde
+  précédente est effacée, comme quand le stockage est plein (32 ko au plus).
 
 ### Preuves
 

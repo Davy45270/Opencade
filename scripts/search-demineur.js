@@ -46,7 +46,8 @@ const only = new Set((process.argv.find(a => a.startsWith('--only='))?.slice(7) 
 // Only the grids before the one searched: a run with or without cache sees the same exclusions (the frozen grids after
 // --from never hide themselves from their own search).
 const seen = new Set(out.map(g => g.layout.join('/')));
-/** Version of the search and of its constraints, part of every cache key: a cache from another version is never read. */
+/** Version of the search, part of every cache key with the board generator's and the constraints' versions: a cache
+ * from another version of any of them is never read. */
 const GEN = 'g4';
 /** Version of the admission constraints of a board (below), written with the grids: change it with any of them. */
 const CONSTRAINTS = 'c1';
@@ -62,7 +63,7 @@ const SLOPE = 0.15;
 function candidatesFor(n, slot) {
     // From grid 131 on, a drawing slot gets three times the tries: its fixed mines leave fewer hard boards to draw from.
     const want = n >= 130 && slot.drawing ? 3 * tries : tries;
-    const file = cache && `${cache}/${GEN}-slot-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(want)}-x${excluded()}.json`;
+    const file = cache && `${cache}/${GEN}-${GENERATOR_VERSION}-${CONSTRAINTS}-slot-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(want)}-x${excluded()}.json`;
     // Bounded work per slot from grid 131 on (the boards are large): at most 1500 calls to the seeded generator, each
     // drawing at most 30 mine layouts (45 000 layouts), about five minutes; the bound counts calls, never time.
     const draws = n >= 130 ? Math.min(want * 60, 1500) : want * 60;
@@ -99,7 +100,7 @@ function candidatesFor(n, slot) {
  * seed and three seeds: bounded work, the same on every machine. The board kept must also be won by the live hint. */
 const targetOf = n => Math.round(10 * (56.2 + SLOPE * (n - 130))) / 10;
 function climb(n, slot, candidates) {
-    const file = cache && `${cache}/${GEN}-pick-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(tries)}-x${excluded()}.json`;
+    const file = cache && `${cache}/${GEN}-${GENERATOR_VERSION}-${CONSTRAINTS}-pick-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-t${String(tries)}-x${excluded()}.json`;
     const { w, h, mines, drawing: name, at = [0, 0] } = slot, target = targetOf(n);
     const drawing = new Set();
     if (name) DRAWINGS[name].forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') drawing.add((y + at[1]) * w + x + at[0]); }));

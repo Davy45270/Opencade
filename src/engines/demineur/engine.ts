@@ -19,7 +19,7 @@ export interface RunSave {
 /** Version of the saved run. A save of another version is ignored: the grid starts again, the level progress stays. */
 export const RUN_VERSION = 2;
 /** Accepted actions kept for the replay, three characters each (R reveal, F mark, C chord, then the cell in base 36).
- * Beyond this many, the run is no longer saved: about 30 kB, far under what the browser storage allows. */
+ * Beyond this many, the run is no longer saved: 32 kB at most, far under what the browser storage allows. */
 export const MAX_MOVES = 10000;
 const MOVE = { REVEAL: 'R', FLAG: 'F', CHORD: 'C' } as const;
 const ACTION = { R: 'REVEAL', F: 'FLAG', C: 'CHORD' } as const;
@@ -49,9 +49,10 @@ export class Engine {
     }
     loadLevel(index: number, seed = 28): void {
         const level = LEVELS[index]; if (!level) throw new RangeError('Niveau');
-        this.kind = 'progression'; this.index = index; this.seed = seed; this.load(level);
+        this.kind = 'progression'; this.index = index; this.seed = seed; this.day = 0; this.load(level);
     }
-    loadClassic(kind: Classic, seed: number): void { this.kind = kind; this.index = 0; this.seed = seed >>> 0; this.load(classicLevel(kind, this.seed)); }
+    // Each mode sets every field a save holds (kind, index, seed, day): nothing carries over from the previous mode.
+    loadClassic(kind: Classic, seed: number): void { this.kind = kind; this.index = 0; this.seed = seed >>> 0; this.day = 0; this.load(classicLevel(kind, this.seed)); }
     loadDaily(day: number): void { this.kind = 'daily'; this.index = 0; this.day = day; this.seed = day; this.load(dailyLevel(day)); }
     /** Same board again (a classic board takes a new seed, given by the caller). */
     restart(seed = this.seed): void {

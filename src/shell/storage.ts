@@ -16,8 +16,9 @@ export function readValue(storage: StoragePort | undefined, key: string, legacy?
         return previous ?? null;
     } catch { return null; }
 }
-export function writeValue(storage: StoragePort | undefined, key: string, value: string): void {
-    try { storage?.setItem(key, value); } catch { /* Persistence is optional. */ }
+/** Writes a value; false when it could not be written (no storage, full storage): persistence is optional. */
+export function writeValue(storage: StoragePort | undefined, key: string, value: string): boolean {
+    try { if (!storage) return false; storage.setItem(key, value); return true; } catch { return false; }
 }
 export function readSave(storage?: StoragePort, id = 'bubble', count = 10): Save {
     try {

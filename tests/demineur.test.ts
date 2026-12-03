@@ -262,18 +262,58 @@ describe('Démineur : critères d’acceptation', () => {
             expect(Engine.restore({ ...save, moves: save.moves + 'X00' })).toBeNull();
             expect(Engine.restore({ ...save, moves: save.moves + 'Rzz' })).toBeNull();
         });
-        test('taille de la sauvegarde au pire : grille 16 × 30, 10 000 coups, moins de 40 ko ; au-delà, plus d’enregistrement', () => {
+        test('taille de la sauvegarde au pire : grille 16 × 30, 10 000 coups, sous la borne de la spec ; au-delà, plus d’enregistrement', () => {
             const e = new Engine(); e.loadLevel(229);
             const hidden = e.state.cells.findIndex(c => !c.revealed);
             const x = hidden % e.width, y = Math.floor(hidden / e.width);
             for (let k = 0; k < MAX_MOVES; k++) expect(e.flag(x, y)).toBe(true);
             const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde');
             expect(save.moves).toHaveLength(3 * MAX_MOVES);
-            expect(JSON.stringify(save).length).toBeLessThan(40000);
+            // The bound the spec states ("NN ko au plus" in Reprise), in bytes.
+            const bound = Number(/(\d+) ko au plus\)/.exec(readFileSync('GAME_SPEC.md', 'utf8'))?.[1] ?? 0) * 1000;
+            expect(bound).toBeGreaterThan(0);
+            expect(new TextEncoder().encode(JSON.stringify(save)).length).toBeLessThanOrEqual(bound);
             expect(Engine.restore(JSON.parse(JSON.stringify(save)))?.serialize()).toEqual(save);
             e.flag(x, y);
             expect(e.serialize()).toBeNull();
         });
+        test('sauvegarde d’un autre jeu ou d’une autre forme : refusée', () => {
+            expect(Engine.restore({ unlocked: 12, best: 300 })).toBeNull();
+            const e = new Engine(); e.loadClassic('beginner', 45270); e.reveal(4, 4);
+            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde');
+            expect(Engine.restore({ ...save, extra: 1 })).toBeNull();
+            expect(Engine.restore([save])).toBeNull();
+        });
+        test('propriété : enchaînements de modes (défi du jour, classique, progression, retour au défi) sur un même moteur', () => {
+            const random = new Random(31122026);
+            let checked = 0;
+            for (let g = 0; g < 60; g++) {
+                const e = new Engine();
+                const chain = ['daily', 'classic', 'progression', 'daily', 'progression', 'classic'] as const;
+                for (const [t, mode] of chain.entries()) {
+                    if (mode === 'daily') e.loadDaily(20261200 + (g % 28) + 1);
+                    else if (mode === 'classic') e.loadClassic(t % 2 ? 'beginner' : 'intermediate', g * 104729 + t);
+                    else e.loadLevel((g * 7 + t * 31) % LEVELS.length, 28 + (g % 3));
+                    // At the transition, then after each move: saved, reloaded, resumed identically.
+                    for (let k = 0; k < 12 && e.status === 'playing'; k++) {
+                        const save = e.serialize();
+                        if (save) {
+                            const back = Engine.restore(JSON.parse(JSON.stringify(save)));
+                            expect(back, `partie ${String(g)} mode ${mode} coup ${String(k)}`).not.toBeNull();
+                            expect(back?.serialize()).toEqual(save);
+                            expect(back?.snapshot().cells).toEqual(e.snapshot().cells);
+                            checked++;
+                        }
+                        const cells = e.state.cells;
+                        const safe = cells.map((c, j) => !c.revealed && c.mark !== 'flag' && (e.state.status === 'ready' || !c.mine) ? j : -1).filter(j => j >= 0);
+                        const j = safe[Math.floor(random.next() * safe.length)];
+                        if (j === undefined) break;
+                        if (random.next() < 0.3) e.flag(j % e.width, Math.floor(j / e.width)); else e.reveal(j % e.width, Math.floor(j / e.width));
+                    }
+                }
+            }
+            expect(checked).toBeGreaterThan(1500);
+        }, 120000);
         test('propriété : 200 parties aléatoires, sauvegardées à chaque coup, reviennent ; leurs altérations sont refusées', () => {
             const random = new Random(20261203), pick = <T,>(a: readonly T[]): T | undefined => a[Math.floor(random.next() * a.length)];
             let saves = 0, refused = 0;
@@ -506,6 +546,12 @@ describe('Démineur : progression, modes et moteur', () => {
         const script = readFileSync('scripts/search-demineur.js', 'utf8');
         expect(script).toContain("const tries = Number(process.argv.find(a => a.startsWith('--tries='))?.slice(8) ?? 150);");
         expect(PROVENANCE.tries).toBe(150);
+    });
+    test('DM01h les clés de cache portent les versions de la recherche, du générateur et des contraintes', () => {
+        const script = readFileSync('scripts/search-demineur.js', 'utf8');
+        const keys = script.match(/`\$\{cache\}\/[^`]*`/g) ?? [];
+        expect(keys).toHaveLength(2);
+        for (const key of keys) expect(key).toContain('${GEN}-${GENERATOR_VERSION}-${CONSTRAINTS}-');
     });
     test('DM01b ids et dispositions uniques ; les 130 premières grilles et leurs ids n’ont pas bougé', () => {
         expect(LEVELS.map(l => l.id)).toEqual(LEVELS.map((_, i) => `DEM-PROG-${String(i + 1).padStart(3, '0')}`));

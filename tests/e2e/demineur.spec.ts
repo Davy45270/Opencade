@@ -470,3 +470,54 @@ test('DM-E17 victoire sur une grande grille zoomée : le plateau entier revient 
     expect(end.status).toBe('won');
     expect(end.view.zoomed).toBe(false);
 });
+
+const RUN = 'arcade-lab:demineur:run:v1';
+/** Presses F on the cursor n times inside the page (the keyboard handler of the game), fast. */
+async function markTimes(page: Page, n: number): Promise<void> {
+    await page.evaluate(count => {
+        for (let k = 0; k < count; k++) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f', bubbles: true }));
+    }, n);
+}
+test('DM-E18 au-delà de 10 000 coups, la sauvegarde est effacée : un rechargement ne ramène pas la partie au 10 000e', async ({ page }) => {
+    test.setTimeout(180000);
+    await page.goto('/?test=1#/demineur');
+    await hookReady(page);
+    await page.evaluate(() => { window.__DEMINEUR_TEST__?.loadMode('beginner', 45270); window.__DEMINEUR_TEST__?.advance(0); });
+    await page.keyboard.press('ArrowLeft'); // shows the cursor, on a covered cell (nothing open before the first click)
+    await markTimes(page, 10000);
+    expect((await read(page)).turn).toBe(10000);
+    const at10000 = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null') as { turn: number } | null, RUN);
+    expect(at10000?.turn).toBe(10000);
+    await markTimes(page, 1);
+    expect((await read(page)).turn).toBe(10001);
+    expect(await page.evaluate(key => localStorage.getItem(key), RUN)).toBe('null');
+    await page.reload();
+    await hookReady(page);
+    const after = await read(page);
+    expect(after.turn).not.toBe(10000);
+    expect(after.kind).toBe('progression');
+});
+test('DM-E19 stockage plein : la sauvegarde précédente est effacée, un rechargement ne ramène pas un état plus ancien', async ({ page }) => {
+    await page.addInitScript(key => {
+        const original: unknown = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')?.value;
+        Storage.prototype.setItem = function (this: Storage, k: string, v: string): void {
+            if ((window as unknown as { __full?: boolean }).__full && k === key && v !== 'null') throw new DOMException('plein', 'QuotaExceededError');
+            Reflect.apply(original as (k: string, v: string) => void, this, [k, v]);
+        };
+    }, RUN);
+    await page.goto('/?test=1#/demineur');
+    await hookReady(page);
+    await page.evaluate(() => { window.__DEMINEUR_TEST__?.loadMode('beginner', 45270); window.__DEMINEUR_TEST__?.advance(0); });
+    await page.keyboard.press('ArrowLeft');
+    await markTimes(page, 1);
+    expect(await page.evaluate(key => (JSON.parse(localStorage.getItem(key) ?? 'null') as { turn: number } | null)?.turn, RUN)).toBe(1);
+    await page.evaluate(() => { (window as unknown as { __full?: boolean }).__full = true; });
+    await markTimes(page, 1);
+    expect((await read(page)).turn).toBe(2);
+    expect(await page.evaluate(key => localStorage.getItem(key), RUN)).toBe('null');
+    await page.reload();
+    await hookReady(page);
+    const after = await read(page);
+    expect(after.kind).toBe('progression');
+    expect(after.turn).not.toBe(1);
+});
