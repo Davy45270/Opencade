@@ -5,6 +5,9 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Empilo affiche les étoiles et les records par strate et propose trois crans de difficulté,
+  un défi du jour hors ligne et un Marathon déverrouillé après la dixième strate.
+
 - Démineur : **230 grilles** au lieu de 130. Les cent nouvelles suivent les 130 premières, qui ne changent pas (la progression sauvegardée reste valable) : plateaux plus grands, du 16 × 24 au 16 × 30 (la taille de l’Expert, qui reste la plus grande), dans les six thèmes, et vingt-cinq nouveaux dessins de mines, un toutes les quatre grilles. Chacune se résout depuis son ouverture en lisant un ou deux chiffres à la fois, sans jamais deviner, et chaque nouvelle grille est un peu plus difficile que la précédente. La liste des niveaux passe à vingt-trois onglets de dix.
 
 - Démineur : toutes les grilles se résolvent en lisant un ou deux chiffres à la fois. 31 grilles qui demandaient d’essayer toutes les places d’un groupe de mines, ou de compter les mines restantes, ont été refaites (même numéro, même thème, même dessin). L’indice écrit maintenant le calcul : « Le 2 n’a que 3 cases cachées pour 2 mines : au moins une est dans les 2 cases qu’il partage avec le 1. Le 1 a donc déjà sa mine là : ses 4 autres cases sont sûres. » Les cases partagées sont entourées en or, comme les chiffres cités.

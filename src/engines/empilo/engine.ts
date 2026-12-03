@@ -80,6 +80,8 @@ export interface State {
 export type Action = 'left' | 'right' | 'clockwise' | 'counterclockwise' | 'soft' | 'drop' | 'special';
 export class Engine {
     level = 0;
+    private rules = stratum(0);
+    get currentStratum(): Stratum { return this.rules; }
     seed = 456;
     status: 'playing' | 'won' | 'lost' = 'playing';
     state!: State;
@@ -91,10 +93,10 @@ export class Engine {
     constructor(level = 0, seed = 456) { this.loadLevel(level, seed); }
     private dealt = 0;
     private take(): number {
-        const every = stratum(this.level).bomb;
+        const every = this.rules.bomb;
         if (every && ++this.dealt % every === 0) return BOMB;
         if (!this.bag.length) {
-            this.bag = Array.from({ length: difficulty(this.level).shapes }, (_, i) => i);
+            this.bag = Array.from({ length: this.rules.shapes }, (_, i) => i);
             for (let i = this.bag.length - 1; i > 0; i--) {
                 const j = Math.floor(this.random.next() * (i + 1));
                 const a = this.bag[i] ?? 0; this.bag[i] = this.bag[j] ?? 0; this.bag[j] = a;
@@ -103,9 +105,9 @@ export class Engine {
         return this.bag.shift() ?? 0;
     }
     private piece(id: number): Piece { return { id, cells: structuredClone([...(SHAPES[id] ?? SHAPES[0] ?? [])]), x: 3, y: 0 }; }
-    loadLevel(level: number, seed = 456): void {
+    loadLevel(level: number, seed = 456, rules = stratum(level)): void {
         this.reserve = null; this.specialUses = 1; this.specialTicks = 0; this.reason = null; this.events = [];
-        const d = stratum(level);
+        const d = this.rules = rules;
         this.level = level; this.seed = seed; this.random = new Random(seed); this.bag = []; this.dealt = 0; this.remainder = 0; this.fall = 0; this.status = 'playing';
         const board = emptyBoard();
         for (let y = 16 - d.rubble; y < 16; y++) {
@@ -133,7 +135,7 @@ export class Engine {
     /** Position construite ; les actions suivantes utilisent toutes les règles normales. */
     loadState(state: State & { specialUses?: number; specialTicks?: number; reserve?: number | null }): void {
         this.specialUses = state.specialUses ?? 1; this.specialTicks = state.specialTicks ?? 0; this.reserve = state.reserve ?? null; this.reason = null;
-        this.state = { gems: 0, locked: 0, timeLeft: stratum(this.level).timeMs, ...structuredClone(state) };
+        this.state = { gems: 0, locked: 0, timeLeft: this.rules.timeMs, ...structuredClone(state) };
         for (const key of ['specialUses', 'specialTicks', 'lightPath', 'reserve']) Reflect.deleteProperty(this.state, key); this.status = 'playing'; this.remainder = 0; this.fall = 0; }
     /** Store only the shape; every retrieval respawns in its original orientation. */
     special(): boolean {
@@ -178,7 +180,7 @@ export class Engine {
     }
     private lock(): void {
         this.specialUses = 1;
-        const a = this.state.active, l = stratum(this.level);
+        const a = this.state.active, l = this.rules;
         const result = settle(this.state.board, a.cells, a.x, a.y, a.id === BOMB);
         this.events = [...(a.id === BOMB ? ['bomb'] : []), ...(result.gems ? ['gem'] : []), ...(result.key ? ['key'] : [])];
         this.state.board = result.board;
@@ -205,12 +207,12 @@ export class Engine {
         while (this.remainder + 1e-8 >= 1000 / 60 && this.status === 'playing') {
             this.remainder -= 1000 / 60;
             if (this.specialTicks > 0) this.specialTicks--;
-            if (stratum(this.level).timeMs) {
+            if (this.rules.timeMs) {
                 const left = (this.state.timeLeft ?? 0) - 1000 / 60;
                 this.state.timeLeft = left < 1e-7 ? 0 : left;
                 if (!this.state.timeLeft) { this.status = 'lost'; this.reason = 'time'; break; }
             }
-            this.fall += stratum(this.level).gravity / 60;
+            this.fall += this.rules.gravity / 60;
             while (this.fall + 1e-8 >= 1) {
                 this.fall -= 1;
                 if (this.fits({ ...this.state.active, y: this.state.active.y + 1 })) this.state.active.y++;

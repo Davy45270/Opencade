@@ -15,7 +15,6 @@
 // last run with the same --tries, are the same with or without the cache.
 //   node --import ./scripts/ts-loader.js scripts/search-demineur.js [--tries=40] [--from=30] [--only=14,19] [--cache=<dir> [--prefill]]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { noGuessBoard } from '../src/engines/demineur/generator.ts';
 import { difficulty } from '../src/engines/demineur/solver.ts';
 import { neighbours, initialState, applyAction, GENERATOR_VERSION } from '../src/engines/demineur/rules.ts';
@@ -25,7 +24,7 @@ import { Random } from '../src/engines/shared/random.ts';
 import { SLOTS, DRAWINGS } from '../src/engines/demineur/slots.ts';
 import { GRIDS, PROVENANCE } from '../src/engines/demineur/grids.ts';
 import { checkGrid } from '../tests/demineur-oracles.ts';
-import { drawBoards, drawingCells, hasDrawing, slotKey } from './demineur-draws.js';
+import { candidatesOf, drawBoards, drawingCells, exclusionKey, hasDrawing, MAX_CLIMB_STEPS, slotKey } from './demineur-draws.js';
 
 // 150 candidates aimed at per slot (450 with a drawing from grid 131 on), as GAME_SPEC.md states: the default, so the
 // documented command (--from=130) searches with it.
@@ -53,8 +52,6 @@ const seen = new Set(out.map(g => g.layout.join('/')));
 const GEN = 'g4';
 /** Version of the admission constraints of a board (below), written with the grids: change it with any of them. */
 const CONSTRAINTS = 'c1';
-/** The exclusions a search sees, as part of its cache keys: a choice made with other exclusions is never read back. */
-const excluded = () => createHash('sha256').update([...seen].sort().join('|')).digest('hex').slice(0, 12);
 const frozen = g => ({ layout: [...g.layout], start: { x: g.start[0], y: g.start[1] }, difficulty: g.difficulty });
 const cache = process.argv.find(a => a.startsWith('--cache='))?.slice(8), prefill = process.argv.includes('--prefill');
 /** Grids 131 on: 0.15 more per grid than grid 130 (56.1), the boards growing to 16 × 30 (see climb). */
@@ -64,8 +61,8 @@ const SLOPE = 0.15;
  * slot and --tries: cached as is. */
 function candidatesFor(n, slot) {
     // From grid 131 on, a drawing slot gets three times the tries: its fixed mines leave fewer hard boards to draw from.
-    const want = n >= 130 && slot.drawing ? 3 * tries : tries;
-    const file = cache && `${cache}/${GEN}-${GENERATOR_VERSION}-${CONSTRAINTS}-slot-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-d${slotKey(slot, DRAWINGS)}-t${String(want)}-x${excluded()}.json`;
+    const want = candidatesOf(n, slot, tries);
+    const file = cache && `${cache}/${GEN}-${GENERATOR_VERSION}-${CONSTRAINTS}-slot-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-d${slotKey(slot, DRAWINGS)}-t${String(want)}-x${exclusionKey(seen)}.json`;
     if (file && existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
     const { w, h, mines, need = [], forbid = [] } = slot;
     const drawing = drawingCells(slot, DRAWINGS);
@@ -95,7 +92,7 @@ function candidatesFor(n, slot) {
  * seed and three seeds: bounded work, the same on every machine. The board kept must also be won by the live hint. */
 const targetOf = n => Math.round(10 * (56.2 + SLOPE * (n - 130))) / 10;
 function climb(n, slot, candidates) {
-    const file = cache && `${cache}/${GEN}-${GENERATOR_VERSION}-${CONSTRAINTS}-pick-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-d${slotKey(slot, DRAWINGS)}-t${String(tries)}-x${excluded()}.json`;
+    const file = cache && `${cache}/${GEN}-${GENERATOR_VERSION}-${CONSTRAINTS}-pick-${String(n + 1)}-${String(slot.w)}x${String(slot.h)}m${String(slot.mines)}-d${slotKey(slot, DRAWINGS)}-t${String(tries)}-x${exclusionKey(seen)}.json`;
     const { w, h, mines } = slot, target = targetOf(n);
     const drawing = drawingCells(slot, DRAWINGS);
     const measure = (layout, start) => {
@@ -120,7 +117,7 @@ function climb(n, slot, candidates) {
     for (const seed of seeds) {
         let cur = seed;
         const zone = new Set([seed.start.y * w + seed.start.x, ...neighbours(w, h, seed.start.y * w + seed.start.x)]);
-        for (let step = 0; step < 600 && cur.score !== target; step++) {
+        for (let step = 0; step < MAX_CLIMB_STEPS && cur.score !== target; step++) {
             const cells = cur.layout.join('').split(''), placed = [], empty = [];
             cells.forEach((c, i) => { if (c === '*') placed.push(i); else if (c === '.' && !zone.has(i)) empty.push(i); });
             const from = placed[Math.floor(random.next() * placed.length)] ?? 0, to = empty[Math.floor(random.next() * empty.length)] ?? 0;

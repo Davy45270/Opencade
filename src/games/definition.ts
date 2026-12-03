@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { ReplayDefinition } from '../shell/replay';
 import type { FingerProof } from './finger-receipts';
 import type { ThumbnailFactory } from './thumbnail';
 import type { PlaySession } from '../shell/pause';
@@ -18,6 +19,7 @@ export interface GameDefinition {
     id: string;
     name: string;
     levelCount: number;
+    replay?: ReplayDefinition;
     keyboardHelp: string;
     touchHelp: string;
     realtime: boolean;

@@ -5,4 +5,7 @@ export function drawBoards<B, C>(slot: DrawSlot, generate: (w: number, h: number
 export interface SlotDefinition { w: number; h: number; mines: number; drawing?: string; at?: readonly [number, number]; need?: readonly string[]; forbid?: readonly string[] }
 export function drawingCells(slot: SlotDefinition, drawings: Readonly<Record<string, readonly string[]>>): Set<number>;
 export function slotKey(slot: SlotDefinition, drawings: Readonly<Record<string, readonly string[]>>): string;
+export function exclusionKey(seen: ReadonlySet<string>): string;
+export function candidatesOf(n: number, slot: Pick<SlotDefinition, 'drawing'>, tries: number): number;
+export const MAX_CLIMB_STEPS: number;
 export function hasDrawing(layout: readonly string[], cells: ReadonlySet<number>): boolean;

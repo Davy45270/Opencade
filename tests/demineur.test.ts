@@ -11,7 +11,7 @@ import { GRIDS, PROVENANCE } from '../src/engines/demineur/grids';
 import { DRAWINGS, SLOTS } from '../src/engines/demineur/slots';
 import { Engine, recordTime, stars } from '../src/engines/demineur/engine';
 import { demineurDiversity } from '../scripts/demineur-diversity.js';
-import { drawBoards, drawingCells, hasDrawing, slotKey } from '../scripts/demineur-draws.js';
+import { candidatesOf, drawBoards, drawingCells, exclusionKey, hasDrawing, MAX_CLIMB_STEPS, slotKey } from '../scripts/demineur-draws.js';
 import { checkGrid } from './demineur-oracles';
 
 const example = JSON.parse(readFileSync('tests/fixtures/demineur-classic-9x9.json', 'utf8')) as LevelDefinition;
@@ -388,6 +388,30 @@ describe('Démineur : progression, modes et moteur', () => {
         const script = readFileSync('scripts/search-demineur.js', 'utf8');
         expect(script.match(/-d\$\{slotKey\(slot, DRAWINGS\)\}/g)).toHaveLength(2);
         expect(script).toContain('hasDrawing(kept.layout, drawing)');
+    });
+    test('DM01l la clé des exclusions dépend de leur contenu et reste stable quel que soit leur ordre', () => {
+        const excluded = exclusionKey(new Set(['*./..', '.*/..']));
+        expect(excluded).not.toBe(exclusionKey(new Set(['*./..', '../*.'])));
+        expect(excluded).not.toBe(exclusionKey(new Set()));
+        expect(excluded).toBe(exclusionKey(new Set(['.*/..', '*./..'])));
+    });
+    test('DM01m le nombre de candidats visés par case suit la spec dès la grille 131', () => {
+        const spec = readFileSync('GAME_SPEC.md', 'utf8').replace(/\s+/g, ' ');
+        const targets = /Borne de génération : (\d+) candidats visés par case, (\d+) pour une case à dessin/.exec(spec);
+        const tries = Number(targets?.[1]), withDrawing = Number(targets?.[2]);
+        expect(tries).toBe(150);
+        expect(withDrawing).toBe(450);
+        const drawing = { drawing: 'motif' };
+        expect(candidatesOf(129, drawing, tries)).toBe(tries);
+        expect(candidatesOf(130, {}, tries)).toBe(tries);
+        expect(candidatesOf(130, drawing, tries)).toBe(withDrawing);
+        expect(candidatesOf(130, drawing, 40)).toBe(40 * (withDrawing / tries));
+    });
+    test('DM01n la montée respecte le nombre maximal de déplacements par départ fixé par la spec', () => {
+        const spec = readFileSync('GAME_SPEC.md', 'utf8').replace(/\s+/g, ' ');
+        const steps = Number(/\((\d+) déplacements au plus par départ, trois départs\)/.exec(spec)?.[1]);
+        expect(steps).toBe(600);
+        expect(MAX_CLIMB_STEPS).toBe(steps);
     });
     test('DM01b ids et dispositions uniques ; les 130 premières grilles et leurs ids n’ont pas bougé', () => {
         expect(LEVELS.map(l => l.id)).toEqual(LEVELS.map((_, i) => `DEM-PROG-${String(i + 1).padStart(3, '0')}`));

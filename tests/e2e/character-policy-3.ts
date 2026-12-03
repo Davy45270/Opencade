@@ -1,6 +1,6 @@
 import { SHAPES, BOMB, rotate, settle, slide, type Cell, type Conveyor, type State } from '../../src/engines/empilo/engine';
 export interface Placement { rotations: number; x: number; value: number }
-function candidates(board: number[][], id: number, conveyors: readonly Conveyor[] = []) {
+function candidates(board: number[][], id: number, conveyors: readonly Conveyor[], gemWeight: number) {
     const results: { placement: Placement; board: number[][]; cleared: number }[] = [];
     let cells: readonly Cell[] = SHAPES[id] ?? [];
     for (let rotations = 0; rotations < (id === BOMB ? 1 : 4); rotations++, cells = rotate(cells, 1)) {
@@ -10,7 +10,7 @@ function candidates(board: number[][], id: number, conveyors: readonly Conveyor[
             if (!fits(0)) continue;
             let y = 0; while (fits(y + 1)) y++;
             // Same landing resolution as the engine (bomb, seals, padlocks, gems, key).
-            const settled = settle(board, cells, x, y, id === BOMB), retained = slide(settled.board, conveyors), cleared = settled.cleared + settled.gems * 2 + (settled.key ? 3 : 0);
+            const settled = settle(board, cells, x, y, id === BOMB), retained = slide(settled.board, conveyors), cleared = settled.cleared + settled.gems * gemWeight + (settled.key ? 3 : 0);
             results.push({ placement: { rotations, x, value: 0 }, board: retained, cleared });
         }
     }
@@ -28,11 +28,17 @@ function cost(board: number[][]): number {
         + heights.slice(1).reduce((a, h, i) => a + Math.abs(h - (heights[i] ?? 0)), 0) * .5;
 }
 /** Beam search over three known pieces; ordinary controls, no reserve required. */
-export function empiloPlacement(s: State, conveyors: readonly Conveyor[] = []): Placement | undefined {
-    let beam = candidates(s.board, s.active.id, conveyors).map(c => ({ ...c, first: c.placement, value: cost(c.board) - c.cleared * 8 }));
+export function empiloPlacement(s: State, conveyors: readonly Conveyor[] = [], options: {
+    gemWeight?: number;
+    placementBias?: () => number;
+} = {}): Placement | undefined {
+    const gemWeight = options.gemWeight ?? 2;
+    let beam = candidates(s.board, s.active.id, conveyors, gemWeight).map(c => ({
+        ...c, first: c.placement, value: cost(c.board) - c.cleared * 8 + (options.placementBias?.() ?? 0),
+    }));
     for (const id of s.next.slice(0, 2)) {
         beam.sort((a, b) => a.value - b.value);
-        beam = beam.slice(0, 12).flatMap(previous => candidates(previous.board, id, conveyors).map(c => ({
+        beam = beam.slice(0, 12).flatMap(previous => candidates(previous.board, id, conveyors, gemWeight).map(c => ({
             ...c, first: previous.first, cleared: previous.cleared + c.cleared,
             value: cost(c.board) - (previous.cleared + c.cleared) * 8 + previous.value * .05,
         })));

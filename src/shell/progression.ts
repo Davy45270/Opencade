@@ -1,3 +1,4 @@
+import type { ReplayResult } from './replay';
 import type { Save } from './storage';
 export class Progression {
     level = 0;
@@ -20,7 +21,7 @@ export class Progression {
         this.baseline = this.total;
         this.state = 'playing';
     }
-    finish(status: 'won' | 'lost', score: number): void {
+    finish(status: 'won' | 'lost', score: number, _result?: ReplayResult): void {
         if (this.state !== 'playing') return;
         this.total = status === 'won' ? this.baseline + score : this.baseline;
         this.state = status === 'lost' ? 'lost' : this.level === this.levelCount - 1 ? 'complete' : 'won';

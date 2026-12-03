@@ -17,6 +17,17 @@ export function slotKey(slot, drawings) {
     const mask = drawing ? drawings[drawing] : null;
     return createHash('sha256').update(JSON.stringify({ w, h, mines, drawing, mask, at, need, forbid })).digest('hex').slice(0, 12);
 }
+/** Fingerprint of the excluded layouts, independent of their insertion order. */
+export function exclusionKey(seen) {
+    return createHash('sha256').update([...seen].sort().join('|')).digest('hex').slice(0, 12);
+}
+
+/** Candidate target for a slot, with extra candidates for drawings from grid 131 on. */
+export function candidatesOf(n, slot, tries) { return n >= 130 && slot.drawing ? 3 * tries : tries; }
+
+/** Maximum number of mine moves tried from each starting board. */
+export const MAX_CLIMB_STEPS = 600;
+
 /** True when the drawing mines ('#') of a layout are exactly the slot's drawing cells. */
 export function hasDrawing(layout, cells) {
     const marks = layout.join('').split('').flatMap((c, i) => c === '#' ? [i] : []);

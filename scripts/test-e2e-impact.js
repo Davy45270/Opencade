@@ -18,8 +18,7 @@ const notFull = r => assert.ok(new Set(files(r.specs)).size < allSpecs.length, `
 // git diff --name-only 3737b5d f49f464 (Petits Pompiers full-screen layout, public head of 2026-11-05).
 const POMPIERS = ['scripts/petits-pompiers-scene-oracle.js', 'src/games/petits-pompiers/scene.ts', 'src/games/petits-pompiers/view.ts', 'src/games/registry.ts',
     'src/main.ts', 'src/style.css', 'tests/e2e/mobile-layout.spec.ts', 'tests/e2e/petits-pompiers-touch.spec.ts', 'tests/e2e/petits-pompiers.spec.ts'];
-// The PT01 fix (reload the page for each viewport size), published right after f49f464.
-const PT01 = ['tests/e2e/petits-pompiers-touch.spec.ts'];
+const POMPIERS_TOUCH_SPEC = ['tests/e2e/petits-pompiers-touch.spec.ts'];
 // git diff --name-only 43031be d719c8c (targeted E2E in CI): N3 with a Pompiers spec, 25 targets, two parts.
 const TARGETED = ['.github/workflows/ci.yml', 'CONTRIBUTING.md', 'docs/node-tests.md', 'scripts/e2e-impact.js', 'scripts/node-checks.js',
     'scripts/test-e2e-impact.js', 'tests/e2e/petits-pompiers-touch.spec.ts'];
@@ -27,6 +26,8 @@ const TARGETED = ['.github/workflows/ci.yml', 'CONTRIBUTING.md', 'docs/node-test
 const DOC = ['CHANGELOG.md'];
 // A release commit: changelog and package files (chore(release): 0.4.0).
 const RELEASE = ['CHANGELOG.md', 'package-lock.json', 'package.json'];
+const DEMINEUR = ['scripts/search-demineur.js', 'scripts/demineur-draws.js', 'scripts/demineur-draws.d.ts', 'tests/demineur.test.ts'];
+const SELECTOR = ['scripts/e2e-impact.js', 'scripts/test-e2e-impact.js'];
 
 test('every spec file belongs to exactly one game or cross-game group', () => {
     const owned = [...Object.values(GAME_SPECS).flat(), ...Object.values(HELD_BACK).flat(), ...Object.values(CROSS_SPECS).flat()];
@@ -53,11 +54,51 @@ test('Pompiers 3737b5d..f49f464: N2, Pompiers specs plus the light cross-game sp
     assert.ok(r.specs.includes('tests/e2e/mobile-layout.spec.ts') && r.specs.includes('tests/e2e/mobile.spec.ts'));
     notFull(r);
 });
-test('PT01 fix alone (a Pompiers spec): N1 Pompiers', () => {
-    const r = select(PT01, root);
+test('Pompiers touch spec alone selects only Pompiers specs at N1', () => {
+    const r = select(POMPIERS_TOUCH_SPEC, root);
     assert.equal(r.level, 'N1');
     assert.deepEqual(r.games, ['petits-pompiers']);
-    assert.deepEqual([...r.specs].sort(), [...new Set([...light, ...GAME_SPECS['petits-pompiers'].map(path)])].sort());
+    assert.deepEqual(r.specs, [...GAME_SPECS['petits-pompiers']].sort().map(path));
+});
+test('Demineur generators and unit tests select only the Demineur spec at N1', () => {
+    const r = select(DEMINEUR, root);
+    assert.equal(r.level, 'N1');
+    assert.deepEqual(r.games, ['demineur']);
+    assert.deepEqual(r.specs, ['tests/e2e/demineur.spec.ts']);
+    assert.equal(r.parts.length, 1);
+    assert.ok(r.notes.includes('aucun fichier livré : light specs omises'));
+});
+test('Demineur changes with a delivered file select its spec and the light cross-game specs at N1', () => {
+    const r = select([...DEMINEUR, 'src/engines/demineur/grids.ts'], root);
+    assert.equal(r.level, 'N1');
+    assert.deepEqual(r.specs, [...LIGHT_SPECS, 'demineur'].sort().map(path));
+});
+for (const [file, game] of [['scripts/search-demineur.js', 'demineur'], ['scripts/generate-marmaille-levels.js', 'marmaille'], ['scripts/demineur-draws.js', 'demineur']]) {
+    test(`${file} is classified as N1 for ${game}`, () => {
+        const r = classify(file, root);
+        assert.equal(r.level, 'N1');
+        assert.deepEqual(r.games, [game]);
+    });
+}
+test('unknown game scripts and general tooling remain N3', () => {
+    for (const file of ['scripts/search-inconnu.js', 'scripts/node-checks.js']) {
+        const r = classify(file, root);
+        assert.equal(r.level, 'N3', file);
+        assert.deepEqual(r.games, [], file);
+    }
+});
+test('selector files alone select no E2E specs or parts at N0', () => {
+    const r = select(SELECTOR, root);
+    assert.equal(r.level, 'N0');
+    assert.deepEqual(r.specs, []);
+    assert.equal(r.shards, 0);
+    assert.deepEqual(r.parts, []);
+});
+test('selector files do not change the Demineur selection', () => {
+    const r = select([...SELECTOR, ...DEMINEUR], root);
+    assert.equal(r.level, 'N1');
+    assert.deepEqual(r.specs, ['tests/e2e/demineur.spec.ts']);
+    assert.deepEqual({ ...r, reasons: r.reasons.slice(SELECTOR.length) }, select(DEMINEUR, root));
 });
 test('documentation only (d8168da): N0, no E2E', () => {
     const r = select(DOC, root);
@@ -92,7 +133,10 @@ test('no case selects the whole suite', () => {
     notFull(r);
     assert.ok(r.notes.some(n => n.includes('jeux nommés')));
     assert.throws(() => manual(allSpecs.map(path).join(' '), root), /toute la suite/);
-    notFull(select(['tests/e2e/fixture.ts'], root));
+    const fixture = select(['tests/e2e/fixture.ts'], root);
+    assert.equal(fixture.level, 'N2');
+    assert.ok(light.every(spec => fixture.specs.includes(spec)));
+    notFull(fixture);
 });
 test('single classifications', () => {
     assert.equal(classify('docs/petits-pompiers-api.md', root).level, 'N1');

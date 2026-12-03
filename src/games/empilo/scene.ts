@@ -3,6 +3,11 @@ import { fingerReceipts } from '../finger-receipts';
 import Phaser from 'phaser';
 import { GameCharacter } from '../../characters/game';
 import { Engine, LEVELS, SHAPES, BOMB, TILE, stratum, emptyBoard, type Action, type Cell } from '../../engines/empilo/engine';
+import { empiloReplay } from '../../engines/empilo/replay';
+import { dailySeed, dayKey } from '../../engines/shared/daily';
+import { renderReplayPanel } from '../../shell/replay-panel';
+import { readRecords, writeRecords, recordWin, recordDaily, recordEndless, type Records } from '../../shell/records';
+import type { Preset, ReplayResult } from '../../shell/replay';
 import { strataTip } from '../../engines/empilo/tips';
 import { Inputs, renderTouchControls, type TouchButton } from '../../shell/input';
 import { PlaySession } from '../../shell/pause';
@@ -25,6 +30,7 @@ export interface EmpiloHook {
     fingerReceipts: ReturnType<typeof fingerReceipts>;
     read(): ReturnType<Engine['snapshot']> & { fingerInput: { paused: boolean; down: boolean }; cumulativeScore: number; progression: string; character: ReturnType<GameCharacter['snapshot']>; specialUses: number; specialTicks: number };
     loadLevel(index: number, seed?: number): void;
+    records(): Records;
     scenario(name: 'finish' | 'blocked' | 'reserve'): void;
     /** What the last frame drew for the stratum rules (pass 402). */
     marks(): { previews: number; riseLeft: number | null; blast: { x: number; y: number; width: number } | null; belts: number };
@@ -33,7 +39,13 @@ declare global { interface Window { __EMPILO_TEST__?: EmpiloHook } }
 export class EmpiloScene extends Phaser.Scene {
     private engine = new Engine();
     private hero = new GameCharacter();
-    private progress = new Progression(readSave(browserStorage(), 'empilo', 30), 30);
+    private storage = browserStorage();
+    private progress = new Progression(readSave(this.storage, 'empilo', LEVELS.length), LEVELS.length);
+    private records = readRecords(this.storage, 'empilo', this.progress.save, LEVELS.length);
+    private run: { mode: 'campaign'; preset: Preset } | { mode: 'daily'; day: number } |
+        { mode: 'marathon'; depth: number; total: number } = { mode: 'campaign', preset: 'normal' };
+    private elapsed = 0;
+    private finished = false;
     private inputs = new Inputs();
     private selecting = false;
     private testManual = false;
@@ -50,14 +62,66 @@ export class EmpiloScene extends Phaser.Scene {
     private lastPiece = '';
     private drawn: ReturnType<EmpiloHook['marks']> = { previews: 0, riseLeft: null, blast: null, belts: 0 };
     constructor(private session = new PlaySession(true)) { super('empilo'); }
-    private panels(): void { renderPanels(this.engine.status, this.progress.state, this.engine.level, this.engine.state.score, this.progress.total, this.selecting); }
+    private panels(): void {
+        const run = this.run;
+        const campaign = run.mode === 'campaign';
+        const total = run.mode === 'marathon' ? run.total + this.engine.state.score : campaign ? this.progress.total : this.engine.state.score;
+        renderPanels(this.engine.status, campaign ? this.progress.state : 'playing', this.engine.level, this.engine.state.score, total, this.selecting);
+        if (!campaign && this.engine.status !== 'playing') {
+            const title = document.querySelector('#result-title');
+            if (title) title.textContent = run.mode === 'daily'
+                ? (this.engine.status === 'won' ? 'Défi du jour réussi' : 'Défi du jour perdu')
+                : `Marathon · profondeur ${String(run.depth)}`;
+        }
+    }
+    private loadRun(spec: { level: number; seed?: number; stratum: ReturnType<typeof stratum> }): void {
+        this.testManual = false;
+        this.elapsed = 0;
+        this.finished = false;
+        this.engine.loadLevel(spec.level, spec.seed, spec.stratum);
+        this.selecting = false;
+        this.panels();
+    }
     private start(index: number, seed?: number, fresh = false): void {
-        this.testManual = false; this.progress.start(index, fresh); this.engine.loadLevel(index, seed); this.selecting = false; this.panels();
+        const preset = this.records.preset ?? 'normal';
+        this.run = { mode: 'campaign', preset };
+        this.progress.start(index, fresh);
+        this.loadRun(empiloReplay.difficulty.tune({ level: index, seed, stratum: stratum(index) }, preset));
+    }
+    private startDaily(day: number): void {
+        this.run = { mode: 'daily', day };
+        this.loadRun(empiloReplay.daily(dailySeed('empilo', day)));
+    }
+    private startMarathon(depth = 1, total = 0): void {
+        this.run = { mode: 'marathon', depth, total };
+        this.loadRun(empiloReplay.endless.level(depth));
+    }
+    private finish(status: 'won' | 'lost'): void {
+        this.finished = true;
+        const run = this.run, engine = this.engine;
+        const result: ReplayResult = { level: engine.level, score: engine.state.score, ms: this.elapsed, moves: engine.state.locked };
+        const won = status === 'won';
+        const stars = won ? empiloReplay.stars(result) : 0;
+        sound.playEffect(status);
+        if (run.mode === 'campaign') {
+            this.progress.finish(status, result.score, result);
+            writeSave(this.storage, this.progress.save, 'empilo');
+            if (won) recordWin(this.records, result.level, { stars, value: result.score, preset: run.preset }, empiloReplay.record.better);
+        } else if (run.mode === 'daily') {
+            recordDaily(this.records, run.day, { stars, value: result.score, won });
+        } else {
+            const total = run.total + result.score;
+            recordEndless(this.records, { depth: run.depth, value: total, preset: 'normal' });
+            writeRecords(this.storage, 'empilo', this.records);
+            if (won) this.startMarathon(run.depth + 1, total);
+            return;
+        }
+        writeRecords(this.storage, 'empilo', this.records);
     }
     create(): void {
         const receipts = fingerReceipts(this.inputs);
         document.body.classList.add('empilo');
-        const cleanup = (): void => { this.inputs.dispose(); document.body.classList.remove('empilo'); delete window.__EMPILO_TEST__; sound.stop(); };
+        const cleanup = (): void => { this.inputs.dispose(); document.querySelector('#replay-panel')?.remove(); document.body.classList.remove('empilo'); delete window.__EMPILO_TEST__; sound.stop(); };
         this.events.once('shutdown', cleanup); this.events.once('destroy', cleanup);
         this.scenery = new SceneryLayer(this, 'empilo');
         this.graphics = this.add.graphics().setDepth(1);
@@ -80,7 +144,7 @@ export class EmpiloScene extends Phaser.Scene {
         const keys: Record<string, Action> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'soft', ArrowUp: 'clockwise', KeyX: 'clockwise', KeyW: 'clockwise', KeyZ: 'counterclockwise', KeyC: 'counterclockwise', Space: 'drop', ShiftLeft: 'special', KeyV: 'special' };
         this.inputs.on(document, 'keydown', event => {
             const e = event as KeyboardEvent, action = keys[e.code];
-            if (!action) return;
+            if (!action || this.selecting) return;
             e.preventDefault(); if (!e.repeat || ['left', 'right', 'soft'].includes(action)) act(action);
         });
         const area = document.querySelector<HTMLElement>('#game');
@@ -107,11 +171,28 @@ export class EmpiloScene extends Phaser.Scene {
         for (const type of ['pointercancel', 'lostpointercapture']) this.inputs.on(area, type, () => { gesture = null; this.down = false; });
         const choose = (): void => {
             this.selecting = !this.selecting;
-            renderLevels(LEVELS, this.progress.save, index => { this.start(index, undefined, true); }); this.panels();
+            if (this.selecting) {
+                renderLevels(LEVELS, this.progress.save, index => { this.start(index, undefined, true); });
+                const panel = document.querySelector('#level-select');
+                if (panel) panel.scrollTop = 0;
+                renderReplayPanel(empiloReplay, LEVELS, this.records, dayKey(new Date()), {
+                    preset: preset => {
+                        this.records.preset = preset;
+                        writeRecords(this.storage, 'empilo', this.records);
+                    },
+                    daily: () => { this.startDaily(dayKey(new Date())); },
+                    endless: () => { this.startMarathon(); },
+                });
+            }
+            this.panels();
         };
         for (const id of ['levels', 'result-levels', 'close-levels']) this.inputs.on(document.querySelector(`#${id}`), 'click', choose);
-        this.inputs.on(document.querySelector('#next-level'), 'click', () => { if (this.progress.state === 'won') this.start(this.engine.level + 1); });
-        const retry = (): void => { this.progress.retry(); this.engine.loadLevel(this.engine.level, this.engine.seed); this.panels(); };
+        this.inputs.on(document.querySelector('#next-level'), 'click', () => { if (this.run.mode === 'campaign' && this.progress.state === 'won') this.start(this.engine.level + 1); });
+        const retry = (): void => {
+            if (this.run.mode === 'daily') this.startDaily(dayKey(new Date()));
+            else if (this.run.mode === 'marathon') this.startMarathon();
+            else { this.progress.retry(); this.start(this.engine.level, this.engine.seed); }
+        };
         for (const id of ['retry-level', 'replay-level', 'restart']) this.inputs.on(document.querySelector(`#${id}`), 'click', retry);
         this.game.canvas.setAttribute('aria-label', 'Empilo : puits de cristaux, glisser pour déplacer, tap pour tourner');
         if (new URLSearchParams(location.search).get('test') === '1') window.__EMPILO_TEST__ = {
@@ -124,20 +205,23 @@ export class EmpiloScene extends Phaser.Scene {
             read: () => ({ fingerInput: { paused: this.session.paused, down: this.down }, ...this.engine.snapshot(), character: this.hero.snapshot(), specialUses: this.engine.specialUses, specialTicks: this.engine.specialTicks, cumulativeScore: this.progress.total, progression: this.progress.state }),
             loadLevel: (index, seed) => { this.start(index, seed, true); },
             marks: () => structuredClone(this.drawn),
+            records: () => structuredClone(this.records),
             scenario: name => {
-                this.start(0, 456, true);
+                if (name !== 'finish' || this.run.mode === 'campaign') this.start(0, 456, true);
+                const rules = this.engine.currentStratum;
                 const board = emptyBoard();
                 if (name === 'reserve') {
                     board[15] = [1, 1, 1, 0, 0, 0, 1, 1, 1];
                     const top = board[0]; if (top) top[6] = 1;
                     this.engine.loadState({ ...this.engine.state, board, reserve: 0, next: [7, 2, 3], lines: 4, active: { id: 1, cells: [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }], x: 3, y: 8 } }); return;
                 }
-                if (name === 'finish') board[15] = [1, 1, 1, 0, 0, 0, 1, 1, 1];
+                if (name === 'finish') board[15] = [rules.objective === 'gems' ? TILE.gem : 1, 1, 1, 0, 0, 0, 1, 1, 1];
                 else board[0] = [1, 1, 1, 1, 1, 1, 1, 1, 0];
-                this.engine.loadState({ ...this.engine.state, board, active: { id: 0, cells: structuredClone([...(SHAPES[0] ?? [])]), x: 3, y: name === 'finish' ? 4 : 14 }, lines: name === 'finish' ? 4 : 0, score: name === 'finish' ? 400 : 0 });
+                this.engine.loadState({ ...this.engine.state, board, active: { id: 0, cells: structuredClone([...(SHAPES[0] ?? [])]), x: 3, y: name === 'finish' ? 4 : 14 }, lines: name === 'finish' && rules.objective === 'lines' ? rules.goal - 1 : 0, gems: name === 'finish' && rules.objective === 'gems' ? rules.goal - 1 : 0, score: name === 'finish' ? 400 : 0 });
             },
         };
-        this.scale.refresh(); this.panels(); this.draw();
+        this.start(0);
+        this.scale.refresh(); this.draw();
     }
     private advanceTest(ms: number): void {
         if (!Number.isFinite(ms) || ms < 0) throw new RangeError('Temps invalide');
@@ -162,17 +246,18 @@ export class EmpiloScene extends Phaser.Scene {
     }
     private tick(delta: number): void {
         const before = this.engine.state.lines;
-        if (!this.session.paused && !this.selecting) this.engine.step(delta);
+        if (!this.session.paused && !this.selecting && this.engine.status === 'playing') {
+            this.elapsed += delta;
+            this.engine.step(delta);
+        }
         if (this.engine.state.lines > before) { sound.playEffect('clear'); this.flash = 1; this.hero.animation = 'celebration'; this.hero.moving = 650; }
         this.landing();
         const piece = JSON.stringify(this.engine.state.active);
         if (piece !== this.lastPiece && this.engine.state.active.y === 0) sound.playEffect('lock');
         this.lastPiece = piece;
-        if (this.engine.status === 'lost' && this.progress.state === 'playing') this.hero.impact = 500;
+        if (this.engine.status === 'lost' && !this.finished) this.hero.impact = 500;
         this.hero.advance(delta, this.session.paused || this.selecting, this.engine.status, this.engine.specialTicks > 0);
-        if (this.engine.status !== 'playing' && this.progress.state === 'playing') {
-            this.progress.finish(this.engine.status, this.engine.state.score); writeSave(browserStorage(), this.progress.save, 'empilo'); sound.playEffect(this.engine.status);
-        }
+        if (this.engine.status !== 'playing' && !this.finished) this.finish(this.engine.status);
         this.flash = Math.max(0, this.flash - delta / 400);
         if (this.testAdvancing) return;
         this.scale.refresh(); this.panels(); this.draw();
@@ -206,7 +291,7 @@ export class EmpiloScene extends Phaser.Scene {
             wellScenery(sg, world);
             layer.commit();
         }
-        const l = stratum(this.engine.level);
+        const l = this.engine.currentStratum;
         this.drawn = { previews: 0, riseLeft: null, blast: null, belts: l.conveyors.length };
         // Conveyor rows: chevrons in the gutter on the side they push towards.
         for (const belt of l.conveyors) {
@@ -253,7 +338,8 @@ export class EmpiloScene extends Phaser.Scene {
         const timer = l.timeMs ? ` · ⏱ ${String(Math.ceil((s.timeLeft ?? 0) / 1000))} s` : '';
         const ending = this.engine.status === 'lost' ? ({ top: 'Le puits déborde !', time: 'Temps écoulé !', rise: 'La marée déborde !' })[this.engine.reason ?? 'top'] + ' On réessaie ?' : this.engine.status === 'won' ? 'Bravo, strate terminée !' : s.resets >= 15 ? 'Ancrage imminent' : strataTip(this.engine.level);
         this.blocks?.end();
-        this.hud?.setText(`STRATE ${String(this.engine.level + 1)} · ${l.name.toUpperCase()} · ${l.gravity.toFixed(1)} c/s\n${goal}   SCORE ${String(s.score)}${timer}\nRÉSERVE ${String(this.engine.specialUses)}/1 · ${this.engine.reserve === null ? 'vide' : 'à droite'}\n${ending}`);
+        const mode = this.run.mode === 'marathon' ? `MARATHON ${String(this.run.depth)} · ` : this.run.mode === 'daily' ? 'DÉFI · ' : '';
+        this.hud?.setText(`${mode}STRATE ${String(this.engine.level + 1)} · ${l.name.toUpperCase()} · ${l.gravity.toFixed(1)} c/s\n${goal}   SCORE ${String(s.score)}${timer}\nRÉSERVE ${String(this.engine.specialUses)}/1 · ${this.engine.reserve === null ? 'vide' : 'à droite'}\n${ending}`);
         const status = document.querySelector('#status'); if (status) status.textContent = `Score : ${String(this.engine.state.score)} · ${this.engine.status === 'playing' ? 'En jeu' : this.engine.status === 'won' ? 'Victoire' : 'Défaite'}`;
     }
 }

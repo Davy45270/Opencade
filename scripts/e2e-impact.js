@@ -9,9 +9,11 @@
 //       selection; an empty selection runs nothing (a bare `playwright test` would run the whole suite).
 //
 // Levels, from the lightest:
-//   N0  documentation (markdown, docs/, doc images, LICENSE): no E2E.
-//   N1  one game's files (src/games/<id>/, src/engines/<id>/, docs/<id>*, scripts/validate-<id>*, tests/<id>*),
-//       or a test file: that game's specs + the light cross-game specs (mobile-layout, mobile, home, thumbnails).
+//   N0  documentation (markdown, docs/, doc images, LICENSE) and the E2E selector and its unit tests: no E2E.
+//   N1  one game's files (src/games/<id>/, src/engines/<id>/, docs/<id>*, tests/<id>*), game-specific scripts
+//       (such as scripts/<id>-*, scripts/validate-<id>*, scripts/search-<id>*, scripts/generate-<id>*),
+//       or a test file: the corresponding specs, plus the light cross-game specs (mobile-layout, mobile,
+//       arcade, thumbnails) if any delivered file changed.
 //   N2  shared shell (src/shell/, src/main.ts, src/style.css, index.html, registry, src/characters/, shared E2E helpers):
 //       the specs of the games named in the diff + the light cross-game specs (+ the specs of a named shell zone).
 //   N3  dependencies, tooling, CI and any file that cannot be classified: home + thumbnails + ONE short test per game.
@@ -45,7 +47,7 @@ export const GAME_SPECS = {
     'demineur': ['demineur'],
     'devisso': ['devisso'],
     'derapage': ['derapage', 'derapage-3d', 'derapage-bonus', 'derapage-catalogue', 'derapage-touch', 'derapage-trees', 'derapage-horizon', 'derapage-decor'],
-    'empilo': ['empilo'],
+    'empilo': ['empilo', 'empilo-rejouabilite'],
     'essaim': ['essaim', 'essaim-signature', 'essaim-touch'],
     'ferraille': ['ferraille', 'ferraille-levels', 'ferraille-pilote'],
     'fusio': ['fusio'],
@@ -109,7 +111,7 @@ export const SPEC_SECONDS = {
     'alunir-levels': 70, 'alunir': 68, 'arcade': 120, 'artificiers-finger': 87, 'artificiers': 32, 'autres-jeux': 6, 'bombercade-finger': 8,
     'bombercade': 14, 'briqueterie': 141, 'bubble-catalogue': 422, 'bubble-snap-finger': 23, 'caisses': 21, 'character-finger-2': 323,
     'character-finger-3': 208, 'character-finger-4': 1041, 'character-finger': 407, 'character-pixels': 23, 'characters': 19, 'collier-finger': 48,
-    'busfolie': 150, 'collier': 42, 'dedale': 61, 'demineur': 90, 'devisso': 30, 'derapage-3d': 116, 'derapage-bonus': 18, 'derapage-catalogue': 58, 'derapage-decor': 20, 'derapage-horizon': 15, 'derapage-trees': 15, 'derapage': 63, 'device': 56, 'empilo': 56, 'essaim-signature': 57,
+    'busfolie': 150, 'collier': 42, 'dedale': 61, 'demineur': 90, 'devisso': 30, 'derapage-3d': 116, 'derapage-bonus': 18, 'derapage-catalogue': 58, 'derapage-decor': 20, 'derapage-horizon': 15, 'derapage-trees': 15, 'derapage': 63, 'device': 56, 'empilo': 56, 'empilo-rejouabilite': 7, 'essaim-signature': 57,
     'essaim': 269, 'ferraille-levels': 245, 'ferraille-pilote': 15, 'ferraille': 342, 'fusio': 240, 'game': 23, 'gourmandises-finger': 17, 'gourmandises': 32, 'habillage-action': 221,
     'habillage': 19, 'levels': 18, 'marmaille': 19, 'mobile-layout': 721, 'mobile': 3, 'offline': 6, 'orbite': 143, 'pepites-finger': 107,
     'pepites': 34, 'perf-fps': 86, 'petits-pompiers-finger': 62, 'petits-pompiers-touch': 9, 'petits-pompiers': 118, 'pwa-update': 36,
@@ -142,6 +144,8 @@ const ZONES = [
 ];
 const SHELL = /^(src\/shell\/|src\/main\.ts$|src\/site\.ts$|src\/style\.css$|src\/vite-env\.d\.ts$|index\.html$|pwa-manifest\.ts$|public\/|src\/characters\/|src\/content\/|src\/engines\/shared\/|src\/games\/universal\/|src\/games\/[^/]+\.ts$)/;
 const DOCS = /(\.md$|^docs\/|^LICENSE$)/;
+const DELIVERED = /^(index\.html$|src\/|public\/|pwa-manifest\.ts$|vite\.config\.[^/]*$|package(-lock)?\.json$)/;
+const SELECTOR_FILES = new Set(['scripts/e2e-impact.js', 'scripts/test-e2e-impact.js']);
 const TOOLING = /^(package(-lock)?\.json$|playwright\.config\.|vite\.config\.|vitest\.config\.|tsconfig[^/]*$|eslint[^/]*$|\.oxlintrc\.json$|\.github\/|\.nvmrc$|\.editorconfig$|\.gitignore$|scripts\/)/;
 const SPEC_ARG = /^tests\/e2e\/[A-Za-z0-9._-]+\.spec\.ts(:\d+)?$/;
 const LEVELS = ['N0', 'N1', 'N2', 'N3'];
@@ -212,7 +216,8 @@ export function classify(path, root, users = helperImporters(root)) {
         if (HELD_BACK[area[2]]) return r('N0', `jeu retenu hors catalogue : ${area[2]}`);
         return r('N3', `jeu absent de la table : ${area[2]}`);
     }
-    const named = /^(?:docs\/(?!screenshots\/)|tests\/(?:fixtures\/)?|scripts\/(?:(?:validate|check|record|measure|audit|test)-)?)([^/]+)$/.exec(path);
+    if (SELECTOR_FILES.has(path)) return r('N0', 'sélecteur E2E : validé par ses tests unitaires (test:node)');
+    const named = /^(?:docs\/(?!screenshots\/)|tests\/(?:fixtures\/)?|scripts\/(?:(?:validate|check|record|measure|audit|test|search|generate)-)?)([^/]+)$/.exec(path);
     const id = named && gameIn(named[1]);
     if (id) return r('N1', `fichier du jeu ${id}`, [id]);
     if (DOCS.test(path)) return r('N0', 'documentation');
@@ -234,7 +239,11 @@ export function select(files, root) {
     const specs = new Set(reasons.flatMap(x => x.specs));
     const tests = new Map();
     const notes = [];
-    if (level !== 'N0') for (const s of LIGHT_SPECS) if (level !== 'N3' || reasons.some(x => x.level === 'N1' || x.level === 'N2')) specs.add(s);
+    if (level === 'N1' && !reasons.some(({ file }) => DELIVERED.test(file))) {
+        notes.push('aucun fichier livré : light specs omises');
+    } else if (level === 'N1' || level === 'N2' || (level === 'N3' && reasons.some(x => x.level === 'N1' || x.level === 'N2'))) {
+        for (const s of LIGHT_SPECS) specs.add(s);
+    }
     if (level === 'N3') for (const s of SMOKE_SPECS) specs.add(s);
     const full = games.length <= MAX_FULL_GAMES ? games : [];
     if (games.length > MAX_FULL_GAMES) notes.push(`${games.length} jeux nommés (> ${MAX_FULL_GAMES}) : un test court par jeu, pas leurs specs`);

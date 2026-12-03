@@ -2,6 +2,21 @@
 
 ## Socle
 
+### Rejouabilité (socle)
+
+Dans les jeux qui proposent la rejouabilité, la liste des niveaux affiche les étoiles, le
+record de chaque niveau et le total d'étoiles. Une victoire en Détente affiche ✓ si le niveau
+n'a jamais été noté. Le meilleur record et le maximum d'étoiles sont conservés séparément.
+Un record obtenu en Expert porte la marque E. Le cran choisi est mémorisé et s'applique à la
+prochaine partie. Les niveaux déjà gagnés avant l'arrivée des records reçoivent un ✓.
+La progression, le meilleur score cumulé et les records sont sauvegardés séparément sur l'appareil.
+
+Le défi du jour utilise la date locale et un tirage déterministe propre au jeu. Les essais sont
+illimités et fonctionnent hors ligne. Une partie compte pour la date de départ, même après minuit.
+Le score du jour repart de zéro à chaque date. La série augmente à la première victoire sur
+deux jours consécutifs et repart à un après un jour manqué. Le mode sans fin se débloque après
+la victoire au niveau 10. Son record privilégie la profondeur atteinte, puis le score cumulé.
+
 ### Characters
 
 Passe 101 : Essaim ajoute les cinq armes de signature déterministes et leurs vaisseaux enrichis ; chiffres, compatibilité et budget dans la section Essaim.
@@ -1688,6 +1703,33 @@ entrée : déplacement/rotation/chute et statuts passent par les règles ordinai
 `loadState` charge une position, pas un checkpoint de PRNG ; `snapshot` inclut
 état, sac, PRNG et accumulateurs et renvoie une copie sérialisable.
 Les écouteurs et le crochet sont libérés à la destruction de la scène.
+
+### Rejouabilité
+
+Le record par strate est le plus haut score. Après une victoire, le compteur de pièces
+verrouillées du moteur donne trois étoiles jusqu'au par, deux jusqu'à une fois et demie le par
+et une au-delà. Ce compteur s'arrête avant la pièce qui déclenche la victoire. Le par est
+le compteur obtenu par le pilote de campagne en Normal avec la graine 456, multiplié
+par 1,1 et arrondi à l'entier supérieur.
+
+| Strates | Pars dans l'ordre |
+|---|---|
+| 1 à 10 | 16, 18, 24, 16, 15, 32, 32, 17, 51, 13 |
+| 11 à 20 | 32, 22, 32, 11, 22, 27, 46, 13, 30, 26 |
+| 21 à 30 | 20, 62, 47, 28, 39, 29, 57, 40, 41, 33 |
+
+En Détente, la gravité est multipliée par 0,7, l'aperçu montre au moins trois pièces et le
+chronomètre éventuel dure 30 % de plus. Normal reprend la campagne d'origine. En Expert,
+la gravité est multipliée par 1,25, l'aperçu perd une pièce avec un minimum d'une, et la durée des strates
+chronométrées est multipliée par 0,8.
+
+Le défi du jour se joue en Normal. La graine du jour sélectionne la strate par son reste
+dans la division par 30 et détermine le tirage des pièces et des gravats.
+
+Le Marathon joue les strates de la campagne en boucle, sans chronomètre. À la profondeur
+`d`, la gravité vaut le minimum de 8 et de `1 + 0,1d` cases par seconde. Une victoire
+enchaîne sur la strate suivante. La première défaite termine la partie et enregistre la
+profondeur atteinte et le score total, y compris les points de la dernière strate.
 
 ### Traçabilité de l'oracle
 
