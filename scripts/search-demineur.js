@@ -45,7 +45,7 @@ const only = new Set((process.argv.find(a => a.startsWith('--only='))?.slice(7) 
 // --from never hide themselves from their own search).
 const seen = new Set(out.map(g => g.layout.join('/')));
 /** Version of the search and of its constraints, part of every cache key: a cache from another version is never read. */
-const GEN = 'g3';
+const GEN = 'g4';
 /** Version of the admission constraints of a board (below), written with the grids: change it with any of them. */
 const CONSTRAINTS = 'c1';
 /** The exclusions a search sees, as part of its cache keys: a choice made with other exclusions is never read back. */
@@ -152,18 +152,22 @@ ${body}
 ];
 `);
 }
+/** The candidates a slot is chosen from, in the one order every path uses (prefill or not): the grids already chosen
+ * left out, easiest first. climb() breaks ties in this order, so a pick never depends on the path that made it. */
+function poolFor(n, slot) {
+    return candidatesFor(n, slot).filter(c => !seen.has(c.layout.join('/'))).sort((a, b) => a.score - b.score);
+}
 for (const [n, slot] of SLOTS.entries()) {
     if (n < from) continue;
     if (only.size && !only.has(n)) { if (prefill) continue; const g = GRIDS[n]; if (!g) throw new Error(`Grille ${String(n + 1)} absente`); out.push(frozen(g)); seen.add(g.layout.join('/')); continue; }
     if (prefill) {
-        const pool = candidatesFor(n, slot), p = n >= 130 ? climb(n, slot, pool) : null;
+        const pool = poolFor(n, slot), p = n >= 130 ? climb(n, slot, pool) : null;
         console.log(`${String(n + 1)} candidats ${String(pool.length)}${n >= 130 ? ` cible ${String(targetOf(n))} retenue ${String(p?.score)}` : ''}`);
         continue;
     }
     const { w, h, mines, drawing: name } = slot;
-    const candidates = candidatesFor(n, slot).filter(c => !seen.has(c.layout.join('/')));
+    const candidates = poolFor(n, slot);
     if (!candidates.length) throw new Error(`Aucune grille prouvée pour la case ${String(n + 1)}`);
-    candidates.sort((a, b) => a.score - b.score);
     // Target curve: from 2 to about 26, a gentle slope that the drawing slots (whose hardest boards are milder) can follow;
     // then 0.3 per grid up to about 55 on the larger boards.
     // From grid 31 on: won by the live hint, and not far under the four previous grids (at most 0.5 under the hardest

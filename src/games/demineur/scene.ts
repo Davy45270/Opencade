@@ -303,7 +303,8 @@ export class DemineurScene extends Phaser.Scene {
     /** Long press: the other tool (a shortcut; the Dig/Flag switch never needs it). */
     private longPress(): void {
         const press = this.press;
-        if (!press || press.done || press.panned || this.engine.time - press.at < LONG_PRESS) return;
+        // A drag (more than DRAG, even on a board that fits and does not pan) is never a long press.
+        if (!press || press.done || press.panned || press.moved || this.engine.time - press.at < LONG_PRESS) return;
         press.done = true;
         const c = this.cellAt(press.x, press.y); if (!c) return;
         if (this.view.zoomable && !this.view.zoomed && press.touch) return;

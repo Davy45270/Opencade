@@ -1,5 +1,5 @@
 import { LEVELS, GAME_NAME, CLASSIC, classicLevel, dailyLevel, type Classic } from './levels';
-import { applyAction, armState, initialState, inside, neighbours, GENERATOR_VERSION, SCHEMA_VERSION, type GameAction, type GameEvent, type GameState, type LevelDefinition, type RefusalReason } from './rules';
+import { applyAction, armState, initialState, inside, GENERATOR_VERSION, SCHEMA_VERSION, type GameAction, type GameEvent, type GameState, type LevelDefinition, type RefusalReason } from './rules';
 import { hint as solverHint, type Hint } from './solver';
 export { LEVELS, GAME_NAME };
 /** What is being played: a progression grid, a classic size, or the day's challenge. */
@@ -106,47 +106,57 @@ export class Engine {
             elapsedMs: Math.round(this.elapsedMs), status: s.status === 'ready' ? 'ready' : 'playing', hints: this.hints, turn: s.turn,
         };
     }
-    /** Rebuilds a saved run, or null if the save is from another version, inconsistent or finished (AC11). */
+    /** Rebuilds a saved run, or null if the save is from another version, finished, or not a state that a game played
+     * by this engine can reach (AC11, AC11b). What a played game guarantees, and what is checked here:
+     * - every count is a whole number at least 0 and the clock a finite number at least 0; only ready/playing is saved;
+     * - a prebuilt grid (progression, daily) is under way from its fixed opening: status playing, first click = its
+     *   opening, opening still open; a deferred grid (classic) is ready with nothing open until its first click, then
+     *   playing with that cell open;
+     * - an open cell is safe and unmarked; a "?" only where the rules allow it; the run is not already won;
+     * - each mark on the board took one action, and so did the first reveal: turn ≥ marks + (anything revealed);
+     * - the clock runs from the first reveal by the player only: a time above 0 needs a cell opened by the player.
+     * Then the player starts the grid again; the level progress is never touched. */
     static restore(save: unknown): Engine | null {
         if (typeof save !== 'object' || save === null) return null;
         const r = save as Partial<RunSave>;
         if (r.schemaVersion !== SCHEMA_VERSION || r.generatorVersion !== GENERATOR_VERSION) return null;
-        // Every field the run is rebuilt from must be what serialize() writes: a count is a whole number at least 0, the
-        // clock a finite number at least 0, the run unfinished; otherwise the player starts the grid again (AC11b).
-        const count = (v: unknown): boolean => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+        const count = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
         if (!count(r.hints) || !count(r.turn) || typeof r.elapsedMs !== 'number' || !Number.isFinite(r.elapsedMs) || r.elapsedMs < 0) return null;
         if (r.status !== 'ready' && r.status !== 'playing') return null;
-        if ((r.kind === 'progression' && (!count(r.index) || typeof r.seed !== 'number')) || (r.kind === 'daily' && !count(r.day))) return null;
-        if ((r.kind === 'beginner' || r.kind === 'intermediate' || r.kind === 'expert') && (typeof r.seed !== 'number' || !Number.isFinite(r.seed))) return null;
-        if (r.firstClick !== null && r.firstClick !== undefined && (!count(r.firstClick.x) || !count(r.firstClick.y))) return null;
+        const first = r.firstClick ?? null;
+        if (first !== null && (typeof first !== 'object' || !count(first.x) || !count(first.y))) return null;
         const e = new Engine();
         try {
-            if (r.kind === 'progression') e.loadLevel(r.index ?? -1, r.seed);
-            else if (r.kind === 'daily') e.loadDaily(r.day ?? 0);
-            else if (r.kind === 'beginner' || r.kind === 'intermediate' || r.kind === 'expert') e.loadClassic(r.kind, r.seed ?? 0);
+            if (r.kind === 'progression') { if (!count(r.index) || typeof r.seed !== 'number' || !Number.isFinite(r.seed)) return null; e.loadLevel(r.index, r.seed); }
+            else if (r.kind === 'daily') { if (!count(r.day)) return null; e.loadDaily(r.day); }
+            else if (r.kind === 'beginner' || r.kind === 'intermediate' || r.kind === 'expert') { if (typeof r.seed !== 'number' || !Number.isFinite(r.seed)) return null; e.loadClassic(r.kind, r.seed); }
             else return null;
         } catch { return null; }
         const n = e.width * e.height;
         if (r.width !== e.width || r.height !== e.height || r.mineCount !== e.level.mineCount || typeof r.revealed !== 'string' || typeof r.marks !== 'string' || r.revealed.length !== n || r.marks.length !== n) return null;
-        let state = e.state;
-        if (e.level.generation.type !== 'curated') {
-            if (!r.firstClick) { if (r.revealed.includes('1')) return null; }
-            else if (!inside(e.width, e.height, r.firstClick.x, r.firstClick.y)) return null;
-            else state = armState(e.level, state, r.firstClick.x, r.firstClick.y);
-        }
         const revealed = r.revealed, marks = r.marks;
         if (!/^[01]*$/.test(revealed) || !(e.level.rules.questionMarks ? /^[F?.]*$/ : /^[F.]*$/).test(marks)) return null;
-        // The opening of a curated grid is never covered again.
+        let state = e.state;
+        const prebuilt = e.level.generation.type === 'curated', opening = state.revealedSafeCount;
+        if (prebuilt) {
+            const start = state.firstClick;
+            if (r.status !== 'playing' || !start || first?.x !== start.x || first.y !== start.y) return null;
+        } else if (!first) {
+            if (r.status !== 'ready' || revealed.includes('1')) return null;
+        } else {
+            if (r.status !== 'playing' || !inside(e.width, e.height, first.x, first.y)) return null;
+            state = armState(e.level, state, first.x, first.y);
+            if (revealed[first.y * e.width + first.x] !== '1') return null;
+        }
         if (state.cells.some((c, i) => c.revealed && revealed[i] !== '1')) return null;
         const cells = state.cells.map((c, i) => ({ ...c, revealed: revealed[i] === '1', mark: marks[i] === 'F' ? 'flag' as const : marks[i] === '?' ? 'question' as const : 'none' as const }));
         if (cells.some(c => c.revealed && (c.mine || c.mark !== 'none'))) return null;
-        // An open empty cell has opened its neighbours, except those under a flag (the cascade stops only at flags).
-        if (cells.some((c, i) => c.revealed && c.adjacent === 0 && neighbours(e.width, e.height, i).some(j => !cells[j]?.revealed && cells[j]?.mark !== 'flag'))) return null;
-        const safe = cells.filter(c => c.revealed).length;
+        const safe = cells.filter(c => c.revealed).length, marked = cells.filter(c => c.mark !== 'none').length;
         if (safe >= n - e.level.mineCount) return null;
-        e.state = { ...state, cells, revealedSafeCount: safe, flags: cells.filter(c => c.mark === 'flag').length, turn: r.turn ?? 0, status: r.firstClick || e.level.generation.type === 'curated' ? 'playing' : 'ready' };
-        e.hints = r.hints ?? 0; e.elapsedMs = r.elapsedMs;
-        e.clock = e.elapsedMs > 0 || (e.level.generation.type === 'curated' ? (r.turn ?? 0) > 0 : Boolean(r.firstClick));
+        const played = prebuilt ? safe > opening : first !== null;
+        if (r.turn < marked + (played ? 1 : 0) || (r.elapsedMs > 0 && !played)) return null;
+        e.state = { ...state, cells, revealedSafeCount: safe, flags: cells.filter(c => c.mark === 'flag').length, turn: r.turn, status: r.status };
+        e.hints = r.hints; e.elapsedMs = r.elapsedMs; e.clock = played;
         return e;
     }
     snapshot() {

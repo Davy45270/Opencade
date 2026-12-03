@@ -4,7 +4,7 @@
 // Provenance of the grids from `from` on (the earlier ones are frozen, fingerprint in tests/demineur.test.ts): search
 // version, board generator version, constraints version (opening at most 55 % of the safe cells, three rounds at least,
 // no enumeration nor count, independent checker one or two numbers at a time, won by the hint alone), tries and slope.
-export const PROVENANCE = { from: 130, search: 'g3', generatorVersion: '1.0.0', constraints: 'c1', tries: 150, slope: 0.15 } as const;
+export const PROVENANCE = { from: 130, search: 'g4', generatorVersion: '1.0.0', constraints: 'c1', tries: 150, slope: 0.15 } as const;
 export const GRIDS: readonly { start: readonly [number, number]; difficulty: number; layout: readonly string[] }[] = [
     { start: [4, 4], difficulty: 2, layout: [
         '..*...',

@@ -343,3 +343,24 @@ test('DM-E13 campagne finie à 130 grilles : l’accueil compte la grille 131 d�
     await page.goto('/');
     await expect(page.locator('.game-card', { hasText: 'Démineur' })).toContainText('Niveaux débloqués : 131/230');
 });
+
+test('DM-E14 grille qui tient dans son cadre : un glisser maintenu au doigt ne devient pas un appui long', async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile-chromium', 'téléphone');
+    await page.goto('/?test=1#/demineur');
+    await hookReady(page);
+    await page.evaluate(() => { window.__DEMINEUR_TEST__?.loadLevel(0); window.__DEMINEUR_TEST__?.advance(0); });
+    const start = await read(page);
+    expect(start.view.zoomable).toBe(false);
+    const move = await page.evaluate(() => window.__DEMINEUR_TEST__?.nextMove() ?? null);
+    if (!move) throw new Error('aucun coup');
+    const w = await page.evaluate(([x, y]) => window.__DEMINEUR_TEST__?.cellPoint(x, y), [move.x, move.y] as const);
+    if (!w) throw new Error('case');
+    const a = await screen(page, w.x, w.y);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y }] });
+    for (let k = 1; k <= 6; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x + 5 * k, y: a.y + 4 * k }] });
+    // Held well past the long press (450 ms of game time), finger still down.
+    for (let k = 0; k < 4; k++) { await page.evaluate(() => window.__DEMINEUR_TEST__?.advance(200)); await page.waitForTimeout(60); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    expect(await read(page)).toMatchObject({ turn: start.turn, revealed: start.revealed, flags: start.flags });
+});

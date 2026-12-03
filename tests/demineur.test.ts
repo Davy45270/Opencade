@@ -210,6 +210,83 @@ describe('Démineur : critères d’acceptation', () => {
         }
         expect(Engine.restore('n’importe quoi')).toBeNull();
     });
+    describe('AC11c reprise : invariants d’une partie jouée par le moteur', () => {
+        const roundTrip = (e: Engine): Engine | null => { const save = e.serialize(); return save ? Engine.restore(JSON.parse(JSON.stringify(save))) : null; };
+        test('drapeau retiré à côté d’un zéro ouvert : la partie revient à l’identique', () => {
+            const e = new Engine(); e.loadClassic('beginner', 45270);
+            expect(e.flag(3, 3)).toBe(true); expect(e.reveal(4, 4)).toBe(true); expect(e.flag(3, 3)).toBe(true);
+            expect(e.state.cells[3 * 9 + 3]?.revealed).toBe(false);
+            const back = roundTrip(e);
+            expect(back?.state.cells).toEqual(e.state.cells);
+        });
+        test('grille préconstruite : premier clic autre que son ouverture, absent, ou statut ready, refusés', () => {
+            const e = new Engine(); e.loadLevel(0); const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde');
+            expect(Engine.restore(save)).not.toBeNull();
+            expect(Engine.restore({ ...save, firstClick: { x: 999, y: 999 } })).toBeNull();
+            expect(Engine.restore({ ...save, firstClick: null })).toBeNull();
+            expect(Engine.restore({ ...save, firstClick: { x: (save.firstClick?.x ?? 0) + 1, y: save.firstClick?.y ?? 0 } })).toBeNull();
+            expect(Engine.restore({ ...save, status: 'ready' })).toBeNull();
+        });
+        test('un simple drapeau ne démarre pas le chrono, avant comme après la reprise', () => {
+            const e = new Engine(); e.loadLevel(0);
+            const hidden = e.state.cells.findIndex(c => !c.revealed);
+            expect(e.flag(hidden % e.width, Math.floor(hidden / e.width))).toBe(true);
+            expect(e.clock).toBe(false);
+            const back = roundTrip(e);
+            expect(back?.clock).toBe(false);
+            back?.advance(3000);
+            expect(back?.elapsedMs).toBe(0);
+        });
+        test('propriété : 200 parties aléatoires, sauvegardées à chaque coup, reviennent ; leurs altérations sont refusées', () => {
+            const random = new Random(20261203), pick = <T,>(a: readonly T[]): T | undefined => a[Math.floor(random.next() * a.length)];
+            let saves = 0, refused = 0;
+            for (let g = 0; g < 200; g++) {
+                const e = new Engine();
+                const kind = g % 4;
+                if (kind === 0) e.loadLevel(g % LEVELS.length); else if (kind === 1) e.loadDaily(20260000 + g); else e.loadClassic(kind === 2 ? 'beginner' : 'intermediate', g * 7919);
+                for (let k = 0; k < 40 && e.status === 'playing'; k++) {
+                    const cells = e.state.cells, i = Math.floor(random.next() * cells.length), x = i % e.width, y = Math.floor(i / e.width);
+                    const roll = random.next();
+                    // Mostly safe reveals (a lost game is never saved), marks and chords, as a player would.
+                    if (roll < 0.35) e.flag(x, y);
+                    else if (roll < 0.45) { const open = cells.map((c, j) => c.revealed && c.adjacent > 0 ? j : -1).filter(j => j >= 0); const j = pick(open); if (j !== undefined) e.chord(j % e.width, Math.floor(j / e.width)); }
+                    else { const safe = cells.map((c, j) => !c.revealed && c.mark !== 'flag' && (e.state.status === 'ready' || !c.mine) ? j : -1).filter(j => j >= 0); const j = pick(safe); if (j !== undefined) e.reveal(j % e.width, Math.floor(j / e.width)); }
+                    if (random.next() < 0.3) e.advance(700);
+                    const save = e.serialize();
+                    if (!save) continue;
+                    saves++;
+                    const back = Engine.restore(JSON.parse(JSON.stringify(save)));
+                    expect(back, `${save.kind} ${String(save.index)} coup ${String(k)}`).not.toBeNull();
+                    expect(back?.serialize()).toEqual(save);
+                    expect(back?.clock).toBe(e.clock);
+                    const at = (str: string, j: number, ch: string): string => str.slice(0, j) + ch + str.slice(j + 1);
+                    const st = e.state.cells, n = st.length;
+                    const altered: Record<string, unknown>[] = [
+                        { ...save, status: save.status === 'ready' ? 'playing' : 'ready' },
+                        { ...save, elapsedMs: 'x' }, { ...save, hints: -1 }, { ...save, turn: 0.5 },
+                        { ...save, turn: st.filter(c => c.mark !== 'none').length + (save.revealed.includes('1') && e.clock ? 1 : 0) - 1 },
+                    ];
+                    const mine = st.findIndex(c => c.mine && !c.revealed);
+                    if (mine >= 0) altered.push({ ...save, revealed: at(save.revealed, mine, '1'), marks: at(save.marks, mine, '.') });
+                    const open = st.findIndex(c => c.revealed);
+                    if (open >= 0) altered.push({ ...save, marks: at(save.marks, open, 'F') });
+                    const fc = save.firstClick ? save.firstClick.y * e.width + save.firstClick.x : -1;
+                    if (fc >= 0) altered.push({ ...save, revealed: at(save.revealed, fc, '0') });
+                    if (!e.level.rules.questionMarks) { const h = st.findIndex(c => !c.revealed); if (h >= 0) altered.push({ ...save, marks: at(save.marks, h, '?') }); }
+                    if (!e.clock) altered.push({ ...save, elapsedMs: 5 });
+                    if (save.firstClick) altered.push({ ...save, firstClick: { x: e.width, y: 0 } });
+                    for (const [m, a] of altered.entries()) {
+                        if (m === 4 && (a.turn as number) < 0) continue;
+                        expect(Engine.restore(a), `${save.kind} ${String(save.index)} coup ${String(k)} altération ${String(m)}`).toBeNull();
+                        refused++;
+                    }
+                    expect(n).toBe(save.revealed.length);
+                }
+            }
+            expect(saves).toBeGreaterThan(1500);
+            expect(refused).toBeGreaterThan(5 * saves);
+        }, 180000);
+    });
     describe('AC11b une sauvegarde incohérente est refusée (le joueur repart sur la grille)', () => {
         const progression = (): RunSave => {
             const e = new Engine(); e.loadLevel(130); e.advance(2000);
@@ -252,15 +329,6 @@ describe('Démineur : critères d’acceptation', () => {
             expect(Engine.restore({ ...save, index: 130.5 })).toBeNull();
             expect(Engine.restore({ ...save, index: 230 })).toBeNull();
             expect(Engine.restore({ ...classic(), seed: 'x' })).toBeNull();
-        });
-        test('case vide ouverte dont une voisine sûre reste cachée sans drapeau', () => {
-            const save = classic(), e = Engine.restore(save);
-            const zero = e?.state.cells.findIndex(c => c.revealed && c.adjacent === 0 && !c.mine) ?? -1;
-            expect(zero).toBeGreaterThanOrEqual(0);
-            const w = e?.width ?? 0, h = e?.height ?? 0;
-            const hidden = neighbours(w, h, zero).find(j => save.revealed[j] === '1') ?? -1;
-            expect(hidden).toBeGreaterThanOrEqual(0);
-            expect(Engine.restore({ ...save, revealed: save.revealed.slice(0, hidden) + '0' + save.revealed.slice(hidden + 1) })).toBeNull();
         });
         test('premier clic hors de la grille ou non entier', () => {
             const save = classic();
@@ -386,6 +454,14 @@ describe('Démineur : progression, modes et moteur', () => {
         expect(script).toContain(`const SLOPE = ${String(PROVENANCE.slope)};`);
         expect(PROVENANCE.generatorVersion).toBe(GENERATOR_VERSION);
         expect(PROVENANCE.tries).toBeGreaterThan(0);
+    });
+    test('DM01f la recherche choisit dans le même ordre, préremplissage ou non', () => {
+        const script = readFileSync('scripts/search-demineur.js', 'utf8');
+        // One pool, built in one place, for both paths: climb() breaks its ties in that order.
+        expect(script.match(/candidatesFor\(n, slot\)/g)).toHaveLength(2); // its definition and poolFor()
+        expect(script).toMatch(/function poolFor\(n, slot\) \{\s*return candidatesFor\(n, slot\)\.filter\(c => !seen\.has\(c\.layout\.join\('\/'\)\)\)\.sort\(\(a, b\) => a\.score - b\.score\);/);
+        expect(script).toContain('const pool = poolFor(n, slot), p = n >= 130 ? climb(n, slot, pool) : null;');
+        expect(script).toContain('const candidates = poolFor(n, slot);');
     });
     test('DM01b ids et dispositions uniques ; les 130 premières grilles et leurs ids n’ont pas bougé', () => {
         expect(LEVELS.map(l => l.id)).toEqual(LEVELS.map((_, i) => `DEM-PROG-${String(i + 1).padStart(3, '0')}`));
