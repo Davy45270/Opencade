@@ -123,6 +123,7 @@ for (const id of ['derapage', 'traverse', 'alunir', 'serpentin', 'briqueterie', 
         const paused = await page.evaluate(id => {
             const hook = window.__ARCADE_TEST__?.games[id] as { read(): unknown; advance(ms: number): void } | undefined;
             if (!hook) throw new Error('Crochet absent');
+            hook.advance(0);
             const before = hook.read(); hook.advance(1000);
             return { before, after: hook.read() };
         }, id);
@@ -131,3 +132,19 @@ for (const id of ['derapage', 'traverse', 'alunir', 'serpentin', 'briqueterie', 
         else await expect(page.locator('#level-select')).toBeVisible();
     });
 }
+
+test('A11 bubble : la pause est figée dès le clic, sans attendre une image', async ({ page }) => {
+    await page.goto('/?test=1#/bubble');
+    await expect.poll(() => page.evaluate(() => Boolean(window.__ARCADE_TEST__?.games.bubble))).toBe(true);
+    await openGameMenu(page, '#levels');
+    const paused = await page.evaluate(() => {
+        const hook = window.__ARCADE_TEST__?.games.bubble as { read(): unknown; advance(ms: number): void } | undefined;
+        if (!hook) throw new Error('Crochet absent');
+        hook.advance(0);
+        document.querySelector<HTMLButtonElement>('#levels')?.click();
+        hook.advance(0);
+        const before = hook.read(); hook.advance(1000);
+        return { before, after: hook.read() };
+    });
+    expect(paused.after).toEqual(paused.before);
+});

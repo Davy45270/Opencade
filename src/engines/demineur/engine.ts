@@ -14,6 +14,12 @@ export interface RunSave {
     firstClick: { x: number; y: number } | null; width: number; height: number; mineCount: number;
     revealed: string; marks: string; elapsedMs: number; status: 'ready' | 'playing'; hints: number; turn: number;
 }
+function isNonNegativeFinite(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+function isNonNegativeInteger(value: unknown): value is number {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
 /** Stateful wrapper around the pure reducer for the scene, the demo and the tests. The clock is outside the rules:
  * it runs only once the first cell is revealed, through `advance(ms)`. */
 export class Engine {
@@ -111,29 +117,42 @@ export class Engine {
         if (typeof save !== 'object' || save === null) return null;
         const r = save as Partial<RunSave>;
         if (r.schemaVersion !== SCHEMA_VERSION || r.generatorVersion !== GENERATOR_VERSION) return null;
+        const { day, firstClick, hints, index, kind, marks, revealed, seed, status, elapsedMs, turn } = r;
+        if (!isNonNegativeFinite(elapsedMs) || !isNonNegativeInteger(hints) || !isNonNegativeInteger(turn) || !isNonNegativeInteger(seed)) return null;
         const e = new Engine();
         try {
-            if (r.kind === 'progression') e.loadLevel(r.index ?? -1, r.seed);
-            else if (r.kind === 'daily') e.loadDaily(r.day ?? 0);
-            else if (r.kind === 'beginner' || r.kind === 'intermediate' || r.kind === 'expert') e.loadClassic(r.kind, r.seed ?? 0);
+            if (kind === 'progression' && isNonNegativeInteger(index)) e.loadLevel(index, seed);
+            else if (kind === 'daily' && isNonNegativeInteger(day)) e.loadDaily(day);
+            else if (kind === 'beginner' || kind === 'intermediate' || kind === 'expert') e.loadClassic(kind, seed);
             else return null;
         } catch { return null; }
         const n = e.width * e.height;
-        if (r.width !== e.width || r.height !== e.height || r.mineCount !== e.level.mineCount || typeof r.revealed !== 'string' || typeof r.marks !== 'string' || r.revealed.length !== n || r.marks.length !== n) return null;
+        if (r.width !== e.width || r.height !== e.height || r.mineCount !== e.level.mineCount) return null;
+        if (typeof revealed !== 'string' || revealed.length !== n || /[^01]/.test(revealed)) return null;
+        if (typeof marks !== 'string' || marks.length !== n || /[^.F?]/.test(marks)) return null;
+        if (!e.level.rules.questionMarks && marks.includes('?')) return null;
+        if (firstClick !== null && (typeof firstClick !== 'object' || Array.isArray(firstClick) || !inside(e.width, e.height, firstClick.x, firstClick.y))) return null;
+        const curated = e.level.generation.type === 'curated';
+        if (status !== (curated || firstClick !== null ? 'playing' : 'ready')) return null;
         let state = e.state;
-        if (e.level.generation.type !== 'curated') {
-            if (!r.firstClick) { if (r.revealed.includes('1')) return null; }
-            else if (!inside(e.width, e.height, r.firstClick.x, r.firstClick.y)) return null;
-            else state = armState(e.level, state, r.firstClick.x, r.firstClick.y);
+        if (curated) {
+            if (firstClick?.x !== state.firstClick?.x || firstClick?.y !== state.firstClick?.y) return null;
+            if (state.cells.some((c, i) => c.revealed && revealed[i] !== '1')) return null;
+        } else if (firstClick === null) {
+            if (revealed.includes('1')) return null;
+        } else {
+            const { x, y } = firstClick;
+            if (revealed[y * e.width + x] !== '1') return null;
+            state = armState(e.level, state, x, y);
         }
-        const revealed = r.revealed, marks = r.marks;
         const cells = state.cells.map((c, i) => ({ ...c, revealed: revealed[i] === '1', mark: marks[i] === 'F' ? 'flag' as const : marks[i] === '?' ? 'question' as const : 'none' as const }));
         if (cells.some(c => c.revealed && (c.mine || c.mark !== 'none'))) return null;
         const safe = cells.filter(c => c.revealed).length;
         if (safe >= n - e.level.mineCount) return null;
-        e.state = { ...state, cells, revealedSafeCount: safe, flags: cells.filter(c => c.mark === 'flag').length, turn: r.turn ?? 0, status: r.firstClick || e.level.generation.type === 'curated' ? 'playing' : 'ready' };
-        e.hints = Math.max(0, Math.floor(r.hints ?? 0)); e.elapsedMs = Math.max(0, r.elapsedMs ?? 0);
-        e.clock = e.elapsedMs > 0 || (e.level.generation.type === 'curated' ? (r.turn ?? 0) > 0 : Boolean(r.firstClick));
+        e.state = { ...state, cells, revealedSafeCount: safe, flags: cells.filter(c => c.mark === 'flag').length, turn, status };
+        e.hints = hints;
+        e.clock = curated ? safe > state.revealedSafeCount : firstClick !== null;
+        e.elapsedMs = e.clock ? elapsedMs : 0;
         return e;
     }
     snapshot() {
