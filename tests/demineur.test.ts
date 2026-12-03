@@ -8,7 +8,7 @@ import { curated, noGuessBoard } from '../src/engines/demineur/generator';
 import { CLASSIC, LEVELS, TIPS, classicLevel, dailyLevel } from '../src/engines/demineur/levels';
 import { GRIDS, PROVENANCE } from '../src/engines/demineur/grids';
 import { SLOTS } from '../src/engines/demineur/slots';
-import { Engine, recordTime, stars, type RunSave } from '../src/engines/demineur/engine';
+import { Engine, MAX_MOVES, recordTime, stars, type RunSave } from '../src/engines/demineur/engine';
 import { demineurDiversity } from '../scripts/demineur-diversity.js';
 import { checkGrid } from './demineur-oracles';
 
@@ -237,6 +237,43 @@ describe('Démineur : critères d’acceptation', () => {
             back?.advance(3000);
             expect(back?.elapsedMs).toBe(0);
         });
+        test('cascade impossible : un premier clic sur un zéro qui n’ouvrirait qu’une case est refusé', () => {
+            const e = new Engine(); e.loadClassic('beginner', 45270); expect(e.reveal(4, 4)).toBe(true);
+            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde');
+            expect(save.revealed.split('1').length - 1).toBeGreaterThan(1);
+            const one = '0'.repeat(save.revealed.length).split(''); one[4 * 9 + 4] = '1';
+            expect(Engine.restore({ ...save, revealed: one.join('') })).toBeNull();
+        });
+        test('sauvegarde de l’ancienne version (sans les coups) : ignorée, la grille repart', () => {
+            const e = new Engine(); e.loadLevel(130); const hidden = e.state.cells.findIndex(c => !c.revealed && c.mine);
+            expect(e.flag(hidden % e.width, Math.floor(hidden / e.width))).toBe(true);
+            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde');
+            const { run: _run, moves: _moves, ...older } = save;
+            expect(Engine.restore(older)).toBeNull();
+            expect(Engine.restore({ ...save, run: 1 })).toBeNull();
+            expect(Engine.restore(save)).not.toBeNull();
+        });
+        test('coups altérés : illégal, tronqué, en trop ou mal formé, refusés', () => {
+            const e = new Engine(); e.loadClassic('beginner', 45270); e.reveal(4, 4); e.flag(0, 0);
+            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde');
+            expect(Engine.restore(save)).not.toBeNull();
+            expect(Engine.restore({ ...save, moves: save.moves.slice(0, -3) })).toBeNull();
+            expect(Engine.restore({ ...save, moves: save.moves + 'R' + (4 * 9 + 4).toString(36).padStart(2, '0') })).toBeNull();
+            expect(Engine.restore({ ...save, moves: save.moves + 'X00' })).toBeNull();
+            expect(Engine.restore({ ...save, moves: save.moves + 'Rzz' })).toBeNull();
+        });
+        test('taille de la sauvegarde au pire : grille 16 × 30, 10 000 coups, moins de 40 ko ; au-delà, plus d’enregistrement', () => {
+            const e = new Engine(); e.loadLevel(229);
+            const hidden = e.state.cells.findIndex(c => !c.revealed);
+            const x = hidden % e.width, y = Math.floor(hidden / e.width);
+            for (let k = 0; k < MAX_MOVES; k++) expect(e.flag(x, y)).toBe(true);
+            const save = e.serialize(); if (!save) throw new Error('pas de sauvegarde');
+            expect(save.moves).toHaveLength(3 * MAX_MOVES);
+            expect(JSON.stringify(save).length).toBeLessThan(40000);
+            expect(Engine.restore(JSON.parse(JSON.stringify(save)))?.serialize()).toEqual(save);
+            e.flag(x, y);
+            expect(e.serialize()).toBeNull();
+        });
         test('propriété : 200 parties aléatoires, sauvegardées à chaque coup, reviennent ; leurs altérations sont refusées', () => {
             const random = new Random(20261203), pick = <T,>(a: readonly T[]): T | undefined => a[Math.floor(random.next() * a.length)];
             let saves = 0, refused = 0;
@@ -275,6 +312,8 @@ describe('Démineur : critères d’acceptation', () => {
                     if (!e.level.rules.questionMarks) { const h = st.findIndex(c => !c.revealed); if (h >= 0) altered.push({ ...save, marks: at(save.marks, h, '?') }); }
                     if (!e.clock) altered.push({ ...save, elapsedMs: 5 });
                     if (save.firstClick) altered.push({ ...save, firstClick: { x: e.width, y: 0 } });
+                    if (save.moves) altered.push({ ...save, moves: save.moves.slice(0, -3) });
+                    altered.push({ ...save, run: 1 });
                     for (const [m, a] of altered.entries()) {
                         if (m === 4 && (a.turn as number) < 0) continue;
                         expect(Engine.restore(a), `${save.kind} ${String(save.index)} coup ${String(k)} altération ${String(m)}`).toBeNull();

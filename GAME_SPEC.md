@@ -5945,8 +5945,12 @@ dessinés en traits épais, distincts par la forme et par la couleur.
   arrive 1,3 s après, en bas d’écran, avec « Rejouer ».
 - **Reprise** : la partie en cours est enregistrée à chaque action et à la sortie
   (versions, graine, premier clic, taille, cases ouvertes, marques, temps,
-  indices ; jamais la carte des mines) ; une autre version ou une sauvegarde
-  incohérente est ignorée.
+  indices, et les coups acceptés dans l’ordre ; jamais la carte des mines). La
+  reprise rejoue ces coups dans le moteur : un coup refusé, ou un état obtenu qui
+  diffère de l’état enregistré, rend la sauvegarde incohérente. Une autre version
+  (des grilles, du générateur ou de l’enregistrement) ou une sauvegarde
+  incohérente est ignorée : la grille repart, la progression des niveaux reste.
+  Au-delà de 10 000 coups, la partie n’est plus enregistrée (30 ko au plus).
 
 ### Preuves
 
