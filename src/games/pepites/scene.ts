@@ -66,12 +66,22 @@ export class PepitesScene extends Phaser.Scene {
             this.mineCam = this.cameras.add(0, 0, 1, 1, false, 'mine');
             this.textCam = this.cameras.add(0, 0, 1, 1, false, 'text');
             this.measure();
-            const resized = (): void => { this.measure(); };
-            this.scale.on('resize', resized);
             // The DOM HUD (nuggets, clock, score) floats over the top of a full-screen canvas: replan when it changes.
-            const band = new ResizeObserver(resized), hud = document.querySelector('#hud');
+            const { events, scale } = this;
+            const resized = (): void => { this.measure(); };
+            scale.on('resize', resized);
+            const band = new ResizeObserver(resized);
+            const hud = document.querySelector('#hud');
             if (hud) band.observe(hud);
-            this.events.once('shutdown', () => { this.scale.off('resize', resized); band.disconnect(); });
+
+            const cleanupResize = (): void => {
+                events.off('shutdown', cleanupResize);
+                events.off('destroy', cleanupResize);
+                scale.off('resize', resized);
+                band.disconnect();
+            };
+            events.once('shutdown', cleanupResize);
+            events.once('destroy', cleanupResize);
         }
         const ready = (): boolean => {
             if (this.session.state === 'ready') this.session.send('start');

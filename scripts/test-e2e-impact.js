@@ -35,6 +35,12 @@ test('every spec file belongs to exactly one game or cross-game group', () => {
     assert.equal(new Set(owned).size, owned.length);
     for (const s of allSpecs) assert.ok(SPEC_SECONDS[s] > 0, `durée de ${s}`);
 });
+test('game switches are checked for each participating game and the shell route', () => {
+    const gameFiles = ['pepites', 'marmaille', 'gourmandises', 'devisso'].map(id => `src/games/${id}/scene.ts`);
+    for (const changed of [...gameFiles.map(file => [file]), gameFiles, ['src/shell/app.ts']]) {
+        assert.ok(select(changed, root).specs.includes(path('demarrage-sans-erreur')), changed.join(', '));
+    }
+});
 test('the game table matches src/games/registry.ts and every game has a short test', () => {
     assert.deepEqual(registryIds(root).sort(), Object.keys(GAME_SPECS).sort());
     for (const [id, specs] of Object.entries(HELD_BACK)) {

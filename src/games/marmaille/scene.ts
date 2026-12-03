@@ -159,11 +159,21 @@ export class MarmailleScene extends Phaser.Scene {
         if (typeof (this as { cameras?: { add?: unknown } }).cameras?.add === 'function') {
             this.hudCam = this.cameras.add(0, 0, 1, 1, false, 'hud');
             this.measure();
+            const { events, scale } = this;
             const resized = (): void => { this.measure(); };
-            this.scale.on('resize', resized);
-            const band = new ResizeObserver(resized), hud = document.querySelector('#hud');
+            scale.on('resize', resized);
+            const band = new ResizeObserver(resized);
+            const hud = document.querySelector('#hud');
             if (hud) band.observe(hud);
-            this.events.once('shutdown', () => { this.scale.off('resize', resized); band.disconnect(); });
+
+            const cleanupResize = (): void => {
+                events.off('shutdown', cleanupResize);
+                events.off('destroy', cleanupResize);
+                scale.off('resize', resized);
+                band.disconnect();
+            };
+            events.once('shutdown', cleanupResize);
+            events.once('destroy', cleanupResize);
         }
         this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
             const w = this.hudCam ? this.cameras.main.getWorldPoint(p.x, p.y) : { x: p.x, y: p.y };

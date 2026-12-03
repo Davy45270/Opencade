@@ -63,10 +63,12 @@ export const GAME_SPECS = {
 /** Games held out of the public catalogue (absent from the registry) until they return; their specs stay owned here. */
 export const HELD_BACK = {
 };
+const GAME_SWITCH_SPEC = 'demarrage-sans-erreur';
+const GAME_SWITCH_IDS = ['pepites', 'marmaille', 'gourmandises', 'devisso'];
 /** Cross-game specs, grouped by what they exercise. None is tied to a single game. */
 export const CROSS_SPECS = {
     'accueil': ['arcade', 'autres-jeux', 'thumbnails'],
-    'coquille': ['mobile-layout', 'mobile', 'game', 'levels', 'sound', 'device', 'touch-edges', 'pause-page', 'level-list-scroll'],
+    'coquille': [GAME_SWITCH_SPEC, 'mobile-layout', 'mobile', 'game', 'levels', 'sound', 'device', 'touch-edges', 'pause-page', 'level-list-scroll'],
     'personnages': ['characters', 'character-pixels', 'character-finger', 'character-finger-2', 'character-finger-3', 'character-finger-4', 'habillage', 'habillage-action'],
     'pwa': ['offline', 'pwa-update'],
     'mesure': ['perf-fps'],
@@ -119,6 +121,7 @@ export const SPEC_SECONDS = {
     // Touch-shell specs: provisional estimates until a measured run replaces them.
     'bombercade-touch': 15, 'bubble-touch': 15, 'derapage-touch': 15, 'essaim-touch': 15, 'gourmandises-touch': 15, 'pause-page': 30,
     'level-list-scroll': 40, 'bubble-levels': 40,
+    [GAME_SWITCH_SPEC]: 30,
 };
 /**
  * Specs split across CI parts by game id: their per-id tests are titled `... <id> <width>x<height>`. Weights are the
@@ -134,6 +137,7 @@ export const SPLIT_SPECS = {
 };
 /** N2 shell zones: the specs that exercise that part of the shell, added to the N2 selection. */
 const ZONES = [
+    [/^src\/shell\/app\.ts$/, [GAME_SWITCH_SPEC]],
     [/^src\/characters\//, CROSS_SPECS.personnages],
     [/^(src\/shell\/pwa[^/]*|src\/site\.ts|pwa-manifest\.ts|public\/icons\/.*)$/, CROSS_SPECS.pwa],
     [/^(src\/shell\/other-games[^/]*|public\/autres-jeux\/.*)$/, ['autres-jeux']],
@@ -237,6 +241,7 @@ export function select(files, root) {
     const level = reasons.reduce((top, x) => LEVELS.indexOf(x.level) > LEVELS.indexOf(top) ? x.level : top, 'N0');
     const games = [...new Set(reasons.flatMap(x => x.games))].sort();
     const specs = new Set(reasons.flatMap(x => x.specs));
+    if (games.some(id => GAME_SWITCH_IDS.includes(id))) specs.add(GAME_SWITCH_SPEC);
     const tests = new Map();
     const notes = [];
     if (level === 'N1' && !reasons.some(({ file }) => DELIVERED.test(file))) {
