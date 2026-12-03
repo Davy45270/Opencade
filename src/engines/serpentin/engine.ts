@@ -18,7 +18,7 @@ export function difficulty(level: number) {
         portals: l.portals.length, gates: l.gates.length, currents: l.currents.length, patrols: l.patrols.length, prey: l.prey, scissors: l.scissors, timeMs: l.timeMs,
     };
 }
-export const LEVELS = LAYOUTS.map((l, i) => ({ name: `${String(i + 1)}. ${l.name}` }));
+export const LEVELS = LAYOUTS.map(l => ({ name: l.name }));
 export function neighbor(cell: Cell, direction: Direction, walls: boolean): Cell | null {
     const v = vectors[direction];
     const x = cell.x + v.x, y = cell.y + v.y;

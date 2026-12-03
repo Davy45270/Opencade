@@ -46,7 +46,7 @@ export function parseMine(rows: readonly string[]): { grid: Tile[]; player: Cell
     if (!player || players.length !== 1 || grid.filter(t => t === 'E').length !== 1) throw new Error('Départ ou sortie');
     return { grid, player, enemies };
 }
-export const LEVELS = MINES.map((m, i) => ({ name: `${String(i + 1)}. ${m.name}` }));
+export const LEVELS = MINES.map(m => ({ name: m.name }));
 export class Engine {
     level = 0; seed = 484;
     status: 'playing' | 'won' | 'lost' = 'playing';

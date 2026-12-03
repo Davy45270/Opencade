@@ -26,7 +26,7 @@ export function difficulty(level: number) {
     const l = stratum(level);
     return { gravity: l.gravity, goal: l.goal, objective: l.objective, rubble: l.rubble, holes: l.holes, sealed: l.sealed, gems: l.gems, locks: l.locks, shapes: l.shapes, bomb: l.bomb, conveyors: l.conveyors.length, rise: l.rise, preview: l.preview, timeMs: l.timeMs };
 }
-export const LEVELS = STRATA.map((l, i) => ({ name: `${String(i + 1)}. ${l.name}` }));
+export const LEVELS = STRATA.map(l => ({ name: l.name }));
 /** Conveyor rows slide one column (wrapping) after each lock. Pure. */
 export function slide(board: number[][], conveyors: readonly Conveyor[]): number[][] {
     if (!conveyors.length) return board;

@@ -10,6 +10,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 - Démineur : à la reprise, le chrono attend la première case révélée par le joueur. Un temps compté trop tôt est remis à zéro sans perdre les drapeaux. Les sauvegardes contenant des marques, des révélations, un statut, un premier clic ou des compteurs invalides sont refusées.
 - Serpentin : à chaque essai, le serpent et le chrono attendent la première commande de direction ou l’Esquive, avec une indication de départ à l’écran.
+- Les listes de niveaux de Traverse, Empilo, Serpentin et Pépites affichent chaque numéro une seule fois.
 
 - Démineur : **230 grilles** au lieu de 130. Les cent nouvelles suivent les 130 premières, qui ne changent pas (la progression sauvegardée reste valable) : plateaux plus grands, du 16 × 24 au 16 × 30 (la taille de l’Expert, qui reste la plus grande), dans les six thèmes, et vingt-cinq nouveaux dessins de mines, un toutes les quatre grilles. Chacune se résout depuis son ouverture en lisant un ou deux chiffres à la fois, sans jamais deviner, et chaque nouvelle grille est un peu plus difficile que la précédente. La liste des niveaux passe à vingt-trois onglets de dix.
 

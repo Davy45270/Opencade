@@ -17,7 +17,7 @@ export function difficulty(level: number) {
     const plan = PLANS[level] ?? { name: '' };
     return { flowFrames: 30 - Math.floor(17 * level / 29) + (plan.slower ?? 0), spacing: 6 - Math.floor(2 * level / 29), logLength: 8 - Math.floor(3 * level / 29), diveDuration: level < 6 ? 0 : 1 + Math.floor((level - 6) / 6), timeMs: 60000 - 1000 * level, shelters: 3 + Math.floor(level / 10), mixedLanes: 1 + Math.floor(level / 5), lives: plan.lives ?? 3 };
 }
-export const LEVELS = PLANS.map((p, i) => ({ name: `${String(i + 1)}. ${p.name}` }));
+export const LEVELS = PLANS.map(p => ({ name: p.name }));
 const mod = (n: number, d: number): number => ((n % d) + d) % d;
 export function generate(level: number, seed: number): Board {
     // Curated traffic layouts, measured offline with the space-time BFS.
