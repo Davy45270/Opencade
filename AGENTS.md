@@ -68,7 +68,9 @@ registered in `scripts/node-checks.js` (a script outside that list is not a test
 ## Tests: targeted, never the whole suite
 
 Run only what the change touches. Do not run `npm test`, `npm run test:node` or `npm run test:e2e` without
-arguments: the CI runs the full unit and Node suites, and E2E always goes through a selection.
+arguments: the CI never does either. It runs the selection of the game factory's test tool (the closure of the
+change: Vitest files, Node validators, E2E specs; `.woodpecker/usine/selection.sh`), and fails rather than run a
+whole suite.
 
 ```sh
 npm run lint
@@ -97,11 +99,11 @@ The reference CI is Woodpecker (`.woodpecker/checks.yml` and `.woodpecker/e2e.ym
 
 - It runs on a push to `main`, on pull requests and on manual runs. **Pushing another branch triggers
   nothing.** To check a branch, start a manual pipeline on it with the variable `E2E_BASE=<commit before the
-  change>`; without it the E2E step falls back to the N3 sample.
-- `checks.yml`: `npm ci`, lint, typecheck, Vitest, `test:node`, `test:pwa`, build (prints the `dist/`
-  fingerprint).
-- `e2e.yml`: four parts, each running its share of the `e2e-impact.js` selection in the Playwright image
-  pinned to the `@playwright/test` version of `package-lock.json`.
+  change>`; without it the selection is refused (or give `E2E_SPECS` for an explicit list of specs).
+- `checks.yml`: `npm ci`, lint, typecheck, the selected Vitest files and Node validators, `test:pwa`, build
+  (prints the `dist/` fingerprint).
+- `e2e.yml`: four parts, each running its share of the selected specs (split by `e2e-impact.js`) in the
+  Playwright image pinned to the `@playwright/test` version of `package-lock.json`.
 
 ## Assets: images and their budgets
 

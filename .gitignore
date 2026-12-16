@@ -9,3 +9,6 @@ blob-report/
 .DS_Store
 
 .pwa-fixtures/
+
+# CI test selection (.woodpecker/usine/selection.sh)
+.selection/

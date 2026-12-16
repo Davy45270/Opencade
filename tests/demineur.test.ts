@@ -286,8 +286,8 @@ describe('Démineur : propriétés (1000 cas seedés par famille)', () => {
 });
 
 describe('Démineur : progression, modes et moteur', () => {
-    test('DM01 deux cent trente grilles 6 × 6 à 16 × 30, portrait, titrées FR/EN, prouvées sans devinette depuis leur ouverture', () => {
-        expect(LEVELS).toHaveLength(230); expect(GRIDS).toHaveLength(230); expect(TIPS).toHaveLength(230);
+    test('DM01 trois cent trente grilles 6 × 6 à 16 × 30, portrait, titrées FR/EN, prouvées sans devinette depuis leur ouverture', () => {
+        expect(LEVELS).toHaveLength(330); expect(GRIDS).toHaveLength(330); expect(TIPS).toHaveLength(330);
         expect([LEVELS[0]?.width, LEVELS[0]?.height, LEVELS[29]?.width, LEVELS[29]?.height]).toEqual([6, 6, 16, 16]);
         expect(Math.max(...LEVELS.slice(0, 130).map(l => l.width * l.height))).toBe(16 * 24);
         expect(Math.max(...LEVELS.map(l => l.width * l.height))).toBe(16 * 30);
@@ -304,14 +304,14 @@ describe('Démineur : progression, modes et moteur', () => {
             // The opening leaves most of the work.
             expect(initialState(level).revealedSafeCount).toBeLessThanOrEqual(0.55 * (level.width * level.height - level.mineCount));
         }
-        expect(LEVELS.filter(l => l.drawing).length).toBeGreaterThanOrEqual(60);
+        expect(LEVELS.filter(l => l.drawing)).toHaveLength(90);
     }, 60000);
     test('DM01c aucun conseil ne parle de la marque « ? » quand la grille ne la propose pas', () => {
         LEVELS.forEach((level, i) => {
             if (!level.rules.questionMarks) expect(TIPS[i], `grille ${String(i + 1)}`).not.toMatch(/«\s*\?\s*»/);
         });
     });
-    test('DM01d densité des grilles 131 à 230 : 22 à 25 % sans dessin, 22 à 23,5 % hors du dessin sinon', () => {
+    test('DM01d densité des grilles 131 à 330 : 22 à 25 % sans dessin, 22 à 23,5 % hors du dessin sinon', () => {
         SLOTS.slice(130).forEach((slot, k) => {
             const grid = GRIDS[130 + k], cells = grid?.layout.join('') ?? '';
             const drawn = cells.split('#').length - 1, mines = cells.split('*').length - 1 + drawn;
@@ -324,7 +324,7 @@ describe('Démineur : progression, modes et moteur', () => {
     });
     test('DM01e les grilles figées portent les versions de la recherche, du générateur et des contraintes', () => {
         const script = readFileSync('scripts/search-demineur.js', 'utf8');
-        expect(PROVENANCE.from).toBe(130);
+        expect(PROVENANCE.from).toBe(230);
         expect(script).toContain(`const GEN = '${PROVENANCE.search}';`);
         expect(script).toContain(`const CONSTRAINTS = '${PROVENANCE.constraints}';`);
         expect(script).toContain(`const SLOPE = ${String(PROVENANCE.slope)};`);
@@ -352,7 +352,7 @@ describe('Démineur : progression, modes et moteur', () => {
     });
     test('DM01i --only refusé quand la recherche n’a pas la provenance de grids.ts, sans toucher aux grilles', () => {
         const before = readFileSync('src/engines/demineur/grids.ts', 'utf8');
-        for (const args of [['--from=130', '--only=134', '--tries=151'], ['--from=120', '--only=125']]) {
+        for (const args of [['--from=230', '--only=234', '--tries=151'], ['--from=120', '--only=125']]) {
             const run = spawnSync(process.execPath, ['--import', './scripts/ts-loader.js', 'scripts/search-demineur.js', ...args], { encoding: 'utf8', timeout: 60000 });
             expect(run.status, args.join(' ')).toBe(2);
             expect(run.stderr).toContain('--only refusé');
@@ -413,7 +413,39 @@ describe('Démineur : progression, modes et moteur', () => {
         expect(steps).toBe(600);
         expect(MAX_CLIMB_STEPS).toBe(steps);
     });
-    test('DM01b ids et dispositions uniques ; les 130 premières grilles et leurs ids n’ont pas bougé', () => {
+    test('DM01o grilles 231 à 330 : dessins inédits toutes les quatre grilles, thèmes par cinq, tailles et difficultés visées', () => {
+        const drawings = SLOTS.flatMap(slot => slot.drawing ? [slot.drawing] : []);
+        expect(new Set(drawings).size).toBe(90);
+        expect(new Set(drawings.map(name => DRAWINGS[name].join('/'))).size).toBe(90);
+        SLOTS.forEach((slot, i) => {
+            if (i < 130 || !slot.drawing) return;
+            expect(hasDrawing(GRIDS[i]?.layout ?? [], drawingCells(slot, DRAWINGS)), `grille ${String(i + 1)}`).toBe(true);
+        });
+        const cycle = ['plage', 'espace', 'arcade', 'sombre', 'classique', 'nature'];
+        expect(LEVELS[229]?.theme).toBe('nature');
+        expect(GRIDS[229]?.difficulty).toBe(71.1);
+        LEVELS.slice(230).forEach((level, i) => {
+            const g = 231 + i;
+            expect(Boolean(level.drawing), level.id).toBe(g % 4 === 2);
+            expect(level.theme, level.id).toBe(cycle[Math.floor(i / 5) % cycle.length]);
+            const density = level.mineCount / (level.width * level.height);
+            expect(density, level.id).toBeGreaterThanOrEqual(0.22);
+            expect(density, level.id).toBeLessThanOrEqual(0.28);
+            expect(level.width, level.id).toBeGreaterThanOrEqual(14);
+            expect(level.width, level.id).toBeLessThanOrEqual(16);
+            expect(level.height, level.id).toBeGreaterThanOrEqual(27);
+            expect(level.height, level.id).toBeLessThanOrEqual(30);
+            const targetTenths = Math.round(10 * (56.2 + 0.15 * (g - 131)));
+            expect(Math.abs(level.difficulty * 10 - targetTenths), level.id).toBeLessThanOrEqual(1);
+            expect(level.difficulty, level.id).toBeGreaterThan(71.1);
+        });
+    });
+    test('DM01p tout conseil sur le 1-2-1 précise quelles cases restent cachées', () => {
+        const valid = (tip: string) => !tip.includes('1-2-1') || tip.includes('rangée de trois cases juste dessous');
+        TIPS.forEach((tip, i) => { expect(valid(tip), `grille ${String(i + 1)}`).toBe(true); });
+        expect(valid('Le motif 1-2-1 revient souvent : les mines sont sous les deux 1.')).toBe(false);
+    });
+    test('DM01b les 230 premières grilles et leurs ids n’ont pas bougé', () => {
         expect(LEVELS.map(l => l.id)).toEqual(LEVELS.map((_, i) => `DEM-PROG-${String(i + 1).padStart(3, '0')}`));
         expect(new Set(LEVELS.map(l => l.id)).size).toBe(LEVELS.length);
         expect(new Set(LEVELS.map(l => (l.layout ?? []).join('/'))).size).toBe(LEVELS.length);
@@ -425,6 +457,7 @@ describe('Démineur : progression, modes et moteur', () => {
         expect(createHash('sha256').update(JSON.stringify(kept)).digest('hex').slice(0, 16)).toBe('3f10a2eb11235267');
         // Fingerprint of the 130 grids published before grids 131–230 were appended (main fa8132a): saves stay valid.
         expect(createHash('sha256').update(JSON.stringify(GRIDS.slice(0, 130))).digest('hex').slice(0, 16)).toBe('222a45251dd7f21a');
+        expect(createHash('sha256').update(JSON.stringify(GRIDS.slice(0, 230))).digest('hex').slice(0, 16)).toBe('99e0fc4e6f65badf');
     });
     test('DM02 difficulté croissante : aucune grille à 5 rangs ou plus de sa place', () => {
         const scores = LEVELS.map(l => difficulty(proveBoard(l), l.width * l.height));
@@ -487,7 +520,7 @@ function seen(layout: string[], revealed: number[], flags: number[] = []): { lev
     return { level, cells: initialState(level).cells.map((c, i) => ({ ...c, revealed: open.has(i), mark: marked.has(i) ? 'flag' as const : 'none' as const })) };
 }
 describe('Démineur : vérificateur indépendant et indices expliqués', () => {
-    test('DD01 les 230 grilles se résolvent depuis leur ouverture par un ou deux chiffres à la fois (vérificateur indépendant)', () => {
+    test('DD01 les 330 grilles se résolvent depuis leur ouverture par un ou deux chiffres à la fois (vérificateur indépendant)', () => {
         const hard = LEVELS.flatMap((level, i) => {
             const v = checkGrid(level);
             return v.status === 'solved' && (v.hardest === 'single' || v.hardest === 'two') ? [] : [`${String(i + 1)}:${v.status}:${String(v.hardest)}`];
@@ -523,7 +556,7 @@ describe('Démineur : vérificateur indépendant et indices expliqués', () => {
         expect(hint(level, cells)).toMatchObject({ status: 'safe_move', cells: [16], sources: [8, 9], shared: [14, 15],
             proof: 'Le 2 n’a que 3 cases cachées pour 2 mines : au moins une est dans les 2 cases qu’il partage avec le 1. Le 1 a donc déjà sa mine là : son autre case est sûre.' });
     });
-    test('DD07 sur les 230 grilles, chaque indice entoure exactement les chiffres et les cases qu’il cite, jusqu’à la victoire', () => {
+    test('DD07 sur les 330 grilles, chaque indice entoure exactement les chiffres et les cases qu’il cite, jusqu’à la victoire', () => {
         let checked = 0;
         const word = (n: number): string => n === 1 ? '(une|qu’une|son autre|L’autre|cette)' : String(n);
         for (const level of LEVELS) {
@@ -554,7 +587,7 @@ describe('Démineur : vérificateur indépendant et indices expliqués', () => {
             expect(cells.filter(c => c.revealed).length, level.id).toBe(safe);
         }
         expect(checked).toBeGreaterThan(1000);
-    }, 60000);
+    }, 120000);
     test('DD08 le bandeau « sans devinette » ne vient que d’une grille prouvée', () => {
         for (const level of LEVELS) expect(level.generation.noGuess && proveBoard(level).status === 'solvable').toBe(true);
         // A daily challenge with no proven candidate falls back to a classic board, which says it may need a guess.

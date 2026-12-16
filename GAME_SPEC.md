@@ -5946,9 +5946,129 @@ l’octet). `grids.ts` porte sa provenance (`PROVENANCE` : versions de la recher
 et des contraintes d’admission, essais et pente ; test DM01e). Mesures de `validate-demineur.js` sur les 230 : écart de rang maximal 4, diversité 17,9, aucun
 clone, écart sans nouveauté 3 ; `audit-demineur.js` : 3 grilles à un chiffre, 227 à deux, aucune au-delà.
 
+Grilles 231 à 330 (ids DEM-PROG-231…330, ajoutées après les deux cent trente, qui ne bougent pas :
+empreinte des 230 dans `tests/demineur.test.ts`) : plateaux portrait de 14 à 16 colonnes sur 27 à 30 lignes,
+jamais plus grands que l’Expert une fois tourné (16 × 30). Densité : 22,1 à 25 % sur les soixante-quinze grilles sans
+dessin ; sur les vingt-cinq grilles à dessin, 22,8 à 23 % des cases hors du dessin, plus les mines pleines du dessin,
+soit 24 à 27,7 % du plateau (test DM01d, qui couvre les grilles 131 à 330). Thèmes par blocs de cinq, dans la suite du
+cycle de la grille 230 (plage, espace, arcade, sombre, classique, nature), vingt-cinq nouveaux dessins (un toutes les
+quatre grilles, distincts des soixante-cinq précédents par le nom et par le masque : parasol, antenne, console,
+araignée, chaudron, loupe, escargot, goéland, météorite, base orbitale, levier, lampe à huile, cavalier, abeille,
+cerises, hippocampe, module lunaire, pile de jetons, tour, chandelier, tasse, hérisson, conque, constellation,
+astronaute), aucune nouvelle technique. Même recherche, inchangée (versions `g4`, générateur `1.0.0`, contraintes `c1`,
+150 essais, pente 0,15) : chaque grille vise 56,2 + 0,15 par grille arrondi au dixième, de 71,2 à la grille 231 à 86,1
+à la grille 330, atteint à 0,1 près ; mêmes bornes de génération et de montée que les grilles 131 à 230. `grids.ts`
+porte `PROVENANCE.from = 230` (`--from=230` garde les 230 premières figées et ne cherche que la suite). Grilles 231, 234
+et 330 régénérées sans cache : identiques à l’octet. Mesures de `validate-demineur.js` sur les 330 : écart de rang
+maximal 4, diversité 18,2, aucun clone, écart sans nouveauté 3 ; `audit-demineur.js` : 3 grilles à un chiffre, 327 à
+deux, aucune au-delà. Ouverture de 9 à 57 cases.
+
+| Grille | Taille | Mines | Dessin | Ouverture | Simple | Paire | Énum. | Compte | Difficulté |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 231 Le ressac | 15×28 | 93 | — | 57 | 89 | 11 | 0 | 0 | 71,2 |
+| 232 Le banc de sable | 16×27 | 104 | — | 19 | 89 | 11 | 0 | 0 | 71,4 |
+| 233 La criée | 14×29 | 93 | — | 24 | 82 | 12 | 0 | 0 | 71,5 |
+| 234 Le parasol | 16×29 | 122 | parasol | 30 | 80 | 12 | 0 | 0 | 71,7 |
+| 235 Le chenal | 15×28 | 100 | — | 18 | 82 | 12 | 0 | 0 | 71,7 |
+| 236 L’orbite basse | 16×27 | 98 | — | 15 | 82 | 12 | 0 | 0 | 71,9 |
+| 237 La poussière d’étoiles | 14×29 | 100 | — | 25 | 101 | 10 | 0 | 0 | 72,1 |
+| 238 L’antenne | 16×29 | 120 | antenne | 23 | 90 | 11 | 0 | 0 | 72,2 |
+| 239 Le vide sidéral | 15×28 | 94 | — | 18 | 67 | 14 | 0 | 0 | 72,5 |
+| 240 Le cosmodrome | 16×27 | 105 | — | 20 | 84 | 12 | 0 | 0 | 72,6 |
+| 241 Le crédit | 14×29 | 94 | — | 56 | 77 | 13 | 0 | 0 | 72,7 |
+| 242 La console | 16×29 | 126 | console | 15 | 109 | 9 | 0 | 0 | 72,9 |
+| 243 Le bonus caché | 15×28 | 101 | — | 37 | 77 | 13 | 0 | 0 | 73 |
+| 244 La partie gratuite | 16×27 | 99 | — | 47 | 77 | 13 | 0 | 0 | 73,2 |
+| 245 Le niveau bonus | 14×29 | 101 | — | 12 | 70 | 14 | 0 | 0 | 73,3 |
+| 246 L’araignée | 16×29 | 126 | araignee | 12 | 94 | 11 | 0 | 0 | 73,6 |
+| 247 La brume | 15×28 | 95 | — | 19 | 87 | 12 | 0 | 0 | 73,5 |
+| 248 Les oubliettes | 16×27 | 107 | — | 39 | 96 | 11 | 0 | 0 | 73,8 |
+| 249 Le souterrain | 14×29 | 95 | — | 29 | 72 | 14 | 0 | 0 | 74 |
+| 250 Le chaudron | 16×29 | 124 | chaudron | 29 | 78 | 13 | 0 | 0 | 74 |
+| 251 Le rapporteur | 16×27 | 105 | — | 20 | 80 | 13 | 0 | 0 | 74,2 |
+| 252 Le buvard | 14×29 | 94 | — | 24 | 82 | 13 | 0 | 0 | 74,5 |
+| 253 La gomme | 16×28 | 99 | — | 28 | 63 | 15 | 0 | 0 | 74,5 |
+| 254 La loupe | 16×29 | 122 | loupe | 30 | 80 | 13 | 0 | 0 | 74,7 |
+| 255 Le cahier | 16×27 | 99 | — | 15 | 73 | 14 | 0 | 0 | 74,8 |
+| 256 La lande | 14×29 | 101 | — | 12 | 92 | 12 | 0 | 0 | 75 |
+| 257 La roselière | 16×28 | 107 | — | 12 | 99 | 11 | 0 | 0 | 75,1 |
+| 258 L’escargot | 16×29 | 126 | escargot | 30 | 73 | 14 | 0 | 0 | 75,3 |
+| 259 Le bosquet | 16×27 | 107 | — | 18 | 75 | 14 | 0 | 0 | 75,5 |
+| 260 La haie | 14×29 | 95 | — | 26 | 85 | 13 | 0 | 0 | 75,5 |
+| 261 La digue | 16×28 | 100 | — | 15 | 75 | 14 | 0 | 0 | 75,7 |
+| 262 Le goéland | 16×29 | 113 | mouette | 22 | 92 | 12 | 0 | 0 | 75,9 |
+| 263 Les épaves | 16×27 | 100 | — | 16 | 85 | 13 | 0 | 0 | 76 |
+| 264 Le port | 14×29 | 90 | — | 53 | 87 | 13 | 0 | 0 | 76,2 |
+| 265 Les rochers | 16×28 | 108 | — | 26 | 85 | 13 | 0 | 0 | 76,2 |
+| 266 La météorite | 16×29 | 119 | meteorite | 16 | 85 | 13 | 0 | 0 | 76,5 |
+| 267 Le régolithe | 16×27 | 108 | — | 18 | 78 | 14 | 0 | 0 | 76,5 |
+| 268 L’apogée | 14×29 | 97 | — | 34 | 80 | 14 | 0 | 0 | 76,8 |
+| 269 Le périgée | 16×28 | 101 | — | 25 | 87 | 13 | 0 | 0 | 76,9 |
+| 270 La base orbitale | 16×29 | 116 | orbitale | 12 | 78 | 14 | 0 | 0 | 77 |
+| 271 Le multiplicateur | 14×29 | 95 | — | 27 | 64 | 16 | 0 | 0 | 77,2 |
+| 272 La dernière vie | 16×28 | 100 | — | 24 | 97 | 12 | 0 | 0 | 77,4 |
+| 273 Le boss final | 15×29 | 106 | — | 26 | 98 | 12 | 0 | 0 | 77,6 |
+| 274 Le levier | 16×29 | 120 | levier | 15 | 80 | 14 | 0 | 0 | 77,7 |
+| 275 Le mode miroir | 14×29 | 90 | — | 36 | 83 | 14 | 0 | 0 | 77,8 |
+| 276 Le beffroi | 16×28 | 108 | — | 42 | 90 | 13 | 0 | 0 | 78 |
+| 277 La chapelle | 15×29 | 100 | — | 18 | 91 | 13 | 0 | 0 | 78,1 |
+| 278 La lampe à huile | 16×29 | 123 | lampe | 12 | 73 | 15 | 0 | 0 | 78,3 |
+| 279 Le cachot | 14×29 | 97 | — | 30 | 76 | 15 | 0 | 0 | 78,4 |
+| 280 Le couvre-feu | 16×28 | 101 | — | 45 | 109 | 11 | 0 | 0 | 78,6 |
+| 281 Le plumier | 15×29 | 107 | — | 12 | 84 | 14 | 0 | 0 | 78,7 |
+| 282 Le cavalier | 16×30 | 128 | cavalier | 25 | 91 | 13 | 0 | 0 | 78,9 |
+| 283 L’ardoise | 14×29 | 91 | — | 18 | 95 | 13 | 0 | 0 | 79 |
+| 284 Le tableau noir | 16×28 | 109 | — | 21 | 85 | 14 | 0 | 0 | 79,2 |
+| 285 Le dé à coudre | 15×29 | 101 | — | 25 | 103 | 12 | 0 | 0 | 79,3 |
+| 286 L’abeille | 16×30 | 125 | abeille | 18 | 110 | 11 | 0 | 0 | 79,5 |
+| 287 La ruche | 14×29 | 98 | — | 21 | 88 | 14 | 0 | 0 | 79,6 |
+| 288 Le pré | 16×28 | 103 | — | 9 | 78 | 15 | 0 | 0 | 79,8 |
+| 289 Le torrent | 15×29 | 108 | — | 12 | 79 | 15 | 0 | 0 | 79,9 |
+| 290 Les cerises | 16×30 | 122 | cerise | 9 | 103 | 12 | 0 | 0 | 80,1 |
+| 291 L’atoll | 16×28 | 101 | — | 12 | 105 | 12 | 0 | 0 | 80,2 |
+| 292 La houle | 15×29 | 107 | — | 16 | 89 | 14 | 0 | 0 | 80,4 |
+| 293 Le bateau-phare | 14×30 | 99 | — | 39 | 90 | 14 | 0 | 0 | 80,5 |
+| 294 L’hippocampe | 16×30 | 122 | hippocampe | 30 | 79 | 15 | 0 | 0 | 80,7 |
+| 295 Le sable fin | 16×28 | 109 | — | 20 | 98 | 13 | 0 | 0 | 80,8 |
+| 296 Le big bang | 15×29 | 101 | — | 30 | 82 | 15 | 0 | 0 | 81 |
+| 297 La géante rouge | 14×30 | 93 | — | 18 | 83 | 15 | 0 | 0 | 81,1 |
+| 298 Le module lunaire | 16×30 | 125 | module | 28 | 98 | 13 | 0 | 0 | 81,3 |
+| 299 La naine blanche | 16×28 | 103 | — | 29 | 74 | 16 | 0 | 0 | 81,4 |
+| 300 L’amas d’étoiles | 15×29 | 108 | — | 23 | 101 | 13 | 0 | 0 | 81,6 |
+| 301 Le tableau des scores | 14×30 | 100 | — | 12 | 102 | 13 | 0 | 0 | 81,7 |
+| 302 La pile de jetons | 16×30 | 128 | pile | 40 | 74 | 16 | 0 | 0 | 81,9 |
+| 303 La partie parfaite | 16×28 | 111 | — | 12 | 93 | 14 | 0 | 0 | 82 |
+| 304 Le dernier niveau | 15×29 | 102 | — | 21 | 77 | 16 | 0 | 0 | 82,2 |
+| 305 Le contre-la-montre | 14×30 | 94 | — | 22 | 95 | 14 | 0 | 0 | 82,3 |
+| 306 La tour | 16×30 | 127 | tour | 12 | 84 | 15 | 0 | 0 | 82,4 |
+| 307 Les remparts | 16×28 | 104 | — | 30 | 86 | 15 | 0 | 0 | 82,6 |
+| 308 La herse | 15×29 | 96 | — | 21 | 87 | 15 | 0 | 0 | 82,7 |
+| 309 Les chaînes | 14×30 | 101 | — | 27 | 71 | 17 | 0 | 0 | 82,9 |
+| 310 Le chandelier | 16×30 | 121 | chandelier | 9 | 86 | 15 | 0 | 0 | 83,1 |
+| 311 Le bilboquet | 15×29 | 108 | — | 51 | 97 | 14 | 0 | 0 | 83,2 |
+| 312 Le yoyo | 14×30 | 100 | — | 18 | 81 | 16 | 0 | 0 | 83,4 |
+| 313 Les cubes | 16×29 | 105 | — | 28 | 88 | 15 | 0 | 0 | 83,5 |
+| 314 La tasse | 16×30 | 125 | tasse | 18 | 88 | 15 | 0 | 0 | 83,8 |
+| 315 Le napperon | 15×29 | 102 | — | 15 | 73 | 17 | 0 | 0 | 83,8 |
+| 316 La châtaigneraie | 14×30 | 94 | — | 12 | 91 | 15 | 0 | 0 | 83,9 |
+| 317 Les myrtilles | 16×29 | 113 | — | 12 | 81 | 16 | 0 | 0 | 84,1 |
+| 318 Le hérisson | 16×30 | 125 | herisson | 49 | 98 | 14 | 0 | 0 | 84,3 |
+| 319 La combe | 15×29 | 96 | — | 12 | 92 | 15 | 0 | 0 | 84,4 |
+| 320 Le col | 14×30 | 101 | — | 19 | 93 | 15 | 0 | 0 | 84,6 |
+| 321 L’archipel | 16×29 | 106 | — | 15 | 100 | 14 | 0 | 0 | 84,7 |
+| 322 La conque | 16×30 | 125 | conque | 40 | 91 | 15 | 0 | 0 | 84,9 |
+| 323 Le large | 15×29 | 104 | — | 15 | 85 | 16 | 0 | 0 | 85 |
+| 324 Le scaphandre | 14×30 | 95 | — | 12 | 78 | 17 | 0 | 0 | 85,3 |
+| 325 Les abysses | 16×29 | 115 | — | 12 | 93 | 15 | 0 | 0 | 85,3 |
+| 326 Le firmament | 16×30 | 115 | constellation | 41 | 93 | 15 | 0 | 0 | 85,6 |
+| 327 La supernova | 15×29 | 97 | — | 9 | 78 | 17 | 0 | 0 | 85,6 |
+| 328 L’hyperespace | 14×30 | 102 | — | 21 | 88 | 16 | 0 | 0 | 85,8 |
+| 329 L’infini | 16×29 | 108 | — | 19 | 95 | 15 | 0 | 0 | 86 |
+| 330 L’astronaute | 16×30 | 133 | astronaute | 46 | 86 | 16 | 0 | 0 | 86,1 |
+
 ### Modes
 
-- **Progression** : les deux cent trente grilles (vingt-trois onglets de dix), débloquées une à une (Progression du
+- **Progression** : les trois cent trente grilles (trente-trois onglets de dix), débloquées une à une (Progression du
   socle) ; étoiles : 3 sans indice, 2 avec un ou deux, 1 au-delà ; score = 10 par
   mine + 100 par étoile.
 - **Classique** (sélecteur de niveaux) : Débutant 9 × 9 / 10 (l’exemple

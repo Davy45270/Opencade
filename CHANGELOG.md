@@ -5,6 +5,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Démineur : **330 grilles** au lieu de 230. Les 230 premières restent inchangées et la progression sauvegardée reste valable. Les cent nouvelles, toutes plus difficiles que la grille 230, se résolvent depuis leur ouverture en lisant un ou deux chiffres à la fois, sans jamais deviner. Les six thèmes reviennent par blocs de cinq grilles, avec un nouveau dessin de mines toutes les quatre grilles, du parasol à l’astronaute. La liste des niveaux passe à trente-trois onglets de dix.
+
 - Empilo affiche les étoiles et les records par strate et propose trois crans de difficulté,
   un défi du jour hors ligne et un Marathon déverrouillé après la dixième strate.
 

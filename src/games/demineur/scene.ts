@@ -376,7 +376,7 @@ export class DemineurScene extends Phaser.Scene {
     private renderSelector(): void {
         document.querySelector('#demineur-modes')?.remove();
         if (!this.selecting) return;
-        // 230 grids: tabs of ten, opened on the tier of the next grid to play.
+        // 330 grids: tabs of ten, opened on the tier of the next grid to play.
         renderLevels(LEVELS, this.progress.save, index => { this.startLevel(index, true); this.sync(); },
             { size: 10, names: TIER_NAMES, current: Math.min(LEVELS.length - 1, this.progress.save.unlocked - 1) });
         const modes = document.createElement('div'); modes.id = 'demineur-modes';

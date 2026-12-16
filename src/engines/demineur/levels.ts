@@ -6,8 +6,8 @@ export { type Theme };
 export const GAME_NAME = 'Démineur';
 /** A progression grid: the spec's level contract plus its title (FR/EN), board theme and drawing. */
 export interface Grid extends LevelDefinition { name: string; en: string; theme: Theme; drawing: string | null; difficulty: number }
-/** The 230 progression grids, each proven without guessing from its opening (src/engines/demineur/grids.ts). The ids
- * DEM-PROG-001…230 follow the slot order: new grids are only ever appended, so saved progress stays valid. */
+/** The 330 progression grids, each proven without guessing from its opening (src/engines/demineur/grids.ts). The ids
+ * DEM-PROG-001…330 follow the slot order: new grids are only ever appended, so saved progress stays valid. */
 export const LEVELS: readonly Grid[] = SLOTS.map((slot, i) => {
     const grid = GRIDS[i];
     if (!grid) throw new Error(`Grille ${String(i + 1)} absente`);
@@ -41,15 +41,17 @@ export function dailyLevel(day: number): LevelDefinition {
 }
 /** Level-list tabs: ten grids each, named after the boards they hold. */
 export const TIER_NAMES: readonly string[] = ['Les bases', 'Mer et ciel', 'Néons et nuit', 'Arcade de nuit', 'Jardins', 'Mer et étoiles', 'Ombres', 'Campagne', 'Grand large', 'Veillée', 'Saisons', 'Cosmos', 'Le sommet',
-    'Jeux et bosquets', 'Rivages et orbites', 'Bornes de minuit', 'Salon et sentiers', 'Marées lunaires', 'Néons et brumes', 'Jeux de saison', 'Large et lointain', 'Dernière partie', 'Les cimes'];
-/** Grids 31–230 bring no new technique: their line under the board is advice, or the drawing announced. */
+    'Jeux et bosquets', 'Rivages et orbites', 'Bornes de minuit', 'Salon et sentiers', 'Marées lunaires', 'Néons et brumes', 'Jeux de saison', 'Large et lointain', 'Dernière partie', 'Les cimes',
+    'Ressac et cosmodrome', 'Crédits et chaudrons', 'Cahiers et landes', 'Ports et apogées', 'Boss et beffrois', 'Ardoises et ruches', 'Atolls et étoiles', 'Scores et remparts', 'Jouets et vallons', 'Au-delà des cimes'];
+const ONE_TWO_ONE = 'Si le 1-2-1 n’a pour voisines cachées que la rangée de trois cases juste dessous, les mines sont sous les deux 1.';
+/** Grids 31–330 bring no new technique: their line under the board is advice, or the drawing announced. */
 const ADVICE: readonly string[] = [
     'Grande grille : faites glisser pour vous déplacer, la loupe montre tout.',
     'Commencez par le bord de l’ouverture : c’est là que les chiffres parlent.',
     'Un drapeau sûr en appelle un autre : avancez de proche en proche.',
     'Comparez deux chiffres voisins avant de toucher une case.',
     'Touchez un chiffre complet pour ouvrir toutes ses voisines d’un coup.',
-    'Le motif 1-2-1 revient souvent : les mines sont sous les deux 1.',
+    ONE_TWO_ONE,
     'Bloqué ? L’indice montre une déduction certaine, et l’explique.',
     'Les coins ont peu de voisines : leurs chiffres se lisent vite.',
     'Un 2 qui ne touche que deux cases cachées : ce sont deux mines.',
@@ -75,7 +77,7 @@ export const TIPS: readonly string[] = [
     'Un drapeau mal placé ? Marquez la case une seconde fois pour le retirer.',
     'Suivez la rivière : chaque chiffre est une marche.',
     'Avancez par petites certitudes : jamais de pari.',
-    'Le motif 1-2-1 : les mines sont sous les deux 1.',
+    ONE_TWO_ONE,
     'Un poisson se cache sous le sable. Trouvez son contour.',
     'Les créneaux du château se lisent par le bas.',
     'Deux chiffres partagent des cases : les mines de l’un disent ce qui reste à l’autre.',

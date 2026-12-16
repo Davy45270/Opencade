@@ -178,32 +178,32 @@ for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1280, 900],
     await expect(page.locator('#demineur-tool')).toHaveAttribute('data-tool', 'flag');
     await expect(page.locator('#demineur-tool')).toHaveAttribute('aria-pressed', 'true');
 });
-test('DM-E08 230 grilles en onglets de dix ; la dernière, 16 × 30, jouée au doigt', async ({ page }, info) => {
+test('DM-E08 330 grilles en onglets de dix ; la dernière, 16 × 30, jouée au doigt', async ({ page }, info) => {
     test.setTimeout(120000);
     const mobile = info.project.name === 'mobile-chromium';
-    await page.addInitScript(() => { localStorage.setItem('arcade-lab:demineur:v1', JSON.stringify({ unlocked: 230, best: 0 })); });
+    await page.addInitScript(() => { localStorage.setItem('arcade-lab:demineur:v1', JSON.stringify({ unlocked: 330, best: 0 })); });
     await page.goto('/?test=1#/demineur');
     await hookReady(page);
     await tapButton(page, '#pause', mobile);
     await tapButton(page, '#levels', mobile);
     await expect(page.locator('#level-select')).toBeVisible();
-    // Twenty-three tabs of ten; the list opens on the tier of the next grid to play (230).
-    await expect(page.locator('#level-tiers [role="tab"]')).toHaveCount(23);
-    await expect(page.locator('#level-list button')).toHaveCount(230);
-    await expect(page.locator('#level-tiers [aria-selected="true"]')).toHaveAccessibleName('Niveaux 221 à 230 · Les cimes');
+    // Thirty-three tabs of ten; the list opens on the tier of the next grid to play (330).
+    await expect(page.locator('#level-tiers [role="tab"]')).toHaveCount(33);
+    await expect(page.locator('#level-list button')).toHaveCount(330);
+    await expect(page.locator('#level-tiers [aria-selected="true"]')).toHaveAccessibleName('Niveaux 321 à 330 · Au-delà des cimes');
     // Order: classic modes, then the tabs, then the grids of the chosen tab, nothing in between.
     const box = async (selector: string) => { const b = await page.locator(selector).boundingBox(); if (!b) throw new Error(selector); return b; };
     const [modes, tabs, list] = [await box('#demineur-modes'), await box('#level-tiers'), await box('#level-list')];
     expect(modes.y + modes.height).toBeLessThanOrEqual(tabs.y + 1);
     expect(list.y).toBeGreaterThanOrEqual(tabs.y + tabs.height - 1);
     expect(await page.evaluate(() => document.querySelector('#level-tiers')?.nextElementSibling?.id)).toBe('level-list');
-    const last = page.locator('#level-list button').nth(229);
+    const last = page.locator('#level-list button').nth(329);
     await expect(last).toBeVisible(); await expect(last).toBeEnabled();
-    await tapButton(page, '#level-list button >> nth=229', mobile);
+    await tapButton(page, '#level-list button >> nth=329', mobile);
     await page.evaluate(() => window.__DEMINEUR_TEST__?.advance(0));
     const start = await read(page);
-    expect(start).toMatchObject({ kind: 'progression', level: 229, status: 'playing', noGuess: true });
-    expect(start.width * start.height).toBeLessThanOrEqual(16 * 30);
+    expect(start).toMatchObject({ kind: 'progression', level: 329, status: 'playing', noGuess: true });
+    expect(start).toMatchObject({ width: 16, height: 30 });
     if (mobile) expect(start.view).toMatchObject({ zoomable: true, zoomed: true });
     // 40 proven moves by touch on the zoomed board (the view scrolls to each cell). The win of every grid by the engine
     // following its hints is checked by validate-demineur.js.
@@ -302,7 +302,13 @@ test('DM-E12 vue d’ensemble : un glisser à la souris ne joue aucune case, un 
 test('DM-E13 campagne finie à 130 grilles : l’accueil compte la grille 131 débloquée, comme la liste', async ({ page }) => {
     await page.addInitScript(() => { localStorage.setItem('arcade-lab:demineur:v1', JSON.stringify({ unlocked: 130, best: 1234, cleared: 130 })); });
     await page.goto('/');
-    await expect(page.locator('.game-card', { hasText: 'Démineur' })).toContainText('Niveaux débloqués : 131/230');
+    await expect(page.locator('.game-card', { hasText: 'Démineur' })).toContainText('Niveaux débloqués : 131/330');
+});
+
+test('DM-E13b campagne finie à 230 grilles : l’accueil compte la grille 231 débloquée', async ({ page }) => {
+    await page.addInitScript(() => { localStorage.setItem('arcade-lab:demineur:v1', JSON.stringify({ unlocked: 230, best: 1234, cleared: 230 })); });
+    await page.goto('/');
+    await expect(page.locator('.game-card', { hasText: 'Démineur' })).toContainText('Niveaux débloqués : 231/330');
 });
 
 test('DM-E14 grille qui tient dans son cadre : un glisser maintenu au doigt ne devient pas un appui long', async ({ page }, info) => {
@@ -378,7 +384,7 @@ test('DM-E17 victoire sur une grande grille zoomée : le plateau entier revient 
     const index = await page.evaluate(() => {
         const hook = window.__DEMINEUR_TEST__; if (!hook) return -1;
         let best = -1, area = Infinity;
-        for (let i = 0; i < 230; i++) {
+        for (let i = 0; i < 330; i++) {
             hook.loadLevel(i); const r = hook.read();
             if (r.view.zoomable && r.width * r.height < area) { best = i; area = r.width * r.height; }
         }
