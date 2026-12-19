@@ -1,0 +1,1 @@
+import{a as e,i as t,n,r,t as i}from"./singe_top-B2ros1IB.js";var a=Object.assign({"./karts/dragon_top.webp":e,"./karts/licorne_top.webp":t,"./karts/panda_top.webp":r,"./karts/pandaroux_top.webp":n,"./karts/singe_top.webp":i});function o(){let e=new Map;for(let[t,n]of Object.entries(a)){let r=new Image;r.src=n,e.set(t.slice(8,-5),r)}return e}export{o as loadTops};
