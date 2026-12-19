@@ -53,7 +53,9 @@ export function updateItems(karts: Kart[], crates: Crate[], puddles: Puddle[], o
         for (const k of karts)
             if (k.id !== p.owner && distance(k, p) < 3 && k.jumpMs === 0) {
                 if (absorb(k)) {
+                    // Absorbed: the puddle is gone for every other kart in this same step.
                     p.remaining = 0;
+                    break;
                 }
                 else
                     k.slipMs = 1100;

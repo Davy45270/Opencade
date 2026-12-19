@@ -463,7 +463,7 @@ if(!process.argv.includes('--harness-only') && !process.argv.includes('--measure
         h.scene.cameraFixed=false;
         hook.advance(1500);
         assert.equal(h.engine.status,'won');
-        for(const [width,height,touch] of [[360,596,true],[390,700,true],[844,298,true],[1280,680,false]]) {
+        for(const [width,height,touch] of [[360,596,true],[390,700,true],[752,390,true],[1280,680,false]]) {
             Object.assign(h.scene.game.canvas,{width,height});
             h.scene.touchPlay=touch;
             h.scene.draw();
@@ -482,12 +482,19 @@ if(!process.argv.includes('--harness-only') && !process.argv.includes('--measure
                 assert(stacked<=parseFloat(hud.style.height)+1,`${width}×${height} : ${stacked} > ${hud.style.height}`);
                 for(const line of lines) assert(parseFloat(line.style.fontSize)>=14,`${width}×${height} : ${line.textContent} < 14 px`);
             }
-            if(width===844) {
-                assert(parseFloat(hud.style.width)<=width-244);
-                for(const line of lines) assert(line.getBoundingClientRect().width<(parseFloat(hud.style.width)-30)/2);
+            if(width===752) {
+                // Landscape (844×390 screen less the 92 px control column): the HUD sits in the canvas top band, right
+                // of the race map and bonus icon; its three columns (style.css) fit the width and the band height.
+                const left=parseFloat(hud.style.left), band=parseFloat(hud.style.height);
+                assert(left>=154 && left+parseFloat(hud.style.width)<=width);
+                const columns=[[0,1,2],[4,5,6],[3,7]].map(c=>c.map(i=>hud.children[i]).filter(e=>e && e.style.display!=='none'));
+                const sum=columns.reduce((total,c)=>total+Math.max(0,...c.map(e=>e.getBoundingClientRect().width)),2*12+2*4);
+                assert(sum<=parseFloat(hud.style.width),`HUD columns ${sum} > ${hud.style.width}`);
+                for(const c of columns) assert(c.reduce((total,e)=>total+(e.textContent ? parseFloat(e.style.fontSize)*1.05 : 0),0)<=band+1);
+                for(const line of lines) assert(parseFloat(line.style.fontSize)>=14);
             }
         }
-        for(const [width,height,touch] of [[390,700,true],[844,298,true],[1280,680,false]]) {
+        for(const [width,height,touch] of [[390,700,true],[752,390,true],[1280,680,false]]) {
             Object.assign(h.scene.game.canvas,{width,height});
             h.scene.touchPlay=touch;
             for(let level=0;level<30;level++) {

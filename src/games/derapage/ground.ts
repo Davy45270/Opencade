@@ -1,17 +1,17 @@
 import { Random } from '../../engines/shared/random';
-import type { Horizon } from './horizon-sprites';
+import type { Ground } from './horizon-sprites';
 
-const palette: Record<Horizon, readonly [string,string,string]> = {
+const palette: Record<Ground, readonly [string,string,string]> = {
     rapide:['#79ae32','#216334','#e9ed68'], urbaine:['#a29a95','#625f6e','#fff3cd'],
     technique:['#e9ad61','#b4552d','#ffe499'], ovales:['#574581','#30256a','#b48af0'],
     nature:['#416438','#202e24','#bea154'], bambou:['#79a545','#166355','#ffe29f'],
     feuilles:['#554061','#341d49','#ec7640'], quais:['#408cb2','#146692','#94f6ee'],
     falaises:['#87964c','#4e603d','#dbc379'], slalom:['#d6f1ff','#6ea2d6','#ffffff'],
-    volcan:['#392b45','#170f28','#935660'],
+    volcan:['#392b45','#170f28','#935660'], bmx:['#9b744d','#6e4f33','#c49a6a'],
 };
 
 /** Render a seamless 384 logical pixel tile at twice the world raster scale. */
-export function ground(theme: Horizon, grass?: HTMLImageElement): HTMLCanvasElement {
+export function ground(theme: Ground, grass?: HTMLImageElement): HTMLCanvasElement {
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=768;
     const ctx=canvas.getContext('2d');

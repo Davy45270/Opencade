@@ -322,21 +322,35 @@ for (const [width,height] of [[390,844],[360,740],[844,390],[1280,800]] as const
             const rect=(selector:string)=>document.querySelector(selector)?.getBoundingClientRect();
             const canvas=rect('#game canvas'), bar=rect('#topbar'), row=rect('#touch-controls'), hud=rect('#hud'), menu=rect('#game-menu');
             if(!canvas || !bar || !row || !hud || !menu) return false;
+            // Landscape touch screen: the controls are a column on the right, the canvas takes the whole height (≥ 85 %),
+            // every control is whole, outside the canvas, apart from the others and at least 44 px; the HUD texts
+            // stay in the canvas top band (96/640 of its height), at 14 px at least, right of the race map.
+            if (innerWidth>innerHeight && row.height) {
+                const buttons=[...document.querySelectorAll('#touch-controls button'),document.querySelector('#pause')]
+                    .flatMap(e=>e?.getClientRects().length ? [e.getBoundingClientRect()] : []);
+                const apart=(a:DOMRect,b:DOMRect)=>a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top;
+                const controls=buttons.length===4 && buttons.every((b,i)=>b.width>=44 && b.height>=44
+                    && b.left>=canvas.right-.5 && b.right<=innerWidth+.5 && b.top>=-.5 && b.bottom<=innerHeight+.5
+                    && buttons.every((c,j)=>i===j || apart(b,c)));
+                const end=canvas.top+canvas.height*96/640;
+                const texts=[...document.querySelectorAll('[data-derapage-hud] span')].filter(e=>e.getBoundingClientRect().height);
+                const band=texts.length>0 && texts.every(e=>{
+                    const r=e.getBoundingClientRect(), right=r.left+Math.max(r.width,e.scrollWidth);
+                    return r.top>=canvas.top-.5 && r.bottom<=end+.5 && r.left>=canvas.left+154 && right<=canvas.right+.5
+                        && parseFloat(getComputedStyle(e).fontSize)>=14;
+                });
+                const occupied=(canvas.width*canvas.height+row.width*row.height)/(innerWidth*innerHeight);
+                return controls && band && canvas.height>=.85*innerHeight && canvas.top<1 && Math.abs(innerHeight-canvas.bottom)<1
+                    && row.left>=canvas.right-.5 && Math.abs(row.right-innerWidth)<1 && occupied>=.95;
+            }
             const header=row.height ? hud.height : bar.height, footer=row.height || menu.height;
             const occupied=canvas.width*(canvas.height+header+footer)/(innerWidth*innerHeight);
             if (row.height && innerWidth===390 && canvas.top>64) return false;
             const end=canvas.top+canvas.height*96/640;
-            const buttons=[...document.querySelectorAll('#touch-controls button')].map(e=>e.getBoundingClientRect());
             const clear=[...document.querySelectorAll('[data-derapage-hud] span')].every(e=>{
                 const r=e.getBoundingClientRect();
-                if (innerWidth===844 && row.height && r.height) {
-                    const right=r.left+Math.max(r.width,e.scrollWidth);
-                    return r.top>=canvas.bottom && r.bottom<=row.bottom && parseFloat(getComputedStyle(e).fontSize)>=14
-                        && buttons.every(b=>right<=b.left || r.bottom<=b.top || r.top>=b.bottom);
-                }
                 return !r.height || (r.bottom<=end+.5 && r.top>=canvas.top-.5) || r.top>=canvas.bottom;
             });
-            if (innerWidth===844 && row.height && canvas.height<260) return false;
             return occupied>=.95 && clear && Math.abs(canvas.top-header)<1 && Math.abs(innerHeight-canvas.bottom-footer)<1;
         })).toBe(true);
     });

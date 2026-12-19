@@ -2,7 +2,8 @@ import type Phaser from 'phaser';
 import { required } from '../../engines/derapage/access';
 import type { Track, Vec } from '../../engines/derapage/track';
 import { CITY_KERB } from './landscape';
-import { horizonOf } from './horizon-sprites';
+import { groundOf } from './horizon-sprites';
+import { groundRelief, inTunnel, RELIEF_STRENGTH, TUNNEL_ROAD } from './surface';
 
 /**
  * Ground of the 3D view ("mode 7"): a fragment shader projects every physical pixel below the horizon onto the
@@ -33,6 +34,11 @@ export interface GroundField {
     period: number;
     /** Mean half width, to place theme rings measured from the centre line. */
     half: number;
+    /**
+     * Per-segment marks of the closest segment, a quarter of the field's resolution (both vary only along the lap):
+     * red 255 in a tunnel, green the forest relief (128 = flat, 0 lowest, 255 highest).
+     */
+    mark: Uint8Array; markSize: number;
 }
 
 /** Encodes d in [-RANGE, RANGE] on two bytes. The decoding (hi·255 + lo)/65535 is linear, so bilinear filtering stays exact. */
@@ -86,7 +92,14 @@ export function groundField(t: Track, size = SDF_SIZE): GroundField {
         data[index * 4 + 2] = Math.round((Math.cos(phase) * .5 + .5) * 255);
         data[index * 4 + 3] = urban ? (wall >= 0 && t.walls[wall] ? 255 : 0) : Math.round((Math.sin(phase) * .5 + .5) * 255);
     }
-    return { data, size, x: x0, y: y0, extent, period, half: t.widths.reduce((s, w) => s + w, 0) / t.widths.length / 2 };
+    const markSize = Math.max(1, size >> 2), mark = new Uint8Array(markSize * markSize * 4), relief = groundRelief(t);
+    for (let j = 0; j < markSize; j++) for (let k = 0; k < markSize; k++) {
+        const segment = owner[Math.min(size - 1, j * 4 + 2) * size + Math.min(size - 1, k * 4 + 2)] ?? -1, index = (j * markSize + k) * 4;
+        mark[index] = segment >= 0 && inTunnel(t, segment) ? 255 : 0;
+        mark[index + 1] = segment >= 0 && relief ? Math.round((required(relief[segment]) * .5 + .5) * 255) : 128;
+        mark[index + 3] = 255;
+    }
+    return { data, size, x: x0, y: y0, extent, period, half: t.widths.reduce((s, w) => s + w, 0) / t.widths.length / 2, mark, markSize };
 }
 
 /** Polygon on the ground, clipped to the camera's near plane (depth ≥ near), so it never pops at the bottom edge. */
@@ -103,11 +116,11 @@ export function clipNear(points: Vec[], depth: (p: Vec) => number, near: number)
 
 /** Theme of the ground: materials, kerb style and rings drawn around the centre line, as in the top view. */
 export function groundTheme(t: Track): { kerb: 'drawn' | 'plain' | 'walls'; tint: [number, number, number, number]; kerbColor: number; ring: 'none' | 'grass' | 'cliffs' } {
-    const theme = horizonOf(t);
+    const theme = groundOf(t);
     const drawnKerb = theme !== 'urbaine' && theme !== 'quais';
     return {
         kerb: drawnKerb ? 'drawn' : t.circuit.theme.urban ? 'walls' : 'plain',
-        tint: theme === 'slalom' ? [0x86 / 255, 0xc1 / 255, 0xe3 / 255, 0x44 / 255] : [0x25 / 255, 0x34 / 255, 0x47 / 255, 0x44 / 255],
+        tint: theme === 'slalom' ? [0x86 / 255, 0xc1 / 255, 0xe3 / 255, 0x44 / 255] : theme === 'bmx' ? [0x9b / 255, 0x74 / 255, 0x4d / 255, 0xbb / 255] : [0x25 / 255, 0x34 / 255, 0x47 / 255, 0x44 / 255],
         kerbColor: drawnKerb ? 0xf6e5ca : 0xcbbca6,
         ring: theme === 'quais' ? 'grass' : theme === 'falaises' ? 'cliffs' : 'none',
     };
@@ -126,6 +139,7 @@ uniform sampler2D uRoad;
 uniform sampler2D uGround;
 uniform sampler2D uInner;
 uniform sampler2D uKerb;
+uniform sampler2D uMark;  // red: tunnel, green: forest relief
 uniform vec4 uCamera;   // x, y, cos, sin
 uniform vec4 uView;     // left, width, horizon, height × focal
 uniform vec4 uLens;     // focal, behind, physical px per world unit, sky fade top
@@ -139,6 +153,8 @@ uniform vec3 uHaze;
 uniform vec3 uTiles;    // road, ground, inner ring
 const float RANGE = ${SDF_RANGE.toFixed(1)};
 const float PI2 = 6.28318530718;
+const vec3 TUNNEL = vec3(${[TUNNEL_ROAD >> 16 & 255, TUNNEL_ROAD >> 8 & 255, TUNNEL_ROAD & 255].map(v => (v / 255).toFixed(4)).join(', ')});
+const float RELIEF = ${RELIEF_STRENGTH.toFixed(2)};
 float cover(float edge, float d, float aa) { return clamp((edge - d) / aa + .5, 0., 1.); }
 void main() {
     float x = uView.x + outTexCoord.x * uView.y;
@@ -162,7 +178,12 @@ void main() {
         phase = f.ba * 2. - 1.;
         wall = f.a;
     }
+    vec4 mark = vec4(0., .5, 0., 1.);
+    // Marks hold up to the field's reach; fade them out before its edge so no seam shows on the ground.
+    if (uv.x > 0. && uv.y > 0. && uv.x < 1. && uv.y < 1.) mark = mix(texture2D(uMark, uv), vec4(0., .5, 0., 1.), smoothstep(RANGE * .5, RANGE * .95, d));
     vec3 ground = texture2D(uGround, w / uTiles.y).rgb;
+    // Forest relief: the ground lightens on the heights and darkens in the hollows; the road keeps its own tint.
+    ground *= 1. + (mark.g * 2. - 1.) * RELIEF;
     if (uKerbStyle.w > .5) {
         // Rings measured from the centre line: a grass band on the quays, beach and foam round the cliffs.
         float c = d + uKerbStyle.z;
@@ -176,6 +197,8 @@ void main() {
     }
     vec3 road = texture2D(uRoad, w / uTiles.x).rgb;
     road = mix(road, uTint.rgb, uTint.a);
+    // Tunnel: dark asphalt, its grain kept.
+    road = mix(road, TUNNEL * (.6 + .8 * dot(road, vec3(.3, .59, .11))), .85 * mark.r);
     float grain = dot(road, vec3(.3, .59, .11)) / max(.05, dot(mix(vec3(.5), uTint.rgb, uTint.a), vec3(.3, .59, .11)));
     vec3 kerb;
     if (uKerbStyle.x < .5) {
@@ -225,17 +248,18 @@ export class Ground3d {
     private field?: GroundField;
     private theme?: string;
     private readonly fieldKey = 'derapage-ground-field';
+    private readonly markKey = 'derapage-ground-mark';
     private uniforms: Record<string, number | number[]> = {};
     private anisotropic = new WeakSet<WebGLTexture>();
     constructor(private readonly scene: Phaser.Scene) {}
     /** Bytes held on the GPU by the field and the materials, mipmaps included. */
     memory(): number {
-        const field = this.field ? this.field.size * this.field.size * 4 : 0;
+        const field = this.field ? (this.field.size * this.field.size + this.field.markSize * this.field.markSize) * 4 : 0;
         return field + Math.round((512 * 512 * 2 + 1024 * 1024 + 128 * 512) * 4 * 4 / 3);
     }
     ready(t: Track, materials: GroundMaterials | undefined): boolean {
         if (!materials) return false;
-        const scene = this.scene, theme = horizonOf(t);
+        const scene = this.scene, theme = groundOf(t);
         if (this.theme !== theme) {
             for (const name of ['road', 'ground', 'inner', 'kerb']) if (scene.textures.exists(`derapage-ground-${name}`)) scene.textures.remove(`derapage-ground-${name}`);
             tile(scene, 'derapage-ground-road', materials.road, 512, 512, true);
@@ -255,6 +279,13 @@ export class Ground3d {
                 wrapper.pma = false;
                 wrapper.update(field.data, field.size, field.size, false, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE, gl.LINEAR, gl.LINEAR, wrapper.format);
             }
+            if (scene.textures.exists(this.markKey)) scene.textures.remove(this.markKey);
+            const marks = scene.textures.addUint8Array(this.markKey, field.mark, field.markSize, field.markSize);
+            const markWrapper = marks?.source[0]?.glTexture as Wrapper | undefined;
+            if (gl && markWrapper) {
+                markWrapper.pma = false;
+                markWrapper.update(field.mark, field.markSize, field.markSize, false, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE, gl.LINEAR, gl.LINEAR, markWrapper.format);
+            }
             this.track = t; this.field = field;
             this.shader?.setTextures([this.fieldKey]);
         }
@@ -267,7 +298,7 @@ export class Ground3d {
             this.shader = this.scene.add.shader({
                 name: 'derapage-ground', fragmentSource: GROUND_FRAGMENT,
                 setupUniforms: (set: (name: string, value: unknown) => void) => {
-                    set('uField', 0); set('uRoad', 1); set('uGround', 2); set('uInner', 3); set('uKerb', 4);
+                    set('uField', 0); set('uRoad', 1); set('uGround', 2); set('uInner', 3); set('uKerb', 4); set('uMark', 5);
                     this.bindMaterials();
                     for (const [name, value] of Object.entries(uniforms)) set(name, value);
                 },
@@ -287,20 +318,20 @@ export class Ground3d {
     }
     /**
      * The shell limits Phaser to one texture unit per batch (maxTextures: 1), so Phaser binds only the field, on unit 0.
-     * The materials go on units 1 to 4, which Phaser never uses; the active unit Phaser has cached is restored.
+     * The materials go on units 1 to 4 and the tunnel and relief marks on unit 5, which Phaser never uses; the active unit Phaser has cached is restored.
      */
     private bindMaterials(): void {
         const gl = glOf(this.scene);
         if (!gl) return;
         const active = gl.getParameter(gl.ACTIVE_TEXTURE) as number;
         const anisotropic = gl.getExtension('EXT_texture_filter_anisotropic');
-        ['road', 'ground', 'inner', 'kerb'].forEach((name, i) => {
+        ['road', 'ground', 'inner', 'kerb', 'mark'].forEach((name, i) => {
             const wrapper = this.scene.textures.get(`derapage-ground-${name}`).source[0]?.glTexture as { webGLTexture?: WebGLTexture | null } | undefined;
             const texture = wrapper?.webGLTexture ?? null;
             gl.activeTexture(gl.TEXTURE1 + i);
             gl.bindTexture(gl.TEXTURE_2D, texture);
             // The ground is seen at a grazing angle: anisotropic filtering keeps the far paving and grass sharp, without trails.
-            if (texture && anisotropic && !this.anisotropic.has(texture)) {
+            if (texture && name !== 'mark' && anisotropic && !this.anisotropic.has(texture)) {
                 this.anisotropic.add(texture);
                 gl.texParameterf(gl.TEXTURE_2D, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number));
             }
@@ -311,6 +342,6 @@ export class Ground3d {
     destroy(): void {
         this.shader?.destroy(); this.shader = undefined;
         this.track = undefined; this.theme = undefined; this.field = undefined;
-        for (const name of ['field', 'road', 'ground', 'inner', 'kerb']) if (this.scene.textures.exists(`derapage-ground-${name}`)) this.scene.textures.remove(`derapage-ground-${name}`);
+        for (const name of ['field', 'mark', 'road', 'ground', 'inner', 'kerb']) if (this.scene.textures.exists(`derapage-ground-${name}`)) this.scene.textures.remove(`derapage-ground-${name}`);
     }
 }

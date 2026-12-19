@@ -1,6 +1,6 @@
 {
   "fingerprints": {
-    "engine": "5eafc9616b7df8162b3749f6c149bfd686e2c286b88e408374276e5d8bed6c74",
+    "engine": "d3ca34fd610a79eb016bee7399e50cc9840a5dddc144fc391ff6b3332a736c29",
     "recordings": "66025a9fa6f0ef48bf0ff325f9841f7f2718f0ef8600348996622b80af47ab70",
     "catalogue": "fd185f3d6e6028b357ad057a95b8cfef7b5b005a2f65e14a26d716189fb2a8b9"
   },
@@ -41,19 +41,19 @@
   "replayTimings": [
     {
       "name": "La Flèche des prés",
-      "ms": 535.4015240000008
+      "ms": 517.0985870000004
     },
     {
       "name": "Les Docks clairs",
-      "ms": 589.4806810000009
+      "ms": 624.015437
     },
     {
       "name": "L’Anneau des vents",
-      "ms": 500.46893099999943
+      "ms": 451.59117999999944
     },
     {
       "name": "Le Rocher",
-      "ms": 573.2462000000014
+      "ms": 503.3974539999999
     }
   ],
   "mutations": [

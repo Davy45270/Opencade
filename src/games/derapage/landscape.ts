@@ -2,7 +2,7 @@ import { treeCrown } from './tree-sprites';
 import { Random } from '../../engines/shared/random';
 import { required } from '../../engines/derapage/access';
 import { at, nearest, TREE_CLEARANCE, type Track, type Vec } from '../../engines/derapage/track';
-import { horizonOf, type Horizon } from './horizon-sprites';
+import { groundOf, type Ground } from './horizon-sprites';
 import { parisTop } from './paris-sprites';
 import { roadside, scenerySprites, type Scenery } from './scenery';
 import { isDecor } from './decor-sprites';
@@ -10,18 +10,21 @@ import { isDecor } from './decor-sprites';
 export const crystals=['amethyst','geode','prism'] as const;
 export const landmarks = {
     rapide: ['botte_foin','cloture_bois','flowers','fanions','brook','daisies'],
-    urbaine: ['feuillu','immeuble_dessus','bench','garden','colonne_dessus','lampadaire_dessus','courtyard','rotunda','mansard'],
+    // Town circuits show no tree (urban and quays alike).
+    urbaine: ['immeuble_dessus','bench','garden','colonne_dessus','lampadaire_dessus','courtyard','rotunda','mansard'],
     technique: ['arch','sandstone','dune','pyramid','cactus','pillar'],
     ovales: [...crystals,'dome','crater','moonrock','saucer'],
     nature: ['fern','mushrooms','moss','rocher','erable','feuillu'],
     bambou: ['cerisier','bridge','bamboo','stoneLamp','torii','lilies'],
     feuilles: ['ruin','lantern','snag','pumpkin','arch','grave'],
-    quais: ['jetty','kiosk','bench','lamp','boat','feuillu','reeds'],
+    quais: ['jetty','kiosk','bench','lamp','boat','reeds'],
     falaises: ['rocher','heather','stones','broom','lighthouse','cottage','sail'],
     slalom: ['chalet','pine','drift','ice','fanions','cabin'],
     volcan: ['obsidian','ember','vent','basalt','magma','cinder'],
-} as const satisfies Record<Horizon, readonly string[]>;
-export type Motif = typeof landmarks[Horizon][number];
+    // Packed dirt: hay bales first, fences, bunting and green pines; nothing snowy.
+    bmx: ['botte_foin','cloture_bois','fanions','pine','flowers','daisies'],
+} as const satisfies Record<Ground, readonly string[]>;
+export type Motif = typeof landmarks[Ground][number];
 export interface Feature extends Vec { kind: Motif; radius: number; angle: number }
 
 /** Minimum clearance to the union of all road capsules, including the shortcut.
@@ -97,7 +100,7 @@ export function fallbackScenery(t: Track): readonly Scenery[] {
 }
 
 export function features(t: Track): Feature[] {
-    const theme=horizonOf(t), list=landmarks[theme], random=new Random(212+t.points.length);
+    const theme=groundOf(t), list=landmarks[theme], random=new Random(212+t.points.length);
     const result: Feature[]=[];
     const occupied = roadside(t).filter(p=>isDecor(p.kind))
         .map(p=>({...p,radius:p.kind==='barrier' ? 7 : 5}));
@@ -118,7 +121,7 @@ export function features(t: Track): Feature[] {
         const radius=theme==='volcan' ? Math.min(5,roadClearance(t,p)-.5) : theme==='bambou' ? 8.25 : treeCrown(p)/2;
         blocked.push({...p,radius});
         if (theme==='volcan' || theme==='bambou') {
-            const kind=theme==='volcan' ? i%2 ? 'obsidian' : 'ember' : i%4 ? 'bamboo' : 'cerisier';
+            const kind=theme==='volcan' ? i%2 ? 'obsidian' : 'ember' : 'bamboo';
             if (!result.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<radius*1.35))
                 result.push({...p,radius,kind,angle:0});
         }
@@ -168,8 +171,8 @@ export function features(t: Track): Feature[] {
         }
     }
     if (theme==='urbaine') {
-        // A sparse double row at the kerb. Keep the ironwork and trees out of the tyre recesses.
-        const furniture=['lampadaire_dessus','feuillu','lampadaire_dessus','colonne_dessus'] as const;
+        // A sparse double row at the kerb, no tree. Keep the ironwork out of the tyre recesses.
+        const furniture=['lampadaire_dessus','colonne_dessus','lampadaire_dessus','colonne_dessus'] as const;
         for(let d=5,i=0;d<t.length;d+=21,i++) {
             const n=nearest(t,at(t,d));
             for(const side of [-1,1]) {
@@ -177,7 +180,7 @@ export function features(t: Track): Feature[] {
                 const offset=side*(required(t.widths[n.index])/2+8);
                 const x=n.x+n.nx*offset,y=n.y+n.ny*offset;
                 if(Math.abs(roadClearance(t,{x,y})-8)<.45)
-                    add(x,y,0,kind==='feuillu' ? 4.4 : kind==='colonne_dessus' ? 3.2 : 3,kind);
+                    add(x,y,0,kind==='colonne_dessus' ? 3.2 : 3,kind);
             }
         }
         // Orient street fronts along the pavement. Rear blocks fill the gaps farther back.

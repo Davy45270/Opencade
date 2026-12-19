@@ -375,7 +375,7 @@ volcan ardent. Chaque horizon est une bande de 1024×128 (WebP opaque) raccordé
 le cadre des bords (arbre et bannières) est coupé, et la jointure est cachée derrière un
 élément du thème posé au milieu (un arbre dessiné par David, ou un cristal, un panache de
 fumée découpés dans le même horizon ; en forêt, un sapin de David). Il remplit la bande
-de ciel, du bas du HUD (sous ses trois lignes en portrait tactile, en haut de la vue en paysage)
+de ciel, du bas du HUD (sous ses trois lignes en portrait tactile, sous sa bande en paysage)
 à la ligne d'horizon, à ses propres proportions (116 × 928 px sous un HUD de 96 px), en copies
 bout à bout qui défilent avec le cap : un tour complet fait défiler deux copies, si bien
 qu'un même cap montre toujours le même ciel, et tourner à droite fait
@@ -3596,7 +3596,8 @@ Les choix caméra et aide sont mémorisés sous `arcade-lab:derapage:controls:v1
 la sauvegarde de progression. La caméra fixe est le défaut, aussi au clavier.
 La correction du cap, activée par défaut, n’agit que hors piste ou si la projection du cap
 à vitesse courante sur 0,6 s menace un rail : correction vers le centre 12
-unités devant, au plus 25 % de l’écart et 0,3 rad. Elle est désactivable dans ☰
+unités devant, au plus 25 % de l’écart et 0,3 rad, hors cas de la porte manquée,
+décrit plus bas. Elle est désactivable dans ☰
 et n’agit pas si aucun cap n’est demandé. L’aide replace aussi le joueur
 devant une porte de course manquée, comme les rivaux. Pour un circuit
 de longueur L, le kart doit avoir dépassé la porte de plus de 2,4 unités
@@ -3605,8 +3606,11 @@ Il repart arrêté un sommet avant la porte, sans crédit ni annulation
 des pénalités. Ce retour attend la fin
 des sauts et du contournement du pont. Les entrées `mode`, `heading`, `assist`
 sont conservées dans les rejeux ; le moteur reste en coordonnées monde.
-Les boutons Dérapage 88×88 et Bonus 56×56 restent hors du canevas, dans une
-bande de 92 px avec Élan. Souris et Inclinaison restent des options du braquage relatif ;
+Au doigt seulement, les boutons Dérapage 88×88 et Bonus 56×56 restent hors du
+canevas avec Élan : dans une bande de 92 px en bas en portrait, dans une colonne
+de 92 px à droite en paysage, où le canevas prend toute la hauteur et le HUD sa
+bande haute. Au clavier, Espace/Maj déclenche le dérapage et X/Ctrl le bonus.
+Souris et Inclinaison restent des options du braquage relatif ;
 le refus ou l’absence du capteur reste silencieux. Pause, Prêt, menus,
 progression, sauvegarde, écran allumé et vibrations life/won/lost passent
 par les services communs. Sons synthétisés engine/drift/boost/impact/grass, traces de terre sur herbe.

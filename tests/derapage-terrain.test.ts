@@ -2,7 +2,7 @@ import { ground } from '../src/games/derapage/ground';
 import { expect, test, vi } from 'vitest';
 import { required } from '../src/engines/derapage/access';
 import { createTrack, type Vec } from '../src/engines/derapage/track';
-import { horizonOf } from '../src/games/derapage/horizon-sprites';
+import { groundOf, horizonOf } from '../src/games/derapage/horizon-sprites';
 import { drawnDecor, decorTop } from '../src/games/derapage/decor-sprites';
 import { CRYSTAL_SIZE } from '../src/games/derapage/motifs';
 import { crystals, fallbackScenery, features, landmarks, roadClearance, type Feature } from '../src/games/derapage/landscape';
@@ -12,7 +12,7 @@ import { TREE_SPRITES, ambiance, drawnTrees, treeCrown, TREE_CLEARANCE } from '.
 
 test.each(Array.from({ length: 30 }, (_, i) => i))('décor et horizon du circuit %i', level => {
     const track=createTrack(level), theme=horizonOf(track), props=features(track);
-    const files=terrainFiles(theme);
+    const soil=groundOf(track), files=terrainFiles(soil);
     for(const tree of drawnTrees(track)) {
         expect(treeCrown(tree)/8.4).toBeGreaterThanOrEqual(2.5);
         expect(treeCrown(tree)/8.4).toBeLessThanOrEqual(3);
@@ -41,18 +41,26 @@ test.each(Array.from({ length: 30 }, (_, i) => i))('décor et horizon du circuit
     for(const k of ['cafe','roof','pool','beacon','fountain','snowfir']) expect([...kinds]).not.toContain(k);
     expect(kinds.size).toBeGreaterThanOrEqual(6);
     expect(kinds.size).toBeLessThanOrEqual(10);
-    for(const kind of kinds) expect(landmarks[theme]).toContain(kind);
+    for(const kind of kinds) expect(landmarks[soil]).toContain(kind);
     expect(Math.min(...props.map(p=>roadClearance(track,p)-p.radius))).toBeGreaterThanOrEqual(.49);
     const devicePixels=5*700/640*3;
     for(const p of props) {
         const pixels=crystals.some(k=>k===p.kind) ? CRYSTAL_SIZE : 144;
         expect(p.radius*2*devicePixels/pixels).toBeLessThanOrEqual(2);
     }
-    if(theme==='urbaine') {
-        const trees=props.filter(p=>p.kind==='feuillu');
-        expect(trees.length).toBeGreaterThanOrEqual(6);
-        expect(trees.length).toBeLessThanOrEqual(9);
-        for(const p of trees) expect(roadClearance(track,p)).toBeCloseTo(8,0);
+    if(track.circuit.theme.urban) {
+        // Town circuits show no tree at all: no tree motif, no drawn tree, no tree material.
+        const treeKinds=['feuillu','erable','cerisier','pine','bamboo','palmier','sapin'];
+        expect(props.filter(p=>treeKinds.includes(p.kind))).toEqual([]);
+        expect(drawnTrees(track)).toEqual([]);
+        expect(files.filter(f=>treeKinds.includes(f))).toEqual([]);
+    }
+    if(theme==='bambou') {
+        // Every obstacle stays a bamboo seen from above, as in the 3D view.
+        for(const tree of track.trees) {
+            const here=props.filter(p=>Math.hypot(p.x-tree.x,p.y-tree.y)<1);
+            for(const p of here) expect(p.kind).toBe('bamboo');
+        }
     }
     if(theme==='technique') {
         expect(ambiance(track)).toEqual(['palmier']);
@@ -234,4 +242,22 @@ test('les rides du désert se raccordent aux bords de la tuile HD', () => {
             expect(ridge.at(-1)).toBeCloseTo(required(ridge[1]));
         }
     } finally { vi.unstubAllGlobals(); }
+});
+
+test('BMX : terre battue et bottes de paille, sans neige au sol', async () => {
+    const { groundTheme } = await import('../src/games/derapage/ground3d');
+    const levels = Array.from({ length: 30 }, (_, i) => createTrack(i)).filter(t => t.circuit.family === 'bmx');
+    expect(levels.length).toBeGreaterThan(0);
+    for (const track of levels) {
+        expect(horizonOf(track)).toBe('slalom');
+        expect(groundOf(track)).toBe('bmx');
+        const kinds = new Set(features(track).map(p => p.kind));
+        expect(kinds.has('botte_foin')).toBe(true);
+        for (const snow of ['ice', 'drift']) expect(kinds.has(snow as never)).toBe(false);
+        const files = terrainFiles(groundOf(track));
+        for (const p of features(track)) if (p.kind === 'botte_foin') expect(files).toContain('botte_foin');
+        const [r, , b, a] = groundTheme(track).tint;
+        expect(r).toBeGreaterThan(b);
+        expect(a).toBeGreaterThan(.5);
+    }
 });

@@ -1,9 +1,27 @@
 import type { Track } from '../../engines/derapage/track';
 import { required } from '../../engines/derapage/access';
 
+/** Dark road of a tunnel section, the same in the top view, the fallback and the WebGL ground. */
+export const TUNNEL_ROAD = 0x19212d;
+export function inTunnel(t: Track, index: number): boolean {
+    const c = t.circuit;
+    return c.tunnel.some(section => (index + 96 - Math.floor(section * 96 / c.controls.length)) % 96 < 7);
+}
+/**
+ * Forest relief per segment, from -1 (lowest) to 1 (highest); null outside the forest or on a flat profile.
+ * The spec has it tint the ground only, never the road.
+ */
+export function groundRelief(t: Track): number[] | null {
+    if (t.circuit.family !== 'nature') return null;
+    const h = t.points.map((_, i) => t.heights[i] ?? 0), lo = Math.min(...h), hi = Math.max(...h);
+    return hi > lo ? h.map(v => (v - lo) / (hi - lo) * 2 - 1) : null;
+}
+/** Strength of the relief on the ground: ±18 % of its brightness at the extremes. */
+export const RELIEF_STRENGTH = .18;
+
 export function roadColor(t: Track, index: number): number {
     const c = t.circuit;
-    if (c.tunnel.some(section => (index + 96 - Math.floor(section * 96 / c.controls.length)) % 96 < 7)) return 0x19212d;
+    if (inTunnel(t, index)) return TUNNEL_ROAD;
     if (c.snow.length) return 0xc9dfe9;
     if (c.family === 'bmx') return 0x9b744d;
     const shade = c.family === 'nature' ? Math.round((t.heights[index] ?? 0) / 2) : 0;

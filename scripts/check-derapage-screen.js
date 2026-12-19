@@ -21,48 +21,49 @@ for(const [w,h] of [[390,844],[360,740],[844,390],[1280,800]]) {
         const row=Number(css.match(/body.playing.derapage #touch-controls \{ height: (\d+)px/)?.[1]);
         const landscape=w>h;
         const header=landscape && css.includes('body.playing.derapage #play-area #game { top: 0; }') ? 0 : 52;
-        const height=h-row-header;
+        // Landscape phones: the controls are a column on the right and the canvas takes the whole height.
+        const column=landscape ? Number(css.match(/body.playing.derapage #touch-controls \{\s+position: absolute; top: 0; right: 0; bottom: 0; width: (\d+)px/)?.[1]) : 0;
+        const width=w-column, height=landscape ? h-header : h-row-header;
         scene.touchPlay=true;
-        scene.game.canvas.width=w; scene.game.canvas.height=height;
+        scene.game.canvas.width=width; scene.game.canvas.height=height;
         frame();
         const area=window.__DERAPAGE_TEST__.bounds().forward;
         const useful=window.__DERAPAGE_TEST__.usefulArea();
-        assert.equal(useful.x,0); assert.equal(useful.width,w);
+        assert.equal(useful.x,0); assert.equal(useful.width,width);
         assert.equal(useful.y+useful.height,height);
         const zoom=height/640;
-        const canvas=registry.includes('fill: true') ? w*height : fitArea(w,height);
-        const occupied=(canvas+w*(row+header))/(w*h);
+        const canvas=registry.includes('fill: true') ? width*height : fitArea(width,height);
+        const occupied=(canvas+(landscape ? column*h : w*(row+header)))/(w*h);
         console.log(w,h,occupied,area);
         assert(occupied>=.95 && row>=88 && row<=96,'canvas + controls + HUD');
         if(landscape) {
-            assert(height>=260 && useful.height>=260, 'landscape road height '+useful.height);
-            assert.equal(scene.hud.style.position,'fixed');
-            assert.equal(parseFloat(scene.hud.style.bottom),0);
-            const hudWidth=parseFloat(scene.hud.style.width);
-            const buttonStart=w-16-88-56-64-4-16;
-            assert(hudWidth<=buttonStart && buttonStart-hudWidth<=40);
-            assert.equal(parseFloat(scene.hud.style.height),row);
+            assert(column>=88 && column<=96 && height>=.85*h && useful.height>=260, 'landscape road height '+useful.height);
+            // HUD in the canvas top band, right of the race map (106 px) and of the bonus icon (4 + 44 px).
+            assert.equal(scene.hud.style.position,'absolute');
+            assert.equal(parseFloat(scene.hud.style.top),0);
+            const hudLeft=parseFloat(scene.hud.style.left), hudWidth=parseFloat(scene.hud.style.width), band=parseFloat(scene.hud.style.height);
+            assert(hudLeft>=154 && hudLeft+hudWidth<=width && Math.abs(band-96*zoom)<=1);
             const lines=scene.hud.children.filter(e=>e.style.display!=='none');
             assert(lines.some(e=>e.textContent.startsWith('PLACE')));
-            for(const line of lines) {
-                assert(parseFloat(line.style.fontSize)>=14);
-                assert(line.getBoundingClientRect().width<(hudWidth-30)/2);
-            }
+            for(const line of lines) assert(parseFloat(line.style.fontSize)>=14);
+            // style.css: three columns (children 1-3, 5-7, then 4 and 8), 12 px apart, 4 px of padding on each side.
+            assert.match(css,/\.wide\.touch \{\s+grid-template-columns: auto auto auto; grid-template-rows: repeat\(3, auto\);\s+gap: 0 12px;[^}]*padding-inline: 4px;/);
+            const columns=[[0,1,2],[4,5,6],[3,7]].map(c=>c.map(i=>scene.hud.children[i]).filter(e=>e && e.style.display!=='none'));
+            const columnWidth=columns.reduce((sum,c)=>sum+Math.max(0,...c.map(e=>e.getBoundingClientRect().width)),2*12+2*4);
+            assert(columnWidth<=hudWidth,`HUD columns ${columnWidth} > ${hudWidth}`);
+            for(const c of columns) assert(c.reduce((sum,e)=>sum+(e.textContent ? parseFloat(e.style.fontSize)*1.05 : 0),0)<=band);
             const xs=scene.map.points.map(p=>p.x*zoom);
             const mapWidth=Math.max(...xs)-Math.min(...xs);
             assert(mapWidth>=60);
-            assert.match(css,/\.wide\.touch \{\s+grid-template-columns: repeat\(2,/);
-            const gridHeight=lines.reduce((height,line,i)=>height+(i%2===0 ? parseFloat(line.style.fontSize)*1.05 : 0),12);
-            assert(gridHeight<=row && row-gridHeight<=40);
-            console.log({height,row,header,hudWidth,buttonStart,mapWidth,fonts:lines.map(e=>e.style.fontSize)});
+            console.log({height,column,header,hudLeft,hudWidth,columnWidth,mapWidth,fonts:lines.map(e=>e.style.fontSize)});
         }
         assert.equal(scene.cameras.main.zoom,zoom);
-        assert.equal(scene.cameras.main.x+w/2,180);
+        assert.equal(scene.cameras.main.x+width/2,180);
         assert.equal(scene.cameras.main.y+height/2,320);
-        assert(Math.abs(area.width*zoom-w)<.01 && area.y===(landscape ? 0 : 96),'reserved HUD band in portrait only');
+        assert(Math.abs(area.width*zoom-width)<.01 && area.y===96,'reserved HUD band');
+        assert(Math.abs(useful.y-96*zoom)<.01);
         assert(calls.some(([op,x,y,width])=>op==='fillRect' && x===area.x && y===area.y && width===area.width));
         if(!landscape) {
-            assert(Math.abs(useful.y-96*zoom)<.01);
             assert.match(visible(scene),/COUPE/);
             assert.match(visible(scene),/MEILLEUR .*COURSE|COURSE .*MEILLEUR/);
             assert.doesNotMatch(visible(scene),/TOUR /);
@@ -453,19 +454,22 @@ for(const [w,h] of [[390,844],[844,390]]) await check(`3D sky keeps the 1024×12
     const row=Number(css.match(/body.playing.derapage #touch-controls \{ height: (\d+)px/)?.[1]);
     const landscape=w>h;
     scene.touchPlay=true; scene.view3d=true;
-    scene.game.canvas.width=w; scene.game.canvas.height=h-row-(landscape ? 0 : 52);
+    // Landscape: the canvas leaves the 92 px control column on the right and takes the whole height.
+    const column=landscape ? Number(css.match(/body.playing.derapage #touch-controls \{\s+position: absolute; top: 0; right: 0; bottom: 0; width: (\d+)px/)?.[1]) : 0;
+    scene.game.canvas.width=w-column; scene.game.canvas.height=landscape ? h : h-row-52;
     textures.add(skyTexture(themeOf(engine.track)));
     frame();
     const sky=images.filter(i=>i.texture.key===skyTexture(themeOf(engine.track)) && i.placements.setVisible?.at(-1) && i.placements.setDisplaySize);
     assert(sky.length>=2,'two copies of the horizon');
-    // The drawing fills the band from under the HUD text (portrait) or the top of the view (landscape) to the horizon line.
-    const unit=scene.zoom/scene.dpr, top=landscape ? 0 : (4+3*1.05*14+2)/unit;
+    // The drawing fills the band from under the HUD text (portrait) or under the HUD band (landscape) to the horizon line.
+    const unit=scene.zoom/scene.dpr, top=landscape ? 96 : (4+3*1.05*14+2)/unit;
     for(const image of sky) {
         const [dw,dh]=image.placements.setDisplaySize, [x,y]=image.placements.setPosition;
         assert(Math.abs(y-top)<1e-9,'drawing top under the HUD '+String(y)+' vs '+String(top));
         assert(Math.abs(y+dh-212)<1e-9,'drawing bottom on the horizon line '+String(y+dh));
         assert(Math.abs(dw/dh-1024/128)<1e-9,'ratio '+String(dw/dh));
-        assert(dh>skyBand.height,'taller than the desktop band '+String(dh));
+        // Landscape keeps the desktop HUD band, so its drawing is exactly the desktop band; portrait is taller.
+        assert(landscape ? Math.abs(dh-skyBand.height)<1e-9 : dh>skyBand.height,'band height '+String(dh));
         assert(Number.isFinite(x));
     }
     // No stretched strip left: no other image above the horizon line, and the copies cover the view from edge to edge.

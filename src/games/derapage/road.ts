@@ -1,6 +1,6 @@
 import { CITY_KERB, fallbackScenery, harbours } from './landscape';
 import { materials, surface, type Materials } from './terrain';
-import { horizonOf, type Horizon } from './horizon-sprites';
+import { groundOf, type Ground } from './horizon-sprites';
 import { roadColor } from './surface';
 import { drawScenery, groundTexture } from './scenery';
 import { treeEssence } from './tree-sprites';
@@ -140,7 +140,7 @@ export function paintRoadLayer(g: Phaser.GameObjects.Graphics, t: Track, left: n
  * A single owned texture is replaced on track changes and released on shutdown. */
 export class RoadLayer {
     private track?: Track;
-    private theme?: Horizon;
+    private theme?: Ground;
     private loaded?: Materials;
     private baked?: Materials;
     private resolution = 1;
@@ -153,7 +153,7 @@ export class RoadLayer {
     private readonly key = 'derapage-road';
     constructor(private readonly scene: Phaser.Scene, private readonly refresh: () => void) {}
     draw(t: Track, project: (x: number, y: number) => Vec, scale: number, rotation: number, drawnTrees = false, drawnDecor = false, drawnParis = false): void {
-        const theme = horizonOf(t);
+        const theme = groundOf(t);
         if (this.theme !== theme && typeof Image !== 'undefined') {
             this.theme = theme;
             this.loaded = undefined;

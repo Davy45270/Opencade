@@ -1,18 +1,18 @@
 import { pine } from './pine';
-import type { Horizon } from './horizon-sprites';
+import type { Ground } from './horizon-sprites';
 import { crystals, type Motif } from './landscape';
 import type { Materials } from './terrain';
 
 export const CRYSTAL_SIZE=256;
 
 /** Original top views, drawn in a 100 × 100 local square. */
-export function motif(kind: Motif, theme: Horizon, images: Materials): HTMLCanvasElement {
+export function motif(kind: Motif, theme: Ground, images: Materials): HTMLCanvasElement {
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=crystals.some(k=>k===kind) ? CRYSTAL_SIZE : 192;
     const c=canvas.getContext('2d');
     if(!c) return canvas;
     const fir=images.get('sapin');
-    if(kind==='pine' && fir) { pine(c,fir,true);return canvas; }
+    if(kind==='pine' && fir) { pine(c,fir,theme!=='bmx');return canvas; }
     c.scale(canvas.width/100,canvas.height/100);
     c.lineJoin=c.lineCap='round';
     const ink='#30273d', gold='#ffbe49', ivory='#fff4c7', red='#dd3732', ice='#ccf6ff';

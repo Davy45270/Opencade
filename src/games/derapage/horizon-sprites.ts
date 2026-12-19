@@ -20,6 +20,11 @@ export function horizonOf(t: Track): Horizon {
     if (kart) return kart === 'bamboo' ? 'bambou' : kart === 'autumn' ? 'feuilles' : 'volcan';
     return HORIZONS[sceneryTheme(t)] ?? 'rapide';
 }
+/** Ground of a circuit: its horizon's, except the BMX track, packed dirt under a mountain sky. */
+export type Ground = Horizon | 'bmx';
+export function groundOf(t: Track): Ground {
+    return t.circuit.family === 'bmx' ? 'bmx' : horizonOf(t);
+}
 /**
  * Screen x of the left copy, in [-width, 0): turning right (angle up) moves the sky left, like the world.
  * One turn always scrolls two copies, whatever their width.

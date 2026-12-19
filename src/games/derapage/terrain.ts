@@ -2,10 +2,12 @@ import { drawnTrees, treeCrown } from './tree-sprites';
 import { drawnDecor, decorTop } from './decor-sprites';
 import { CITY_KERB, PARIS_PAVING_RADIUS, features, type Motif } from './landscape';
 import { ground } from './ground';
+import { groundRelief, RELIEF_STRENGTH } from './surface';
+import { decodeDistance, groundField, SDF_RANGE } from './ground3d';
 import { motif } from './motifs';
 import { required } from '../../engines/derapage/access';
 import type { Track, Vec } from '../../engines/derapage/track';
-import { horizonOf, type Horizon } from './horizon-sprites';
+import { groundOf, type Ground } from './horizon-sprites';
 
 export type Materials = Map<string, HTMLImageElement>;
 const cache = new Map<string, Promise<HTMLImageElement>>();
@@ -16,20 +18,20 @@ async function material(name: string): Promise<HTMLImageElement> {
     await image.decode();
     return image;
 }
-export function terrainFiles(theme: Horizon): string[] {
+export function terrainFiles(theme: Ground): string[] {
     const names = ['bitume'];
     if (theme !== 'urbaine' && theme !== 'quais') names.push('vibreur');
     if (theme === 'rapide' || theme === 'quais') names.push('herbe');
     if (theme === 'rapide') names.push('botte_foin','cloture_bois','fanions');
     if (theme === 'slalom') names.push('fanions','sapin');
+    if (theme === 'bmx') names.push('botte_foin','cloture_bois','fanions','sapin');
     if (theme === 'falaises' || theme === 'nature') names.push('rocher');
-    if (theme === 'urbaine' || theme === 'quais') names.push('feuillu');
     if (theme === 'urbaine') names.push('immeuble_dessus','colonne_dessus','lampadaire_dessus');
     if (theme === 'nature') names.push('erable','feuillu');
     if (theme === 'bambou') names.push('cerisier');
     return names;
 }
-export async function materials(theme: Horizon): Promise<Materials> {
+export async function materials(theme: Ground): Promise<Materials> {
     const images: Materials = new Map();
     await Promise.all(terrainFiles(theme).map(async name => {
         const pending = cache.get(name) ?? material(name);
@@ -49,12 +51,39 @@ function repeat(ctx: Context, image: HTMLImageElement | HTMLCanvasElement): Canv
 
 /** One continuous world-space pattern. Rounded capsules cover the inner seams
  * of the kerb, including at the tightest bends and changes of width. */
+/**
+ * Forest relief on the ground, from the same marks as the WebGL view: lighter on the heights and darker in the
+ * hollows (±18 %), smoothly interpolated and faded out with the distance to the road. The road is drawn over it.
+ */
+function reliefShade(ctx: Context, t: Track, project: Project): void {
+    if (!groundRelief(t) || typeof document === 'undefined') return;
+    const field = groundField(t, 256), m = field.markSize, image = document.createElement('canvas');
+    image.width = image.height = m;
+    const c = image.getContext('2d');
+    if (!c) return;
+    const pixels = c.createImageData(m, m);
+    for (let j = 0; j < m; j++) for (let k = 0; k < m; k++) {
+        const fine = (Math.min(field.size - 1, j * 4 + 2) * field.size + Math.min(field.size - 1, k * 4 + 2)) * 4;
+        const d = decodeDistance(required(field.data[fine]), required(field.data[fine + 1]));
+        const fade = 1 - Math.max(0, Math.min(1, (d - SDF_RANGE * .5) / (SDF_RANGE * .45)));
+        const v = required(field.mark[(j * m + k) * 4 + 1]) / 255 * 2 - 1, out = (j * m + k) * 4;
+        pixels.data.fill(v > 0 ? 255 : 0, out, out + 3);
+        pixels.data[out + 3] = Math.round(Math.abs(v) * RELIEF_STRENGTH * fade * 255);
+    }
+    c.putImageData(pixels, 0, 0);
+    const a = project(field.x, field.y), b = project(field.x + field.extent, field.y + field.extent);
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(image, a.x, a.y, b.x - a.x, b.y - a.y);
+    ctx.restore();
+}
 export function surface(ctx: Context, t: Track, project: Project, images: Materials): void {
     const grass = images.get('herbe'), kerb = images.get('vibreur');
-    const theme=horizonOf(t);
+    const theme=groundOf(t);
     ctx.fillStyle = repeat(ctx,ground(theme==='falaises' ? 'quais' : theme,grass));
     ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
     const points = t.points.map(p => project(p.x,p.y));
+    reliefShade(ctx,t,project);
     if(theme==='falaises' || theme==='urbaine') {
         ctx.lineJoin='round';ctx.beginPath();
         for(const p of points) ctx.lineTo(p.x,p.y);
@@ -157,6 +186,7 @@ export function surface(ctx: Context, t: Track, project: Project, images: Materi
     }
     ctx.fillStyle = repeat(ctx,required(images.get('bitume')));
     ctx.fill(road);
-    ctx.fillStyle = horizonOf(t)==='slalom' ? '#86c1e344' : '#25344744';
+    const soil = groundOf(t);
+    ctx.fillStyle = soil==='slalom' ? '#86c1e344' : soil==='bmx' ? '#9b744dbb' : '#25344744';
     ctx.fill(road);
 }

@@ -166,12 +166,13 @@ test('R03 ciel 3D : le dessin d\'horizon occupe la bande sous le HUD, à ses pro
         const box = await page.locator('#game canvas').boundingBox();
         expect(band.horizon).toBeCloseTo((box?.y ?? 0) + 212 * (box?.height ?? 640) / 640, 6);
     }
-    // Landscape: no HUD above the view, the drawing starts at its top.
+    // Landscape: the HUD fills the canvas top band (96 of 640 units), the drawing starts right under it.
     await page.setViewportSize({ width: 844, height: 390 });
     await page.waitForFunction(() => { const c = document.querySelector('#game canvas'); return Boolean(c && c.getBoundingClientRect().width > 700); });
     await page.waitForTimeout(300);
     const wide = await skyBand(page, 1);
     const box = await page.locator('#game canvas').boundingBox();
-    expect(Math.abs(wide.top - (box?.y ?? 0))).toBeLessThanOrEqual(.5);
+    expect(Math.abs(wide.top - (box?.y ?? 0) - 96 * (box?.height ?? 640) / 640)).toBeLessThanOrEqual(.5);
+    expect(wide.top).toBeGreaterThanOrEqual(wide.text - .5);
     expect(wide.width / wide.height).toBeCloseTo(1024 / 128, 6);
 });

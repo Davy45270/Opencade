@@ -192,6 +192,13 @@ for(const obstacle of ['arbre','rail','kart','flaque']) scenario('Bulle contre '
         if(shield) {close(k.vx,24); close(k.vy,0); close(k.angle,0);}
     }
 });
+scenario('Flaque absorbée par une bulle : plus aucune victime dans le même pas',()=>{
+    const a={...kart,id:0,x:-1.25,y:0,angle:0,vx:0,shield:true}, b={...kart,id:1,x:1.25,y:0,angle:0,vx:0,shield:false};
+    const puddles=[{x:0,y:0,owner:2,remaining:6000}];
+    updateItems([a,b],[],puddles,[0,1,2],null,FIXED_MS);
+    assert.equal(a.shield,false); assert.equal(puddles.length,0);
+    assert.equal(b.slipMs,0,'absorbed puddle must not hit a second kart');
+});
 scenario('Norme de la vitesse en virage',()=>{
     const t=flat();
     for(const limit of [24,32]) for(const drift of [false,true]) {

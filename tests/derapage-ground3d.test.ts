@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Engine } from '../src/engines/derapage/engine';
 import { nearest } from '../src/engines/derapage/track';
-import { clipNear, decodeDistance, encodeDistance, groundField, SDF_RANGE } from '../src/games/derapage/ground3d';
+import { clipNear, decodeDistance, encodeDistance, GROUND_FRAGMENT, groundField, SDF_RANGE } from '../src/games/derapage/ground3d';
 import { BEHIND, groundPolygon, projectPoint, setCameraHeight, CAMERA_HEIGHT } from '../src/games/derapage/view3d';
 
 describe('sol 3D par champ de distance', () => {
@@ -50,5 +50,31 @@ describe('sol 3D par champ de distance', () => {
             // Its near edge reaches the bottom of the view, below the player's kart (y ≈ 597).
             expect(Math.max(...(screen ?? []).map(p => p.y))).toBeGreaterThan(640);
         } finally { setCameraHeight(CAMERA_HEIGHT.graphics); }
+    });
+});
+
+describe('sol 3D : tunnel et relief transmis au shader', () => {
+    const markAt = (level: number, index: number): { r: number; g: number } => {
+        const t = new Engine(level).track, field = groundField(t, 256), p = t.points[index];
+        if (!p) throw new Error('piste');
+        const m = field.markSize, i = Math.floor((p.x - field.x) / field.extent * m), j = Math.floor((p.y - field.y) / field.extent * m);
+        const k = (j * m + i) * 4;
+        return { r: field.mark[k] ?? -1, g: field.mark[k + 1] ?? -1 };
+    };
+    it('E2888 : la chaussée d’un tunnel est marquée sombre, pas le reste de la piste', () => {
+        const t = new Engine(4).track, start = Math.floor(96 / t.circuit.controls.length);
+        expect(markAt(4, start + 3).r).toBe(255);
+        expect(markAt(4, (start + 40) % 96).r).toBe(0);
+        expect(GROUND_FRAGMENT).toMatch(/uniform sampler2D uMark;/);
+        expect(GROUND_FRAGMENT).toMatch(/road = mix\(road, TUNNEL[^;]*mark\.r\);/);
+    });
+    it('E0028 : en forêt, l’altitude module la teinte du sol, jamais celle de la chaussée', () => {
+        const t = new Engine(16).track, h = t.points.map((_, i) => t.heights[i] ?? 0);
+        const high = h.indexOf(Math.max(...h)), low = h.indexOf(Math.min(...h));
+        expect(markAt(16, high).g - markAt(16, low).g).toBeGreaterThan(150);
+        for (const i of [0, 30, 60]) expect(Math.abs(markAt(0, i).g - 128)).toBeLessThanOrEqual(1);
+        expect(GROUND_FRAGMENT).toMatch(/ground \*= 1\. \+ \(mark\.g \* 2\. - 1\.\)/);
+        // The relief is applied before the road is laid: the asphalt keeps its own tint.
+        expect(GROUND_FRAGMENT.indexOf('ground *= 1.')).toBeLessThan(GROUND_FRAGMENT.indexOf('vec3 road ='));
     });
 });

@@ -19,7 +19,7 @@ import { bonusEmblem, emblems, liveries, vehicleDrawing, type Emblem } from '../
 import { drawList, ids, expressions, type CharacterId } from '../../characters/model';
 import { ArcadePaint } from '../../characters/arcade-phaser';
 import { bonusIcon, bonusTexture, pickupPanel, type BonusSpriteKey } from './bonus-sprites';
-import { horizonLeft, horizonOf, horizonTexture, horizonWidth, type Horizon } from './horizon-sprites';
+import { groundOf, horizonLeft, horizonOf, horizonTexture, horizonWidth, type Ground, type Horizon } from './horizon-sprites';
 import { DECOR_SPRITES, RAMP_GROUND, RAMP_SPRITES, decorPanel, decorTexture, decorTop, drawnDecor, isDecor, rampTexture, rampTiles, type DecorSpriteKey, type RampSpriteKey } from './decor-sprites';
 import { drawPodium, renderResult, resultLines, type RaceResult } from './result-panel';
 import { PARIS_SPRITES, isParis, parisPanel, parisTexture, parisTop, type ParisSpriteKey } from './paris-sprites';
@@ -182,7 +182,7 @@ export class DerapageScene extends Phaser.Scene {
         const s = TREE_SPRITES[key];
         let texture = treeTexture(key);
         if (key==='sapin_top' && typeof HTMLCanvasElement !== 'undefined') {
-            const snowy=horizonOf(this.engine.track)==='slalom';
+            const snowy=groundOf(this.engine.track)==='slalom';
             const name=snowy?'derapage-snow-pine':'derapage-pine';
             if (!this.textures.exists(name)) {
                 const crown=this.textures.createCanvas(name,s.w,s.h);
@@ -279,7 +279,7 @@ export class DerapageScene extends Phaser.Scene {
     }
     private ground3d?: Ground3d;
     private groundDrawn = false;
-    private groundMaterials?: { theme: Horizon; materials?: GroundMaterials };
+    private groundMaterials?: { theme: Ground; materials?: GroundMaterials };
     private skyColors = new Map<Horizon, { top: number; haze: number }>();
     /** Mean colours of the top and bottom rows of the cup's horizon: the sky above it and the haze of the far ground. */
     private skyOf(key: Horizon): { top: number; haze: number } {
@@ -307,9 +307,9 @@ export class DerapageScene extends Phaser.Scene {
     private drawGround(t: Engine['track'], camera: { x: number; y: number; angle: number }, left: number, width: number): boolean {
         const ground = this.ground3d;
         if (!ground) return false;
-        const theme = horizonOf(t);
+        const theme = groundOf(t);
         if (this.groundMaterials?.theme !== theme) {
-            const pending: { theme: Horizon; materials?: GroundMaterials } = { theme };
+            const pending: { theme: Ground; materials?: GroundMaterials } = { theme };
             this.groundMaterials = pending;
             void materials(theme).then(images => {
                 const grass = images.get('herbe');
@@ -319,7 +319,7 @@ export class DerapageScene extends Phaser.Scene {
             }).catch(() => undefined);
         }
         if (!ground.ready(t, this.groundMaterials.materials)) return false;
-        const sky = this.skyOf(theme), portrait = this.touchPlay && !this.landscape;
+        const sky = this.skyOf(horizonOf(t)), portrait = this.touchPlay && !this.landscape;
         const top = sky.top, high = portrait ? 0x101827 : ((top >> 16 & 255) * .7 << 16) | ((top >> 8 & 255) * .7 << 8) | ((top & 255) * .7);
         ground.draw(t, camera, { left, width, horizon: HORIZON, heightFocal: CAMERA_HEIGHT.shader * FOCAL, focal: FOCAL, behind: BEHIND, zoom: this.zoom, skyFade: portrait ? 40 : 0 }, { top, high, haze: sky.haze });
         return true;
@@ -337,7 +337,7 @@ export class DerapageScene extends Phaser.Scene {
     private wideLandscape = false;
     private get landscape() { return this.touchPlay && this.wideLandscape; }
     private get hudTop() {
-        if (this.touchPlay) return this.landscape ? 0 : 96;
+        if (this.touchPlay) return 96;
         return this.canvasWidth/this.dpr>=1000 ? Math.min(96,60*this.dpr/this.zoom) : 96;
     }
     private get area() { return { x:this.left, y:this.hudTop, width:this.width, height:640-this.hudTop }; }
@@ -359,7 +359,9 @@ export class DerapageScene extends Phaser.Scene {
     private resizeView(): void {
         this.canvasRect=undefined;
         const w=this.game.canvas.width || 360, h=this.game.canvas.height || 640, dpr=this.dpr;
-        this.wideLandscape=w/dpr>=740 && (window.innerWidth || w/dpr)>(window.innerHeight || h/dpr+92);
+        // Same test as the landscape media query of style.css: the canvas no longer spans the 92 px control column.
+        const screenWidth=window.innerWidth || w/dpr;
+        this.wideLandscape=screenWidth>=740 && screenWidth>(window.innerHeight || h/dpr+92);
         this.zoom=h/640;
         this.width=w/this.zoom;
         this.cameras.main.setZoom(this.zoom).setScroll(180-w/2,320-h/2);
@@ -1198,7 +1200,9 @@ export class DerapageScene extends Phaser.Scene {
         g.fillStyle(0x101827);
         const box=required(this.map).box, unit=box.width/106;
         // In 3D the map floats over the sky in a rounded, translucent panel, like the HUD's pills in the top view.
-        if(this.touchPlay && this.active3d) { g.fillStyle(0x101827,.55); g.fillRoundedRect(box.x+3*unit,3*unit,box.width-6*unit,box.height-6*unit,12*unit); }
+        // Landscape phones: an opaque HUD band as on the desktop, and the taller map panel below it.
+        if(this.landscape) { g.fillRect(left, 0, width, this.hudTop); g.fillStyle(0x101827,.72); g.fillRect(box.x,this.hudTop,box.width,Math.max(0,box.height-this.hudTop)); }
+        else if(this.touchPlay && this.active3d) { g.fillStyle(0x101827,.55); g.fillRoundedRect(box.x+3*unit,3*unit,box.width-6*unit,box.height-6*unit,12*unit); }
         else if(this.touchPlay) { g.fillStyle(0x101827,.72); g.fillRect(box.x,0,box.width,box.height); }
         else g.fillRect(left, 0, width, this.hudTop);
         g.lineStyle(2*unit, 0x91c6ae);
@@ -1279,9 +1283,11 @@ export class DerapageScene extends Phaser.Scene {
             const portrait=this.touchPlay && !landscape;
             // CSS pixels: the canvas may hold several physical pixels per CSS pixel.
             const css=this.zoom/this.dpr, cssWidth=this.canvasWidth/this.dpr;
-            const size=landscape ? 92 : this.hudTop*css;
+            const size=this.hudTop*css;
+            // Landscape: the HUD fills the canvas top band right of the race map and of the bonus icon.
+            const bonus=this.bonusBox, hudLeft=landscape ? Math.ceil((bonus.x+bonus.width-this.left)*css)+8 : 0;
             // Portrait keeps the room of the bonus icon beside the map, so the text never moves when a bonus is picked up.
-            const available=portrait ? cssWidth-120*css : landscape ? cssWidth-260 : cssWidth-(p.item ? 160 : 110)*size/96;
+            const available=portrait ? cssWidth-120*css : landscape ? cssWidth-hudLeft-4 : cssWidth-(p.item ? 160 : 110)*size/96;
             const wide=landscape || available>=650 || (!this.touchPlay && size<90);
             const short=size<80;
             const record=this.newRecord ? 'Nouveau record !' : '';
@@ -1306,9 +1312,10 @@ export class DerapageScene extends Phaser.Scene {
                 this.hudContent=content;
                 if(resized) {
                     this.game.canvas.setAttribute('aria-label',`Pistouille : course de karts, vue ${this.active3d ? '3D' : 'de dessus'}`);
-                    hud.style.position=landscape ? 'fixed' : 'absolute';
-                    hud.style.top=landscape ? 'auto' : '0';
-                    hud.style.bottom=landscape ? '0px' : 'auto';
+                    hud.style.position='absolute';
+                    hud.style.top='0';
+                    hud.style.bottom='auto';
+                    hud.style.left=String(hudLeft)+'px';
                     hud.style.width=String(available)+'px'; hud.style.height=String(Math.floor(size))+'px';
                     hud.classList.toggle('wide',wide);
                     hud.classList.toggle('short',short);
@@ -1328,7 +1335,7 @@ export class DerapageScene extends Phaser.Scene {
                     if(resized) {
                         let font=[24,12,10,9,9,9,8][i] ?? 8;
                         if(portrait) font=PORTRAIT_FONT;
-                        else if(landscape) font=i<3 ? 18 : 14;
+                        else if(landscape) font=i<3 ? 16 : 14;
                         else if(wide && !this.touchPlay && available<850) font=i<3 ? 15 : 12;
                         else if(wide) font=i<3 ? 18 : short ? 14 : 16;
                         span.style.fontSize=String(font)+'px';
