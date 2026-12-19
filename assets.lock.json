@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "game": "opencade",
-  "registryCommit": "f75cf1b591551b0613adc8d4454527bacec67a87",
+  "registryCommit": "7af8095a2ba10cbb045d7f5a13dffdca5c04a099",
   "assets": [
     {
       "assetId": "asset-style-style-0004",
@@ -333,19 +333,19 @@
     },
     {
       "assetId": "asset-codegenerated-scene-0011",
-      "assetVersion": "7",
+      "assetVersion": "8",
       "path": "src/games/derapage/scene.ts",
       "role": "sprite",
       "scene": "scripts/check-derapage-cadence.js",
-      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+      "sha256": "9ebde3a2cb29f70f8563a673e24cb54abf19ae42ce330246adb6266560c08a3d"
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "11",
+      "assetVersion": "12",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/check-derapage-screen.js",
-      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+      "sha256": "290785e0f0742332042024d121e2f08b7ab76b325302a9b73b8d3da98a4c82da"
     },
     {
       "assetId": "asset-codegenerated-art-0002",
@@ -357,27 +357,27 @@
     },
     {
       "assetId": "asset-codegenerated-scene-0011",
-      "assetVersion": "7",
+      "assetVersion": "8",
       "path": "src/games/derapage/scene.ts",
       "role": "sprite",
       "scene": "scripts/check-level-catalogue-kart-mutations.js",
-      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+      "sha256": "9ebde3a2cb29f70f8563a673e24cb54abf19ae42ce330246adb6266560c08a3d"
     },
     {
       "assetId": "asset-codegenerated-road-0001",
-      "assetVersion": "4",
+      "assetVersion": "5",
       "path": "src/games/derapage/road.ts",
       "role": "sprite",
       "scene": "scripts/check-level-catalogue-kart.js",
-      "sha256": "b66b7267d505dc851d82bc2c96faa2a26aa36cc126d8d259cc7a17efdb2e5940"
+      "sha256": "f7a41d65cbb78df96b4b842acb39081965d9597a57aea7f8db41a33072f37d7e"
     },
     {
       "assetId": "asset-codegenerated-scene-0011",
-      "assetVersion": "7",
+      "assetVersion": "8",
       "path": "src/games/derapage/scene.ts",
       "role": "sprite",
       "scene": "scripts/check-level-catalogue-kart.js",
-      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+      "sha256": "9ebde3a2cb29f70f8563a673e24cb54abf19ae42ce330246adb6266560c08a3d"
     },
     {
       "assetId": "asset-codegenerated-scene-0008",
@@ -405,27 +405,27 @@
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "11",
+      "assetVersion": "12",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/collier-scene-oracles.js",
-      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+      "sha256": "290785e0f0742332042024d121e2f08b7ab76b325302a9b73b8d3da98a4c82da"
     },
     {
       "assetId": "asset-codegenerated-scene-0011",
-      "assetVersion": "7",
+      "assetVersion": "8",
       "path": "src/games/derapage/scene.ts",
       "role": "sprite",
       "scene": "scripts/derapage-mobile-mutations.js",
-      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+      "sha256": "9ebde3a2cb29f70f8563a673e24cb54abf19ae42ce330246adb6266560c08a3d"
     },
     {
       "assetId": "asset-codegenerated-scene-0011",
-      "assetVersion": "7",
+      "assetVersion": "8",
       "path": "src/games/derapage/scene.ts",
       "role": "sprite",
       "scene": "scripts/derapage-mobile-scene.js",
-      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+      "sha256": "9ebde3a2cb29f70f8563a673e24cb54abf19ae42ce330246adb6266560c08a3d"
     },
     {
       "assetId": "asset-codegenerated-scene-0015",
@@ -461,11 +461,11 @@
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "11",
+      "assetVersion": "12",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/gourmandises-presentation-oracles.js",
-      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+      "sha256": "290785e0f0742332042024d121e2f08b7ab76b325302a9b73b8d3da98a4c82da"
     },
     {
       "assetId": "asset-codegenerated-gourmandises-presentation-oracle-0001",
@@ -485,19 +485,19 @@
     },
     {
       "assetId": "asset-codegenerated-scene-0011",
-      "assetVersion": "7",
+      "assetVersion": "8",
       "path": "src/games/derapage/scene.ts",
       "role": "sprite",
       "scene": "scripts/measure-derapage-all.js",
-      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+      "sha256": "9ebde3a2cb29f70f8563a673e24cb54abf19ae42ce330246adb6266560c08a3d"
     },
     {
       "assetId": "asset-codegenerated-scene-0011",
-      "assetVersion": "7",
+      "assetVersion": "8",
       "path": "src/games/derapage/scene.ts",
       "role": "sprite",
       "scene": "scripts/measure-derapage-render.js",
-      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+      "sha256": "9ebde3a2cb29f70f8563a673e24cb54abf19ae42ce330246adb6266560c08a3d"
     },
     {
       "assetId": "asset-codegenerated-assets-0001",
@@ -573,19 +573,19 @@
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "11",
+      "assetVersion": "12",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/test-e2e-impact.js",
-      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+      "sha256": "290785e0f0742332042024d121e2f08b7ab76b325302a9b73b8d3da98a4c82da"
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "11",
+      "assetVersion": "12",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/validate-action-scenes.js",
-      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+      "sha256": "290785e0f0742332042024d121e2f08b7ab76b325302a9b73b8d3da98a4c82da"
     },
     {
       "assetId": "asset-codegenerated-scene-0001",
@@ -613,11 +613,11 @@
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "11",
+      "assetVersion": "12",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/validate-briqueterie-scene.js",
-      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+      "sha256": "290785e0f0742332042024d121e2f08b7ab76b325302a9b73b8d3da98a4c82da"
     },
     {
       "assetId": "asset-codegenerated-scene-0014",
@@ -645,11 +645,11 @@
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "11",
+      "assetVersion": "12",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/validate-finger.js",
-      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+      "sha256": "290785e0f0742332042024d121e2f08b7ab76b325302a9b73b8d3da98a4c82da"
     },
     {
       "assetId": "asset-codegenerated-scene-0019",
@@ -661,11 +661,11 @@
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "11",
+      "assetVersion": "12",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/validate-pass76.js",
-      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+      "sha256": "290785e0f0742332042024d121e2f08b7ab76b325302a9b73b8d3da98a4c82da"
     },
     {
       "assetId": "asset-codegenerated-arcade-phaser-0001",
@@ -1109,11 +1109,11 @@
     },
     {
       "assetId": "asset-codegenerated-ground-0001",
-      "assetVersion": "1",
+      "assetVersion": "2",
       "path": "src/games/derapage/ground.ts",
       "role": "codegenerated",
       "scene": "src/games/derapage/ground.ts",
-      "sha256": "85e0a7f1d42ce326f28739c38e886b9e6e18bff5f33de273972df4ac1278087f"
+      "sha256": "508d11bde590bdd1ba6f1fe335f25a156be8e3369f6ee6c7319a4d6cab90d436"
     },
     {
       "assetId": "asset-image-bambou-0001",
@@ -1565,11 +1565,11 @@
     },
     {
       "assetId": "asset-codegenerated-motifs-0002",
-      "assetVersion": "1",
+      "assetVersion": "2",
       "path": "src/games/derapage/motifs.ts",
       "role": "codegenerated",
       "scene": "src/games/derapage/motifs.ts",
-      "sha256": "35673a9bacce2ff659e6aa7521b1f91b1cde822394b6f833faa5986a1ad59973"
+      "sha256": "b591f0bc3d36f7226526bb212565a7d214df6a608168567e628ae78cddb03ddc"
     },
     {
       "assetId": "asset-image-colonne-dessus-0001",
@@ -1669,19 +1669,19 @@
     },
     {
       "assetId": "asset-codegenerated-road-0001",
-      "assetVersion": "4",
+      "assetVersion": "5",
       "path": "src/games/derapage/road.ts",
       "role": "dessin-code",
       "scene": "src/games/derapage/road.ts",
-      "sha256": "b66b7267d505dc851d82bc2c96faa2a26aa36cc126d8d259cc7a17efdb2e5940"
+      "sha256": "f7a41d65cbb78df96b4b842acb39081965d9597a57aea7f8db41a33072f37d7e"
     },
     {
       "assetId": "asset-codegenerated-scene-0011",
-      "assetVersion": "7",
+      "assetVersion": "8",
       "path": "src/games/derapage/scene.ts",
       "role": "dessin-code",
       "scene": "src/games/derapage/scene.ts",
-      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+      "sha256": "9ebde3a2cb29f70f8563a673e24cb54abf19ae42ce330246adb6266560c08a3d"
     },
     {
       "assetId": "asset-image-bitume-0001",
@@ -3149,19 +3149,19 @@
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "11",
+      "assetVersion": "12",
       "path": "src/style.css",
       "role": "style",
       "scene": "src/main.ts",
-      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+      "sha256": "290785e0f0742332042024d121e2f08b7ab76b325302a9b73b8d3da98a4c82da"
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "11",
+      "assetVersion": "12",
       "path": "src/style.css",
       "role": "style",
       "scene": "src/shell/app.ts",
-      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+      "sha256": "290785e0f0742332042024d121e2f08b7ab76b325302a9b73b8d3da98a4c82da"
     },
     {
       "assetId": "asset-image-opencadkid-0002",
