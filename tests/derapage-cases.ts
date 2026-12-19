@@ -36,7 +36,7 @@ export const mechanics: { name: string; run: (check: Check) => void }[] = [
             check(k.lap === 1, 'IA boucle le slalom');
             misses.push(k.missedGates ?? 0);
         }
-        check(required(misses[0]) > required(misses[1]) && required(misses[1]) === 0, 'dosage facile : davantage de portes manquées');
+        check(misses[0] === 6 && misses[1] === 0, 'manqués attendus 6,0 obtenus ' + misses.join(','));
         const t = createTrack(28);
         check(t.slalom.every(g => g.half * 2 >= 6 && nearest({ ...t, points: t.racingLine }, g).distance < .1), 'largeur et ligne IA');
     } },

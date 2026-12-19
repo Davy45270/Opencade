@@ -26,7 +26,7 @@ const { selectCharacter } = await import('../src/characters/selection.ts');
 const { renderCharacter } = await import('../src/characters/phaser.ts');
 const { drawList } = await import('../src/characters/model.ts');
 class Element extends EventTarget {
-    dataset = {}; attrs = {}; style = { setProperty(k, v) { this[k] = v; }, removeProperty(k) { Reflect.deleteProperty(this, k); } }; classList = { add() {}, remove() {}, toggle() {}, contains() { return false; } }; textWrites = 0; _text = ''; children = [];
+    dataset = {}; attrs = {}; style = { setProperty(k, v) { this[k] = v; }, removeProperty(k) { Reflect.deleteProperty(this, k); } }; classList = { names: new Set(), add(...n) { for (const x of n) this.names.add(x); }, remove(...n) { for (const x of n) this.names.delete(x); }, toggle(n, on) { const v = on ?? !this.names.has(n); if (v) this.names.add(n); else this.names.delete(n); return v; }, contains(n) { return this.names.has(n); } }; textWrites = 0; _text = ''; children = [];
     get textContent() { return this._text; }
     set textContent(value) { this.textWrites++; this._text = value; }
     getContext() { return null; }
@@ -97,6 +97,7 @@ export async function mount(game, id, verifyActors=true) {
         return sprite;
     };
     scene.add = { graphics: newGraphics, image, text: () => ({ text: '', visible: true, setText(text) { this.text = text; return this; }, setY() { return this; }, setDepth() { return this; }, setOrigin() { return this; }, setPosition() { return this; }, setVisible(v) { this.visible = v; return this; } }) };
+    scene.cameras = { main: { setZoom(z){ this.zoom=z; return this; }, setScroll(x,y){ this.x=x; this.y=y; } } };
     scene.events = { once() {} }; scene.scale = { refresh() {} }; scene.game = { canvas: new Element() };
     scene.input = { handlers: new Map(), on(name, callback) { this.handlers.set(name, callback); } }; scene.create(); inputs.dispose();
     mainScript.runInNewContext({
@@ -300,7 +301,19 @@ async function renderingChecks() {
     const h=await mount('derapage','dragon'),{scene,engine}=h;
     h.session.send('start');
     try {
-        engine.loadLevel(14,28);h.frame();
+        const { createThumbnail }=await import('../src/games/derapage/thumbnail.ts');
+        const preview=createThumbnail(28);
+        const initial=preview.read();
+        assert.equal(initial.level,2,'vignette du niveau 3');
+        for(let i=0;i<8;i++) preview.step();
+        assert.equal(preview.read().frames,32);
+        assert.notEqual(preview.read().karts[0].x,initial.karts[0].x,'mouvement en moins de 600 ms');
+        engine.loadLevel(14,28);
+        for(const [fixed,y] of [[false,466],[true,368]]) {
+            scene.cameraFixed=fixed; h.frame();
+            assert(h.calls.some(([op,x,cy])=>op==='translateCanvas' && x===180 && cy===y),
+                'centre du kart en caméra '+(fixed?'fixe':'tournante'));
+        }
         const rows=scene.hud.children;
         assert.equal(Number.parseFloat(rows[0].style.fontSize),24,'large current lap timer');
         assert.equal(Number.parseFloat(rows[1].style.fontSize),12,'best lap just below');
@@ -324,8 +337,9 @@ async function renderingChecks() {
         for(const [style,line] of posts) {assert(style[1]>=3,'visible post width');assert(line[0]==='lineBetween' && line[2]-line[4]>=24,'posts rise above road');}
         const chevrons=()=>h.calls.flatMap((call,i)=>call[0]==='fillStyle' && call[1]===0xb5ffe4 ? [h.calls[i+1]] : []);
         const render=time=>{h.calls.length=0;scene.sceneTime=time;scene.draw();return chevrons();};
+        Object.assign(kart,{x:engine.track.boosts[0].x,y:engine.track.boosts[0].y});
         const still=render(0);
-        // Compare scene chevrons with independently projected physical road widths.
+        // Compare scene chevrons with independently projected pad diameters.
         const t=engine.track;
         const { boostStrip }=await import('../src/engines/derapage/track.ts');
         const visibleBoosts=t.boosts.filter(b=>{
@@ -338,7 +352,7 @@ async function renderingChecks() {
         for(const [j,b] of visibleBoosts.entries()) {
             const polygon=polygons[j*3],a=t.points[b.index],next=t.points[(b.index+1)%96],len=Math.hypot(next.x-a.x,next.y-a.y);
             const lateral=polygon.map(q=>{const x=(q.x-180)/5+kart.x-a.x,y=(q.y-368)/5+kart.y-a.y;return (-x*(next.y-a.y)+y*(next.x-a.x))/len;});
-            assert(Math.abs(Math.max(...lateral)-Math.min(...lateral)-t.widths[b.index])<.2,'scene chevrons span road');
+            assert(Math.abs(Math.max(...lateral)-Math.min(...lateral)-2*b.radius)<.2,'scene chevrons span pad');
         }
         assert.notDeepEqual(still,render(713),'scene time scrolls chevrons');
         assert.deepEqual(render(713),render(713),'deterministic chevrons');
@@ -353,6 +367,22 @@ async function renderingChecks() {
         assert(h.calls.some((c,i)=>c[0]==='fillCircle' && c[1]===180 && c[2]===440 && c[3]===7 && h.calls[i-1]?.[1]===0x80efac && h.calls[i-1]?.[2]>0),'visible moving thumb dot at actual displacement');
         emit(area,'pointerup',{pointerId:9,pointerType:'touch'});h.frame();
         assert(!h.calls.some(c=>c[0]==='strokeCircle' && c[3]===40),'thumb ring gone once the thumb is lifted');
+        const drift=elements.get('#derapage-drift');
+        assert(drift && drift.style.minWidth==='88px' && drift.style.minHeight==='88px','Dérapage 88×88');
+        assert(elements.has('#derapage-special') && elements.has('#derapage-bonus'));
+        scene.cameraFixed=false;
+        emit(area,'pointerdown',{target:canvas,pointerId:9,pointerType:'touch',clientX:120,clientY:480});
+        emit(area,'pointermove',{target:canvas,pointerId:9,pointerType:'touch',clientX:190,clientY:480});
+        for(let i=0;i<4;i++) h.frame(80);
+        assert.equal(engine.snapshot().controls.drift,false,'braquage seul au-delà de 250 ms');
+        for(const type of ['pointerup','pointercancel','lostpointercapture']) {
+            emit(drift,'pointerdown',{pointerId:10,pointerType:'touch'});h.frame(17);
+            assert.equal(engine.snapshot().controls.drift,true,'glisse immédiate au second doigt');
+            emit(drift,type,{pointerId:10});h.frame(17);
+            assert.equal(engine.snapshot().controls.drift,false,'relâchement indépendant');
+            assert.equal(engine.snapshot().controls.steer,1);
+        }
+        emit(area,'pointerup',{pointerId:9});scene.cameraFixed=true;h.frame();
         // Real finish crossings drive engine timing, scene flash and HUD together.
         const finish=engine.track.points[0],before=engine.track.points[95],after=engine.track.points[1];
         const angle=Math.atan2(after.y-before.y,after.x-before.x);
@@ -371,8 +401,27 @@ async function renderingChecks() {
             assert(flash(),'visible flash on real crossing');render(time+199);assert(flash(),'flash lasts until 200 ms');
             render(time+200);assert(!flash(),'flash expires');
             render(time+1999);assert.match(scene.hud.children[2].textContent,/Écart/);
-            render(time+2000);assert.equal(scene.hud.children[2].textContent,'','delta expires at two seconds');
+            const announcement=scene.hud.children[2].textContent;
+            render(time+5000);
+            assert.equal(scene.hud.children[2].textContent,announcement,'écart conservé après cinq secondes');
+            h.session.send('hide'); render(time+60000); h.session.send('start'); render(time+60001);
+            assert.equal(scene.hud.children[2].textContent,announcement,'écart conservé à la reprise');
         }
+        for(const level of [28,29]) {
+            engine.loadLevel(level); render(0);
+            assert(!scene.hud.children.some(row=>row.textContent.includes('COUPE')),'entraînement hors coupe');
+        }
+        engine.loadLevel(28);
+        const gate=engine.track.slalom[0],player=engine.karts[0];
+        Object.assign(player,{x:gate.x+5*gate.nx-.1*gate.ny,y:gate.y+5*gate.ny+.1*gate.nx,
+            angle:Math.atan2(-gate.nx,gate.ny),vx:20*gate.ny,vy:-20*gate.nx});
+        const notice=()=>scene.hud.children.some(row=>row.textContent.includes('Porte manquée +2,0 s'));
+        engine.step(1000/60); render(0);
+        assert.equal(player.noticeMs,2000); assert(notice(),'annonce de la pénalité au franchissement');
+        engine.step(119*1000/60); render(119*1000/60);
+        assert(notice(),'annonce présente au dernier pas avant deux secondes');
+        engine.step(1000/60); render(2000);
+        assert(!notice(),'annonce terminée après 2000 ms');
         engine.loadLevel(14,28);scene.recordedLaps=0;
         scene.update(10000,1234);
         const { formatTime }=await import('../src/games/derapage/scene.ts');
@@ -393,6 +442,75 @@ async function renderingChecks() {
 }
 if(!process.argv.includes('--harness-only') && !process.argv.includes('--measure-only')) {
     await renderingChecks();
+    const h=await mount('derapage','dragon',false);
+    try {
+        h.session.send('start');
+        h.frame();
+        const hook=globalThis.window.__DERAPAGE_TEST__;
+        const status=globalThis.document.querySelector('#status');
+        assert.match(status.textContent,/^Score : 0 · COUPE 0\/4/);
+        const writes=status.textWrites;
+        h.scene.draw();
+        assert.equal(status.textWrites,writes);
+        hook.loadLevel(28,28);
+        hook.advance(0);
+        assert.equal(status.textContent,'Score : 0');
+        hook.scenario('trees-boost');
+        assert(hook.read().karts[0].boostMs>0,'boost survives the assisted step');
+        assert.equal(h.engine.recoveries,0);
+        hook.scenario('finish');
+        h.scene.held.add('right');
+        h.scene.cameraFixed=false;
+        hook.advance(1500);
+        assert.equal(h.engine.status,'won');
+        for(const [width,height,touch] of [[360,596,true],[390,700,true],[844,298,true],[1280,680,false]]) {
+            Object.assign(h.scene.game.canvas,{width,height});
+            h.scene.touchPlay=touch;
+            h.scene.draw();
+            const hud=h.scene.hud;
+            const lines=hud.children.filter(line=>line.style.display!=='none');
+            for(const text of ['Arrivée !','Nouveau record !','COUPE 1/4']) {
+                assert(lines.some(line=>line.textContent.includes(text)),width+' '+text);
+            }
+            if(width<height) {
+                // One column stacks every visible line; the two-column grid of short bands (style.css) stacks
+                // children 2, 7, 3 on the left and 5, 6, 4, 8 on the right: the taller column must fit the band.
+                const visible=i=>hud.children[i] && hud.children[i].style.display!=='none' && hud.children[i].textContent;
+                const colHeight=column=>column.filter(visible).reduce((sum,i)=>sum+parseFloat(hud.children[i].style.fontSize)*1.05,0);
+                const grid=hud.classList.contains('grid');
+                const stacked=grid ? Math.max(colHeight([1,6,2]),colHeight([4,5,3,7])) : lines.reduce((sum,line)=>sum+parseFloat(line.style.fontSize)*1.05,0);
+                assert(stacked<=parseFloat(hud.style.height)+1,`${width}×${height} : ${stacked} > ${hud.style.height}`);
+                for(const line of lines) assert(parseFloat(line.style.fontSize)>=14,`${width}×${height} : ${line.textContent} < 14 px`);
+            }
+            if(width===844) {
+                assert(parseFloat(hud.style.width)<=width-244);
+                for(const line of lines) assert(line.getBoundingClientRect().width<(parseFloat(hud.style.width)-30)/2);
+            }
+        }
+        for(const [width,height,touch] of [[390,700,true],[844,298,true],[1280,680,false]]) {
+            Object.assign(h.scene.game.canvas,{width,height});
+            h.scene.touchPlay=touch;
+            for(let level=0;level<30;level++) {
+                hook.loadLevel(level,28);
+                h.calls.length=0;
+                hook.overview(true);
+                const flag=hook.checker(), area=hook.usefulArea(), map=hook.bounds().map;
+                const z=height/640, x=flag.x/z+h.scene.left, y=flag.y/z;
+                const label=`level ${level+1} at ${width}×${height}`;
+                // Include the two-unit frame around the 12 × 2 cells.
+                assert(flag.x-2*z>=area.x && flag.x+62*z<=area.x+area.width,label);
+                assert(flag.y-2*z>=area.y && flag.y+12*z<=area.y+area.height,label);
+                assert(x+62<=map.x || x-2>=map.x+map.width || y-2>=map.y+map.height,label);
+                const cells=h.calls.slice(-48);
+                for(let i=0;i<24;i++) {
+                    const row=Math.floor(i/12), col=i%12;
+                    assert.deepEqual(cells[2*i],['fillStyle',(row+col)%2 ? 0xffffff : 0x080b10],label);
+                    const [op,cx,cy,w,hgt]=cells[2*i+1];
+                    assert(op==='fillRect' && w===5 && hgt===5 && Math.abs(cx-x-col*5)<1e-6 && Math.abs(cy-y-row*5)<1e-6,label);
+                }
+            }
+        }
+    } finally { h.cleanup(); }
     if(process.argv.includes('--audit-mutations')) {
         const { mutationModule }=await import('./mutation-module.js');
         const { mobileMutations }=await import('./derapage-mobile-mutations.js');

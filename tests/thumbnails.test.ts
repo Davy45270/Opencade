@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict';
 import { test, expect, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: { Scene: class { key = 'mock'; } } }));
 import { games } from '../src/games/all';
@@ -38,7 +39,7 @@ test('V01 rendus déterministes de chaque jeu enregistré sur contexte 2D', () =
         const x = recording(), y = recording();
         for (let i = 0; i < 40; i++) { a.step(); b.step(); a.draw(x.context); b.draw(y.context); }
         expect(x.calls.length, game.id).toBeGreaterThan(100);
-        expect(x.calls, game.id).toEqual(y.calls);
+        deepStrictEqual(x.calls, y.calls, game.id);
     }
     useSurfaces(null);
 });

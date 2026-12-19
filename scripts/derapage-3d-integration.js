@@ -47,7 +47,7 @@ for(const view of [false,true]) {
         const world=h.engine.karts[0].angle+1.45;
         h.scene.thumb=beginThumb(1,0,0);
         for(let frame=0;frame<180 && h.engine.status==='playing';frame++) {
-            const heading=view ? world-h.engine.karts[0].angle-Math.PI/2 : world;
+            const heading=view ? world-(h.scene.chase ?? h.engine.karts[0].angle)-Math.PI/2 : world;
             moveThumb(h.scene.thumb,Math.cos(heading)*50,Math.sin(heading)*50);
             api.advance(1000/60);
         }

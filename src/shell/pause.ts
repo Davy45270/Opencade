@@ -18,6 +18,9 @@ export class PlaySession {
 }
 /** Touch screens: no bar in play, a fixed ⏸ opens the single pause page (see menu.ts). */
 export const MOBILE_PLAY = '(pointer: coarse), (width < 600px)';
+export function nativeKeyTarget(target: EventTarget | null): boolean {
+    return target instanceof HTMLElement && Boolean(target.closest('button,input,textarea,select,a,[contenteditable]'));
+}
 export function setupPause(inputs: Inputs, session: PlaySession): void {
     const mobile = matchMedia(MOBILE_PLAY);
     const panel = document.querySelector<HTMLElement>('#pause-panel');
@@ -42,7 +45,7 @@ export function setupPause(inputs: Inputs, session: PlaySession): void {
     inputs.on(document, 'keydown', event => {
         const e = event as KeyboardEvent;
         if (session.menuOpen) return;
-        if (session.state === 'ready' && !e.repeat && ['Space', 'Enter'].includes(e.code)) { e.preventDefault(); send('start'); return; }
+        if (session.state === 'ready' && !nativeKeyTarget(e.target) && !e.repeat && ['Space', 'Enter'].includes(e.code)) { e.preventDefault(); send('start'); return; }
         if (session.realtime && !e.repeat && ['KeyP', 'Escape'].includes(e.code)) { e.preventDefault(); send('toggle'); }
     });
     inputs.on(document, 'visibilitychange', () => { session.device?.setVisible(!document.hidden); if (document.hidden) send('hide'); });

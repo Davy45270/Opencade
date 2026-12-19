@@ -1,19 +1,24 @@
 # Cadence de la vue de dessus
 
-Le [rapport actuel](derapage-latency.md) étend les mesures ci-dessous aux trente
-circuits, ajoute les rails et joints urbains au cache et décrit le pilote retardé.
+Le balayage des 96 positions sur chacun des 30 circuits donne des
+maximums de 310 appels Graphics de dessus et 543 en perspective.
+Les seuils par circuit sont dans `tests/derapage-graphics-budget.json`.
+Pour les vérifier, exécuter
+`node --import ./scripts/ts-loader.js scripts/measure-derapage-all.js --report --check`.
+Ces comptes mesurent les soumissions Graphics une fois le circuit chargé.
+Ils ne mesurent ni le débit du GPU ni le coût du décodage initial.
 
-La route conserve son dessin en capsules jointes, sa largeur et ses couleurs.
-`RoadLayer` le rasterise une fois à cinq pixels par unité du monde, puis déplace,
-tourne ou réduit une image. Le fond reste sous la route et les accessoires,
-karts et HUD au-dessus. Une seule texture appartient à la scène : changement de
-circuit, arrêt et destruction libèrent l'ancienne texture. Les éléments animés
+La route en capsules jointes est rasterisée à cinq pixels par unité du
+monde, avec suréchantillonnage jusqu’à 5/3 sur écran dense. La scène
+déplace ou tourne la texture et la libère au changement de circuit.
+Les [dessins de piste](derapage-dessins.md) arrivent par thème après
+le premier affichage procédural. Les éléments animés
 restent animés ; les bandes conservent leur géométrie et leurs trois chevrons.
 Leurs empreintes et les décors utilisent des bornes d'écran conservatrices.
 Les normales des sommets sont calculées une fois par circuit. Le HUD conserve
 ses lignes DOM et ne change leur texte que si celui-ci change.
 
-## Mesure reproductible
+## Mesures historiques
 
 `node --import ./scripts/ts-loader.js scripts/measure-derapage-render.js`
 charge les sources historiques avec `git show`, puis le rendu du répertoire de

@@ -24,6 +24,5 @@ export class HistoricalBoostEngine extends Engine {
         if([17,19].includes(level)) restoreHistoricalGeometry(this,{...this.track.circuit,controls:required(legacyCircuits[level]).controls});
         if(level===26) restoreHistoricalGeometry(this,{...this.track.circuit,controls:required(legacyCircuits[level]).controls,jumps:[40],gap:[41],forwardRails:false,jumpLanes:false,bypassEntryInset:undefined});
         this.track.circuit={...this.track.circuit,hazardWidthFraction:1};
-        for (const boost of this.track.boosts) delete boost.length;
     }
 }

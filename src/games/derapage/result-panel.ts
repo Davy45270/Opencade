@@ -3,6 +3,7 @@ import type { CharacterId } from '../../characters/model';
 /** What the end-of-race panel shows: times already formatted, the order of the karts (ids, 0 = the player) and
  *  the mascot driving each kart. */
 export interface RaceResult {
+    cupRaces?: number | undefined;
     total: string;
     bestLap: string;
     record: string;
@@ -48,7 +49,8 @@ export function renderResult(host: HTMLElement, r: RaceResult): void {
         if (line.you) item.append(make('span', 'pistouille-you', 'toi'));
         list.append(item);
     }
-    host.replaceChildren(tiles, make('span', 'pistouille-heading', 'Classement'), list);
+    const heading = r.cupRaces === undefined ? 'Classement' : `Classement · COUPE ${String(r.cupRaces)}/4`;
+    host.replaceChildren(tiles, make('span', 'pistouille-heading', heading), list);
 }
 /** Podium of the three first karts, drawn with the karts of the race (`kart` gives the drawn front view of a
  *  mascot, or nothing until its chunk is loaded: the step stays, with the kart's colour). Canvas 400 × 260. */

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { TREE_SPRITES, ambiance, drawnTrees, treeEssence, treePanel, treeTop } from '../src/games/derapage/tree-sprites';
+import { scenerySprites } from '../src/games/derapage/scenery';
 import { circuits } from '../src/engines/derapage/circuits';
 import { createTrack as buildTrack } from '../src/engines/derapage/track';
 
@@ -28,8 +29,8 @@ test('Z44 the essences follow the ambiance of the circuit', () => {
         const level = circuits.findIndex(c => c.name === name);
         return [...ambiance(buildTrack(level))].sort();
     };
-    expect(essences('Les Sept lacets')).toEqual(['palmier']);
-    expect(essences('Le Serpent des joncs')).toEqual(['palmier']);
+    expect(essences('Les Sept lacets')).toEqual(['sapin']);
+    expect(essences('Le Serpent des joncs')).toEqual(['sapin']);
     expect(essences('La Descente en ruban')).toEqual(['sapin']);
     expect(essences('La Côte des Ardennes')).toEqual(['feuillu', 'sapin']);
     expect(essences('Le Grand détour')).toEqual(['cerisier', 'feuillu']);
@@ -54,4 +55,17 @@ test('Z44 every drawn tree has a stable essence of its ambiance; firs stay firs;
     expect(treePanel('palmier', 30)).toBe('palmier_side_far');
     expect(treeTop('sapin')).toBe('sapin_top');
     expect(treeTop('bambou')).toBeNull();
+});
+
+test.each([8, 9, 10, 11])('Z44 palmier seul en technique, niveau %i', level => {
+    const track = buildTrack(level);
+    expect(ambiance(track)).toEqual(['palmier']);
+    expect(new Set(drawnTrees(track).map(tree => tree.essence))).toEqual(new Set(['palmier']));
+});
+
+test.each([12, 13, 14, 15])('Z44 aucun arbre sur les ovales, niveau %i', level => {
+    const track = buildTrack(level);
+    expect(ambiance(track)).toEqual([]);
+    expect(drawnTrees(track)).toHaveLength(0);
+    expect(scenerySprites(track).some(p => p.kind === 'tree' || p.kind === 'fir')).toBe(false);
 });

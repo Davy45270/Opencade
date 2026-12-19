@@ -2,11 +2,11 @@ import { test, expect, mobilePlay } from './fixture';
 import type { Page } from '@playwright/test';
 import type {} from '../../src/games/derapage/scene';
 test.setTimeout(90_000);
-/** Screenshot of a rectangle of the 360×640 canvas, in game pixels. */
+/** Screenshot of a rectangle around the camera centre, in game pixels. */
 async function shot(page: Page, name: string, x: number, y: number, width: number, height: number): Promise<void> {
     const box = await page.locator('#game canvas').boundingBox(); expect(box).not.toBeNull();
-    const s = (box?.width ?? 360) / 360;
-    await page.screenshot({ path: `test-results/screenshots/derapage-decor-${name}.png`, clip: { x: (box?.x ?? 0) + x * s, y: (box?.y ?? 0) + y * s, width: width * s, height: height * s } });
+    const s = (box?.height ?? 640) / 640;
+    await page.screenshot({ path: `test-results/screenshots/derapage-decor-${name}.png`, clip: { x: (box?.x ?? 0) + (box?.width ?? 360)/2 + (x-180) * s, y: (box?.y ?? 0) + y * s, width: width * s, height: height * s } });
 }
 /** Loads a circuit and puts the player 16 units before the middle prop of `prefix`, down the road; returns the drawn prop keys. */
 async function nearProp(page: Page, level: number, prefix: string): Promise<string[]> {

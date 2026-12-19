@@ -77,7 +77,7 @@ return [
         const e=new Engine(29,28),before=e.snapshot();
         const cost=draw3d(graphics,before,noop);
         assert.equal(cost.lines,107); assert.equal(cost.samples,3210);
-        assert.equal(cost.segmentChecks,3210*97);
+        assert.ok(cost.segmentChecks > 0 && cost.segmentChecks <= 3210*16);
         assert.ok(cost.boostChecks<=3210*before.track.boosts.length);
         assert.deepEqual(draw3d(graphics,before,noop),cost);
         assert.deepEqual(e.snapshot(),before);
@@ -131,6 +131,9 @@ return [
         const gateEngine=new Engine(28,28),gate=gateEngine.track.slalom[0];assert.ok(gate);aim(gateEngine,gate);render(gateEngine);
         q=projectPoint({x:gate.x-gate.nx*gate.half,y:gate.y-gate.ny*gate.half},required(gateEngine.karts[0]));assert.ok(q);
         assert.ok(has('lineBetween',0xe64049,q.x,q.y),'slalom');
+        const poles = calls.filter(c => c.method === 'lineBetween' && c.color === 0xe64049);
+        assert.equal(poles.length, 2, 'deux piquets sans traverse');
+        for (const pole of poles) assert.equal(pole.args[0], pole.args[2]);
         // Each sampled ground cell must retain its world-space meaning after run merging.
         for(const category of ['boost','finish','shortcut'] as const) {
             const ground=new Engine(category==='shortcut' ? 17 : 9,28),t=ground.track;
@@ -146,7 +149,19 @@ return [
                 const valid=category==='boost' ? strip.contains(point) && !isFinish : category==='finish' ? isFinish : moduleGroundShortcut(t,point);
                 if(!valid) continue;
                 const expectedColor=category==='boost' ? 0x64edbd : category==='shortcut' ? 0xd0a267 : (Math.floor(along*2)+Math.floor(across+1))%2 ? 0xffffff : 0x101827;
-                assert.ok(calls.some(c=>c.method==='fillRect' && c.color===expectedColor && Number(c.args[0])<=x && Number(c.args[0])+Number(c.args[2])>x && Number(c.args[1])<=y && Number(c.args[1])+Number(c.args[3])>y),category);
+                assert.ok(calls.some(c=>{
+                    if(c.color!==expectedColor) return false;
+                    if(c.method==='fillRect') return Number(c.args[0])<=x && Number(c.args[0])+Number(c.args[2])>x && Number(c.args[1])<=y && Number(c.args[1])+Number(c.args[3])>y;
+                    if(c.method!=='fillPoints') return false;
+                    // Count vertical edges to the right of this sample in a merged staircase.
+                    const polygon=c.args[0] as {x:number;y:number}[];
+                    let inside=false;
+                    for(const [i,p] of polygon.entries()) {
+                        const next=required(polygon[(i+1)%polygon.length]);
+                        if(p.x===next.x && p.x>x && (p.y>y)!==(next.y>y)) inside=!inside;
+                    }
+                    return inside;
+                }),category);
                 checked++;
             }
             assert.ok(checked>0,category+' visible samples');

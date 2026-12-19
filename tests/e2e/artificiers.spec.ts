@@ -90,9 +90,13 @@ test('A20 tactile : « 2 joueurs » hors des commandes de jeu, vent et puissance
     };
     for (const [width, height] of [[405, 480], [780, 412], [360, 640]] as const) {
         await page.setViewportSize({ width, height });
+        // Same URL with a fragment is a same-document navigation: leave the page so each size starts a fresh game.
+        await page.goto('about:blank');
         await page.goto('/?test=1#/artificiers');
         await expect.poll(() => state(page)).not.toBeNull();
+        await expect(page.locator('#resume')).toHaveText('Jouer');
         await touch('#resume');
+        await expect.poll(() => page.evaluate(() => window.__ARTIFICIERS_TEST__?.read().fingerInput.paused)).toBe(false);
         await page.evaluate(() => { window.__ARTIFICIERS_TEST__?.advance(50); });
         const size = `${String(width)}×${String(height)}`;
         const inBar = await page.evaluate(() => [...document.querySelectorAll('#touch-controls button')].filter(b => b.getBoundingClientRect().width > 0).map(b => b.textContent));

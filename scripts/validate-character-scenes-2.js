@@ -70,6 +70,7 @@ async function mount(game, id) {
         return sprite;
     };
     scene.add = { graphics: () => g, image, text: () => ({ text: '', visible: true, setText(text) { this.text = text; return this; }, setY() { return this; }, setDepth() { return this; }, setOrigin() { return this; }, setPosition() { return this; }, setVisible(v) { this.visible = v; return this; } }) };
+    scene.cameras = { main: { setZoom(){return this;}, setScroll(){} } };
     scene.events = { once() {} }; scene.scale = { refresh() {} }; scene.game = { canvas: new Element() }; scene.time = { now: 0 };
     scene.input = { handlers: new Map(), on(name, callback) { this.handlers.set(name, callback); } }; scene.create(); inputs.dispose();
     runInNewContext(mainSource, {

@@ -2,11 +2,11 @@ import { test, expect, mobilePlay } from './fixture';
 import type { Page } from '@playwright/test';
 import type {} from '../../src/games/derapage/scene';
 test.setTimeout(90_000);
-/** Screenshot of a rectangle of the 360×640 canvas, in game pixels. */
+/** Screenshot of a rectangle around the camera centre, in game pixels. */
 async function shot(page: Page, name: string, x: number, y: number, width: number, height: number): Promise<void> {
     const box = await page.locator('#game canvas').boundingBox(); expect(box).not.toBeNull();
-    const s = (box?.width ?? 360) / 360;
-    await page.screenshot({ path: `test-results/screenshots/derapage-trees-${name}.png`, clip: { x: (box?.x ?? 0) + x * s, y: (box?.y ?? 0) + y * s, width: width * s, height: height * s } });
+    const s = (box?.height ?? 640) / 640;
+    await page.screenshot({ path: `test-results/screenshots/derapage-trees-${name}.png`, clip: { x: (box?.x ?? 0) + (box?.width ?? 360)/2 + (x-180) * s, y: (box?.y ?? 0) + y * s, width: width * s, height: height * s } });
 }
 /** Loads a circuit and puts the player 14 units before its middle tree, facing it; returns the drawn tree keys. */
 async function nearTree(page: Page, level: number): Promise<string[]> {
@@ -19,8 +19,8 @@ async function nearTree(page: Page, level: number): Promise<string[]> {
     }, level);
 }
 const essence = (key: string): string => key.replace(/_(side|side_far|top)$/, '');
-// Circuit index -> essences of its ambiance: meadows, Ardennes forest, coast.
-const cases: [number, string, string[]][] = [[5, 'pres', ['feuillu', 'cerisier']], [16, 'ardennes', ['sapin', 'feuillu']], [27, 'cote', ['palmier']]];
+// Circuit index -> essences of its ambiance: desert, galaxy, meadows, Ardennes forest, coast.
+const cases: [number, string, string[]][] = [[8, 'desert', ['palmier']], [12, 'galaxie', []], [5, 'pres', ['feuillu', 'cerisier']], [16, 'ardennes', ['sapin', 'feuillu']], [27, 'cote', ['sapin']]];
 test('Z44 arbres dessinés par David : essences selon l’ambiance, vue de dessus d’en haut, vue de côté en 3D', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop-chromium');
     await page.goto('/?test=1#/derapage');
@@ -31,6 +31,7 @@ test('Z44 arbres dessinés par David : essences selon l’ambiance, vue de dessu
     await page.waitForFunction(() => (window.__DERAPAGE_TEST__?.read().treeViews.length ?? 0) > 0);
     for (const [level, name, expected] of cases) {
         const keys = await nearTree(page, level);
+        if (!expected.length) { expect(keys).toEqual([]); continue; }
         expect(keys.length).toBeGreaterThan(0);
         expect(keys.every(k => k.endsWith('_top'))).toBe(true);
         expect(keys.map(essence).every(e => expected.includes(e))).toBe(true);
@@ -43,6 +44,7 @@ test('Z44 arbres dessinés par David : essences selon l’ambiance, vue de dessu
     await page.waitForFunction(() => window.__DERAPAGE_TEST__?.view().active === '3d');
     for (const [level, name, expected] of cases) {
         const keys = await nearTree(page, level);
+        if (!expected.length) { expect(keys).toEqual([]); continue; }
         expect(keys.length).toBeGreaterThan(0);
         expect(keys.every(k => /_side(_far)?$/.test(k))).toBe(true);
         expect(keys.map(essence).every(e => expected.includes(e))).toBe(true);

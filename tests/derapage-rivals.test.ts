@@ -17,8 +17,9 @@ function race(level: number): RaceStats {
     const e = new Engine(level, 28), t = e.track, n = e.karts.length;
     for (const k of e.karts) collisionCounts.set(k, { kart: 0, rail: 0 });
     const lateral = Array.from({ length: n }, () => ({ sum: 0, count: 0 }));
-    const travelled = Array<number>(n).fill(0), last = e.karts.map(k => nearest(t, k).along), best = Array<number>(n).fill(0), still = Array<number>(n).fill(0);
-    const lapStart = Array<number>(n).fill(0), lapS: number[] = [], since = Array<number | null>(n).fill(null), heldMs: number[] = [];
+    const last = e.karts.map(k => nearest(t, k).along);
+    const travelled = last.map(along => along - t.length), best = [...travelled], still = Array<number>(n).fill(0);
+    const lapStart = Array<number | undefined>(n), lapS: number[] = [], since = Array<number | null>(n).fill(null), heldMs: number[] = [];
     let worstStillMs = 0, passes = 0, queueMs = 0, firstBehindM: number | null = null;
     const sign = new Map<string, number>();
     while (e.status === 'playing' && e.frames < 60 * 240) {
@@ -30,9 +31,13 @@ function race(level: number): RaceStats {
             if (!b.item && k.item) since[k.id] = e.frames;
             const from = since[k.id] ?? null;
             if (b.item && !k.item && from !== null) { heldMs.push((e.frames - from) * FIXED_MS); since[k.id] = null; }
+            // Measure line to line. Each grid slot now has a different run to the line.
+            const p = nearest(t, k);
+            if (lapStart[k.id] === undefined && required(last[k.id]) - p.along > t.length / 2)
+                lapStart[k.id] = e.frames;
             if (k.lap > b.lap) { lapS.push((e.frames - required(lapStart[k.id])) * FIXED_MS / 1000); lapStart[k.id] = e.frames; }
             if (k.finishMs !== null) continue;
-            const p = nearest(t, k), half = required(t.widths[p.index]) / 2;
+            const half = required(t.widths[p.index]) / 2;
             let d = p.along - required(last[k.id]); if (d > t.length / 2) d -= t.length; if (d < -t.length / 2) d += t.length;
             last[k.id] = p.along; travelled[k.id] = required(travelled[k.id]) + d;
             if (required(travelled[k.id]) > required(best[k.id]) + .05) { best[k.id] = travelled[k.id] ?? 0; still[k.id] = 0; }
@@ -60,6 +65,8 @@ function race(level: number): RaceStats {
             if (now !== 0) { if (was !== undefined && was !== now) passes++; sign.set(key, now); }
         }
     }
+    // A missing first crossing must not silently shorten the sample.
+    for (const k of e.karts.slice(1)) required(lapStart[k.id]);
     const means = lateral.slice(1).map(l => l.sum / Math.max(1, l.count));
     const contacts = e.karts.slice(1).reduce((s, k) => s + (collisionCounts.get(k)?.kart ?? 0), 0);
     return { queueS: queueMs / 1000, passes, contacts, laneSpread: Math.max(...means) - Math.min(...means), worstStillMs, lapS, firstBehindM: firstBehindM ?? Infinity, heldMs };

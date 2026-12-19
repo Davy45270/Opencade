@@ -29,6 +29,9 @@ export interface GameDefinition {
     touchControls?: readonly TouchButton[];
     /** Full-screen shell: the canvas takes the whole play area (Phaser RESIZE) above a bottom control bar. */
     fill?: boolean;
+    /** With `fill`: the canvas holds the screen's physical pixels (CSS size × devicePixelRatio, zoom 1/DPR); the scene
+     * reads the ratio from `scale.zoom`. Without it a full-screen canvas has the CSS size and the browser stretches it. */
+    deviceResolution?: boolean;
 }
 /** Catalogue card of a game served by its own site (`href`, relative to the catalogue), without its scene. */
 export interface CatalogueLink {

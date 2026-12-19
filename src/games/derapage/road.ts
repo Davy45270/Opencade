@@ -1,4 +1,8 @@
-import { scenerySprites, drawScenery, groundTexture } from './scenery';
+import { CITY_KERB, fallbackScenery, harbours } from './landscape';
+import { materials, surface, type Materials } from './terrain';
+import { horizonOf, type Horizon } from './horizon-sprites';
+import { roadColor } from './surface';
+import { drawScenery, groundTexture } from './scenery';
 import { treeEssence } from './tree-sprites';
 import { isDecor } from './decor-sprites';
 import { isParis } from './paris-sprites';
@@ -18,17 +22,16 @@ interface UrbanGraphics extends Graphics {
 }
 /** Joined capsules: road and border are separate complete passes, never alternating strokes. */
 export function drawRoad(g: Graphics, t: Track, project: (x: number, y: number) => Vec, scale: number, view?: {left: number; right: number; top: number; bottom: number}): void {
-    const road = t.circuit.theme.road ?? (t.circuit.snow.length ? 0xc9dfe9 : t.circuit.family === 'bmx' ? 0x9b744d : 0x38434d);
     for (const border of [true, false]) for (let i=0; i<t.points.length; i++) {
         const a=required(t.points[i]), b=required(t.points[(i+1)%t.points.length]);
         const length=Math.hypot(b.x-a.x,b.y-a.y), nx=-(b.y-a.y)/length, ny=(b.x-a.x)/length;
-        const half=required(t.widths[i])/2 + (border ? (t.circuit.theme.urban ? 3 : .5) : 0);
+        const half=required(t.widths[i])/2 + (border ? (t.circuit.theme.urban ? CITY_KERB : .5) : 0);
         if (view) {
             const p=project(a.x,a.y),q=project(b.x,b.y),r=half*scale;
             if(Math.max(p.x,q.x)+r<view.left || Math.min(p.x,q.x)-r>view.right || Math.max(p.y,q.y)+r<view.top || Math.min(p.y,q.y)-r>view.bottom) continue;
         }
         const corners=[{x:a.x+nx*half,y:a.y+ny*half},{x:b.x+nx*half,y:b.y+ny*half},{x:b.x-nx*half,y:b.y-ny*half},{x:a.x-nx*half,y:a.y-ny*half}];
-        g.fillStyle(border ? t.circuit.theme.border : road);
+        g.fillStyle(border ? t.circuit.theme.border : roadColor(t,i));
         g.fillPoints(corners.map(p=>project(p.x,p.y)),true);
         for (const p of [a,b]) { const q=project(p.x,p.y); g.fillCircle(q.x,q.y,half*scale); }
     }
@@ -66,9 +69,43 @@ export function drawUrban(g: UrbanGraphics, t: Track, project: (x: number, y: nu
     }
 }
 
+/** Join straight portal edges, avoiding the round caps of a road-width stroke. */
+function tunnelsAndPorts(g: Phaser.GameObjects.Graphics, t: Track, project: (x:number,y:number)=>Vec): void {
+    const edge=(i:number,side:number)=>{
+        const a=required(t.points[(i+95)%96]), b=required(t.points[(i+1)%96]), p=required(t.points[i%96]);
+        const k=side*(required(t.widths[i%96])/2-.45)/Math.hypot(b.x-a.x,b.y-a.y);
+        return project(p.x-(b.y-a.y)*k,p.y+(b.x-a.x)*k);
+    };
+    for(const section of t.circuit.tunnel) {
+        const start=Math.floor(section*96/t.circuit.controls.length);
+        for(let i=start;i<start+7;i++) {
+            g.fillStyle(0x19212d,.78);
+            g.fillPoints([edge(i,-1),edge(i,1),edge(i+1,1),edge(i+1,-1)],true);
+            for(const side of [-1,1]) {
+                const p=edge(i,side);
+                g.fillStyle(0xffda73);g.fillCircle(p.x,p.y,2);
+            }
+        }
+        for(const i of [start,start+7]) {
+            const a=edge(i,-1),b=edge(i,1);
+            g.lineStyle(3,0x93a4ae);g.lineBetween(a.x,a.y,b.x,b.y);
+        }
+    }
+    for(const port of harbours(t)) {
+        const p=project(port.x,port.y);
+        g.fillStyle(0xe8d8af);g.fillRoundedRect(p.x-32,p.y-22,64,44,8);
+        g.fillStyle(0x246b94);g.fillRoundedRect(p.x-29,p.y-19,58,38,6);
+        for(const dx of [-16,14]) {
+            g.fillStyle(0xcc8b4e);g.fillRect(p.x+dx,p.y-20,5,21);
+            g.fillStyle(0xffffff);g.fillEllipse(p.x+dx-5,p.y-1,6,16);
+            g.fillStyle(0x70cef2);g.fillRect(p.x+dx-8,p.y+10,8,1);
+        }
+    }
+}
+
 /** World rectangle of the static road layer (top left, and its size in pixels at the top-view scale 5). */
-export function roadBounds(t: Track): { left: number; top: number; width: number; height: number } {
-    const margin = Math.max(32, Math.max(...t.widths) / 2 + 20);
+export function roadBounds(t: Track, padding = 32): { left: number; top: number; width: number; height: number } {
+    const margin = Math.max(padding, Math.max(...t.widths) / 2 + 20);
     const left = Math.min(...t.points.map(p => p.x)) - margin;
     const top = Math.min(...t.points.map(p => p.y)) - margin;
     const width = Math.ceil((Math.max(...t.points.map(p => p.x)) + margin - left) * 5);
@@ -79,19 +116,21 @@ export function roadBounds(t: Track): { left: number; top: number; width: number
  * landscape, road, rails, road art, trees and roadside props. Shared by the scene and the thumbnail.
  * `drawnTrees`: David's trees are drawn by the scene from above, so their vector trees are left out.
  * `drawnDecor`: likewise his barrier, crate and direction sign (Z47); `drawnParis`: the drawn Paris props. */
-export function paintRoadLayer(g: Phaser.GameObjects.Graphics, t: Track, left: number, top: number, drawnTrees = false, drawnDecor = false, drawnParis = false): void {
+export function paintRoadLayer(g: Phaser.GameObjects.Graphics, t: Track, left: number, top: number, drawnTrees = false, drawnDecor = false, drawnParis = false, textured = false): void {
     const projectStatic = (x: number, y: number): Vec => ({ x: (x - left) * 5, y: (y - top) * 5 });
-    groundTexture(g,t,projectStatic);
-    kartLandscape(g,t,projectStatic,5,0,true);
-    drawRoad(g, t, projectStatic, 5);
+    if (!textured) groundTexture(g,t,projectStatic);
+    kartLandscape(g,t,projectStatic,5,0,true,0,textured);
+    if (!textured) drawRoad(g, t, projectStatic, 5);
     drawUrban(g, t, projectStatic, 5);
+    tunnelsAndPorts(g,t,projectStatic);
     kartRoadArt(g,t,projectStatic,5,0,true);
     const theme=t.circuit.theme.kart;
-    if (theme && !(drawnTrees && theme === 'autumn')) for (const tree of t.trees)
+    if (!textured && theme && !(drawnTrees && theme === 'autumn')) for (const tree of t.trees)
         kartTree(g,theme,projectStatic(tree.x,tree.y),tree.radius,5,0,true);
-    for (const item of scenerySprites(t)) {
+    for (const item of fallbackScenery(t)) {
+        if (textured && !isDecor(item.kind) && !isParis(item.kind)) continue;
         if (drawnTrees && (item.kind === 'tree' || item.kind === 'fir') && treeEssence(t, item, item.kind)) continue;
-        if (drawnDecor && isDecor(item.kind)) continue;
+        if (isDecor(item.kind) && drawnDecor) continue;
         if (drawnParis && isParis(item.kind)) continue;
         drawScenery(g,item,projectStatic(item.x,item.y),5);
     }
@@ -101,6 +140,10 @@ export function paintRoadLayer(g: Phaser.GameObjects.Graphics, t: Track, left: n
  * A single owned texture is replaced on track changes and released on shutdown. */
 export class RoadLayer {
     private track?: Track;
+    private theme?: Horizon;
+    private loaded?: Materials;
+    private baked?: Materials;
+    private resolution = 1;
     private drawnTrees = false;
     private drawnDecor = false;
     private drawnParis = false;
@@ -108,24 +151,53 @@ export class RoadLayer {
     private left = 0;
     private top = 0;
     private readonly key = 'derapage-road';
-    constructor(private readonly scene: Phaser.Scene) {}
+    constructor(private readonly scene: Phaser.Scene, private readonly refresh: () => void) {}
     draw(t: Track, project: (x: number, y: number) => Vec, scale: number, rotation: number, drawnTrees = false, drawnDecor = false, drawnParis = false): void {
-        if (this.track !== t || this.drawnTrees !== drawnTrees || this.drawnDecor !== drawnDecor || this.drawnParis !== drawnParis) {
+        const theme = horizonOf(t);
+        if (this.theme !== theme && typeof Image !== 'undefined') {
+            this.theme = theme;
+            this.loaded = undefined;
+            void materials(theme).then(images => {
+                if (this.theme === theme && this.track) { this.loaded = images; this.refresh(); }
+            }).catch(() => { /* Keep the procedural surface offline on a cache miss. */ });
+        }
+        if (this.loaded !== this.baked || this.track !== t || this.drawnTrees !== drawnTrees || this.drawnDecor !== drawnDecor || this.drawnParis !== drawnParis) {
             this.destroy();
             this.drawnTrees = drawnTrees; this.drawnDecor = drawnDecor; this.drawnParis = drawnParis;
-            const box = roadBounds(t);
+            this.baked = this.loaded;
+            const box = roadBounds(t, this.baked ? 80 : 32);
             this.left = box.left; this.top = box.top;
             const g = this.scene.make.graphics({ x: 0, y: 0 });
-            paintRoadLayer(g, t, box.left, box.top, drawnTrees, drawnDecor, drawnParis);
-            const { width, height } = box;
-            g.generateTexture(this.key, width, height);
+            // Keep at least one source pixel for two physical pixels at phone
+            // zoom 700/640. Low-density screens need no supersampling.
+            this.resolution = this.baked ? Math.min(5/3,Math.max(1,window.devicePixelRatio*5/9)) : 1;
+            const texture = this.baked && this.scene.textures.createCanvas(this.key,
+                Math.ceil(box.width*this.resolution), Math.ceil(box.height*this.resolution));
+            if (texture && this.baked) {
+                const ctx = texture.context;
+                ctx.save();
+                ctx.scale(this.resolution,this.resolution);
+                surface(ctx,t,(x,y) => ({x:(x-box.left)*5,y:(y-box.top)*5}),this.baked);
+                this.parisOnGround=theme==='urbaine';
+                ctx.restore();
+                g.scaleCanvas(this.resolution,this.resolution);
+                paintRoadLayer(g,t,box.left,box.top,drawnTrees,drawnDecor,true,true);
+                g.generateTexture(texture.canvas);
+                texture.refresh();
+            } else {
+                this.resolution = 1;
+                this.parisOnGround=false;
+                paintRoadLayer(g,t,box.left,box.top,drawnTrees,drawnDecor,drawnParis);
+                g.generateTexture(this.key,box.width,box.height);
+            }
             g.destroy();
             this.image = this.scene.add.image(0, 0, this.key).setOrigin(0, 0);
             this.track = t;
         }
         const origin = project(this.left, this.top);
-        this.image?.setPosition(origin.x, origin.y).setScale(scale / 5).setRotation(rotation).setVisible(true);
+        this.image?.setPosition(origin.x, origin.y).setScale(scale / 5 / this.resolution).setRotation(rotation).setVisible(true);
     }
+    parisOnGround=false;
     hide(): void { this.image?.setVisible(false); }
     destroy(): void {
         this.image?.destroy();
@@ -136,7 +208,7 @@ export class RoadLayer {
 }
 
 /** Conservative screen bounds; padding includes strokes and animated decoration. */
-export function inView(points: Vec[], padding = 0): boolean {
-    return Math.max(...points.map(p => p.x)) + padding >= 0 && Math.min(...points.map(p => p.x)) - padding <= 360
-        && Math.max(...points.map(p => p.y)) + padding >= 96 && Math.min(...points.map(p => p.y)) - padding <= 640;
+export function inView(points: Vec[], padding = 0, left = 0, top = 96): boolean {
+    return Math.max(...points.map(p => p.x)) + padding >= left && Math.min(...points.map(p => p.x)) - padding <= 360-left
+        && Math.max(...points.map(p => p.y)) + padding >= top && Math.min(...points.map(p => p.y)) - padding <= 640;
 }

@@ -213,7 +213,7 @@ async function miniMapAndHeldBonus() {
                 assert.equal(h.scene.heldBonus, kind, `bonus in hand shown (${item})`);
                 assert(h.images.some(i => i.placements.setVisible?.at(-1) && i.texture.key.includes(`emblem-${kind}`)), `emblem drawn for ${item}`);
                 const box = h.calls.filter(c => c[0] === 'fillRoundedRect' && c[3] === 44 && c[4] === 44).at(-1);
-                assert(box && box[2] >= 96 && box[1] + 44 <= 360, 'bonus frame inside the canvas, below the HUD band where the DOM chronos sit');
+                assert(box && box[2] + 44 <= 96 && box[1] + 44 <= 360, 'bonus frame inside the canvas, inside the HUD band');
             }
             p.item = null; h.frame(); assert.equal(h.scene.heldBonus, null, 'emblem leaves with the bonus');
         }
@@ -256,12 +256,12 @@ async function drawnBonuses() {
     console.log('Drawn bonuses: common icons, capsule box, cloud puddle, both views');
 }
 // Z44: David's drawn trees. Once their chunk is loaded, the trees are his drawings, the essences follow the ambiance
-// of the circuit (palm on the coast, fir in the mountains...), top view from above and side view as a 3D panel,
+// of the circuit (palm in the desert, fir in the mountains...), top view from above and side view as a 3D panel,
 // and the vector tree is neither baked into the road nor drawn as a 3D panel.
 async function drawnTreesInScene() {
     const { TREE_SPRITES, drawnTrees, ambiance } = await import('../src/games/derapage/tree-sprites.ts');
-    // Circuit index -> essences expected: meadows, Ardennes, coast, frozen mountains, Feuilles Folles, Bambou Express (3D).
-    const cases = [[5, ['feuillu', 'cerisier']], [16, ['sapin', 'feuillu']], [27, ['palmier']], [28, ['sapin']], [19, ['erable']], [17, ['bambou']]];
+    // Circuit index -> essences expected: desert, galaxy, meadows, Ardennes, coast, frozen mountains, Feuilles Folles, Bambou Express (3D).
+    const cases = [[8, ['palmier']], [12, []], [5, ['feuillu', 'cerisier']], [16, ['sapin', 'feuillu']], [27, ['sapin']], [28, ['sapin']], [19, ['erable']], [17, ['bambou']]];
     const shownTrees = h => h.images.filter(i => i.placements.setVisible?.at(-1) && i.texture.key.startsWith('derapage-tree-')).map(i => i.texture.key.slice(14));
     const h = await mount('derapage', 'dragon', false); h.session.send('start');
     try {
@@ -271,6 +271,11 @@ async function drawnTreesInScene() {
             const t = h.engine.track;
             assert.deepEqual([...ambiance(t)].sort(), [...expected].sort(), `circuit ${level + 1}: essences of its ambiance`);
             const trees = drawnTrees(t);
+            if (!expected.length) {
+                assert.equal(trees.length, 0, 'no trees on the ovals');
+                assert(!scenerySprites(t).some(p => p.kind === 'tree' || p.kind === 'fir'));
+                continue;
+            }
             assert(trees.length > 0, `circuit ${level + 1} has trees`);
             const tree = trees[Math.floor(trees.length / 2)];
             for (const view3d of [false, true]) {
@@ -372,6 +377,7 @@ async function treeSizes() {
             const crown = visible(h, 'derapage-tree-').find(i => i.texture.key.endsWith('_top'));
             const kart = visible(h, 'derapage-kart-').find(i => i.texture.key.endsWith('_top'));
             assert(crown && kart, `circuit ${level + 1}: a crown and the player's kart from above`);
+            assert.equal(kart.placements.setDisplaySize[1],42,'full top silhouette at nominal scale');
             ratios.top.push(crown.placements.setDisplaySize[0] / kart.placements.setDisplaySize[1]);
         }
         console.log(`Tree sizes measured: 3D ${ratios.side.map(r => r.toFixed(2))} kart heights, top ${ratios.top.map(r => r.toFixed(2))} kart lengths`);

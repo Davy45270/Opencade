@@ -17,9 +17,9 @@ for (const [code, level, from, to] of [['K01',17,67,73],['K02',19,19,21],['K03',
         await page.waitForFunction(() => {
             const s=window.__DERAPAGE_TEST__?.read(),canvas=document.querySelector('#game canvas'),hud=document.querySelector<HTMLElement>('[data-derapage-hud]');
             if(!canvas || !hud || s?.status!=='playing' || s.karts.length!==5) return false;
-            const box=canvas.getBoundingClientRect(),bounds=hud.getBoundingClientRect(),scale=box.width/360;
-            const timer=hud.firstElementChild;if(!timer) return false;
-            return bounds.top>=box.top && bounds.bottom<=box.top+96*scale && bounds.right<=box.right && Number.parseFloat(getComputedStyle(timer).fontSize)>=22*scale;
+            const box=canvas.getBoundingClientRect(),bounds=hud.getBoundingClientRect(),scale=box.height/640;
+            const timer=document.querySelector('#hud .center .hud-value');if(!timer) return false;
+            return bounds.top>=box.top && bounds.bottom<=box.top+96*scale && bounds.right<=box.right && Number.parseFloat(getComputedStyle(timer).fontSize)>=22*scale && box.top<=64 && hud.textContent.includes("MEILLEUR") && hud.textContent.includes("COURSE");
         });
         await page.screenshot({path:`test-results/screenshots/catalogue-${code}-depart.png`});
         const box=await page.locator('#game canvas').boundingBox();

@@ -1,0 +1,3271 @@
+{
+  "schemaVersion": "1.0",
+  "game": "opencade",
+  "registryCommit": "f75cf1b591551b0613adc8d4454527bacec67a87",
+  "assets": [
+    {
+      "assetId": "asset-style-style-0004",
+      "assetVersion": "1",
+      "path": "src/games/busfolie/style.css",
+      "role": "style",
+      "scene": "busfolie",
+      "sha256": "598b9f4cf53171c76156a71bc7de017b7f02158c4a87637fbfbb404e2227a4fa"
+    },
+    {
+      "assetId": "asset-style-style-0005",
+      "assetVersion": "2",
+      "path": "src/games/demineur/style.css",
+      "role": "style",
+      "scene": "demineur",
+      "sha256": "775d834cbbc389d2876095222207c9220177bf1a2b488e4789f05916f8a7e3e0"
+    },
+    {
+      "assetId": "asset-style-style-0006",
+      "assetVersion": "1",
+      "path": "src/games/devisso/style.css",
+      "role": "style",
+      "scene": "devisso",
+      "sha256": "8fc17d197de1585b08f0e05aaf4a33e995f2f021db511bd4ec4c1d1c77b7dabc"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0004",
+      "assetVersion": "5",
+      "path": "src/games/briqueterie/scene.ts",
+      "role": "sprite",
+      "scene": "docs/characters-games-4-validation.json",
+      "sha256": "e8f735b1c027209cab8c5a4e7fb4d8dcc746140fc6594a029f1804880d00de82"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0014",
+      "assetVersion": "3",
+      "path": "src/games/essaim/scene.ts",
+      "role": "sprite",
+      "scene": "docs/characters-games-4-validation.json",
+      "sha256": "d1cd9028f03a5ef8f04b6c9a4d6c60b193868a2d02dc9429eebd27a7ce8fbf3b"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0015",
+      "assetVersion": "6",
+      "path": "src/games/ferraille/scene.ts",
+      "role": "sprite",
+      "scene": "docs/characters-games-4-validation.json",
+      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0019",
+      "assetVersion": "5",
+      "path": "src/games/orbite/scene.ts",
+      "role": "sprite",
+      "scene": "docs/orbite-validation.json",
+      "sha256": "0a3afc462a54268de6117b0c5ea4602fc33a63b60c135855c2bbe14b5dc5f640"
+    },
+    {
+      "assetId": "asset-image-game-alunir-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-alunir.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-alunir.webp",
+      "sha256": "b5a7446408cf45d2157db6103efc0722f88f75d693f579026447e50633ad98da"
+    },
+    {
+      "assetId": "asset-image-game-artificiers-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-artificiers.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-artificiers.webp",
+      "sha256": "99fcfb081f3fc142cc673250dd5b384cfd8f97789c8d450cd34c18310202362c"
+    },
+    {
+      "assetId": "asset-image-game-bombercade-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-bombercade.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-bombercade.webp",
+      "sha256": "75bc30a99cdef9352b9a39809bdf690ed522176d5a4df752ba7afb44ccabdd5c"
+    },
+    {
+      "assetId": "asset-image-game-briqueterie-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-briqueterie.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-briqueterie.webp",
+      "sha256": "c6489d18763580695ec0630e66b0165b6a10c0d1ca61bb52945d2b65e2f45a4c"
+    },
+    {
+      "assetId": "asset-image-game-bubble-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-bubble.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-bubble.webp",
+      "sha256": "d02fa2f55a7abb569ad8dc59eb0ffefec1643c4287107f26dcf80d8dd045822a"
+    },
+    {
+      "assetId": "asset-image-game-caisses-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-caisses.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-caisses.webp",
+      "sha256": "de543d99588b0ee31c31d4c63e0c7f17b6aab694b61627db052f0231016f5998"
+    },
+    {
+      "assetId": "asset-image-game-collier-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-collier.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-collier.webp",
+      "sha256": "7c072f73f6f0a9ef7c854cc4cb00fd01eb2d600c4e9070d69ec9ebad6353cf24"
+    },
+    {
+      "assetId": "asset-image-game-dedale-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-dedale.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-dedale.webp",
+      "sha256": "a0fc1fc13f0a50abff7f083be791768da9806542f3a20d1d207262f3338f5a14"
+    },
+    {
+      "assetId": "asset-image-game-derapage-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-derapage.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-derapage.webp",
+      "sha256": "fbb6db1ca1f798ea606a240efc5e7b7e32cb790877a4f430882939f27ceb1171"
+    },
+    {
+      "assetId": "asset-image-game-empilo-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-empilo.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-empilo.webp",
+      "sha256": "b8f40a76bf72b834477aa97cb852ed375e486def84e9603da3dab259aee3bf0e"
+    },
+    {
+      "assetId": "asset-image-game-essaim-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-essaim.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-essaim.webp",
+      "sha256": "275c54a341181094db5428a0360feb997a578025b5c0550fdad9afa939f8c548"
+    },
+    {
+      "assetId": "asset-image-game-ferraille-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-ferraille.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-ferraille.webp",
+      "sha256": "eb4fa8f470f9af17103710f0d5d5a3ee67bd345c5d8fce668cc4c47a6412f2d3"
+    },
+    {
+      "assetId": "asset-image-game-gourmandises-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-gourmandises.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-gourmandises.webp",
+      "sha256": "1795577a11c0a63d59d1ddb216030536417ebcfd61cf7c89831aae724dcaaee0"
+    },
+    {
+      "assetId": "asset-image-game-marmaille-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-marmaille.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-marmaille.webp",
+      "sha256": "3eb9a46d4a274462f38c04ce58714bdd4e41d92e8a66763763f817939eb0dd6e"
+    },
+    {
+      "assetId": "asset-image-game-orbite-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-orbite.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-orbite.webp",
+      "sha256": "188cb131cca2e3177847841e59d6f61dfe8282c00c622c8dca5b0e50ce63fa33"
+    },
+    {
+      "assetId": "asset-image-game-pepites-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-pepites.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-pepites.webp",
+      "sha256": "c6175dcb92e2af3bcd510fe5e9304ea999e9d2408ec6f05538e34ec3dda8dc58"
+    },
+    {
+      "assetId": "asset-image-game-serpentin-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-serpentin.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-serpentin.webp",
+      "sha256": "641a0569a5738c5a18570225437df5cb27a8fdf120dd80500ea0442c76de8556"
+    },
+    {
+      "assetId": "asset-image-game-traverse-0002",
+      "assetVersion": "1",
+      "path": "docs/screenshots/game-traverse.webp",
+      "role": "image",
+      "scene": "docs/screenshots/game-traverse.webp",
+      "sha256": "438455b6e76abcdb661ab905cde4693f11bab31f69b47f14a96e762d760062f7"
+    },
+    {
+      "assetId": "asset-image-home-desktop-0001",
+      "assetVersion": "2",
+      "path": "docs/screenshots/home-desktop.webp",
+      "role": "image",
+      "scene": "docs/screenshots/home-desktop.webp",
+      "sha256": "669b6ef55e644e48d1fcb2c9b639542069e06aa3e598cf57e649ee175cf5ee7a"
+    },
+    {
+      "assetId": "asset-image-home-phone-0001",
+      "assetVersion": "2",
+      "path": "docs/screenshots/home-phone.webp",
+      "role": "image",
+      "scene": "docs/screenshots/home-phone.webp",
+      "sha256": "dedf6ed8dfa22055121999b04135f24179f96cd9da72875da806c109cbf0191f"
+    },
+    {
+      "assetId": "asset-style-style-0007",
+      "assetVersion": "1",
+      "path": "src/games/fusio/style.css",
+      "role": "style",
+      "scene": "fusio",
+      "sha256": "639b9461d61534b69924f6b9a7781e3d73a07139f2e4a271be9a7fcfa118ac57"
+    },
+    {
+      "assetId": "asset-image-opencade-192-0002",
+      "assetVersion": "2",
+      "path": "public/icons/opencade-192.png",
+      "role": "icon",
+      "scene": "index.html",
+      "sha256": "ac845e58364d22360bb41c419fa014242c5ae3249f635dfb84b9a78d10160fc9"
+    },
+    {
+      "assetId": "asset-image-opencadkid-0002",
+      "assetVersion": "2",
+      "path": "public/autres-jeux/opencadkid.png",
+      "role": "image",
+      "scene": "public/autres-jeux/opencadkid.png",
+      "sha256": "b39eed18dca40165574b7d6322227c5edbb17e76386b39bf0f47f28d4afd295e"
+    },
+    {
+      "assetId": "asset-image-petit-astronome-0002",
+      "assetVersion": "2",
+      "path": "public/autres-jeux/petit-astronome.png",
+      "role": "image",
+      "scene": "public/autres-jeux/petit-astronome.png",
+      "sha256": "cc08b684944f2da4925b2bdc9b54edf97d7ff778128b642093d1643434d0ec0d"
+    },
+    {
+      "assetId": "asset-image-tictac-0001",
+      "assetVersion": "1",
+      "path": "public/autres-jeux/tictac.png",
+      "role": "image",
+      "scene": "public/autres-jeux/tictac.png",
+      "sha256": "1c1e391372420a309a9bf1cc8c697a51a1519fee2179083b5bd593a39397a552"
+    },
+    {
+      "assetId": "asset-image-opencade-192-0002",
+      "assetVersion": "2",
+      "path": "public/icons/opencade-192.png",
+      "role": "image",
+      "scene": "public/icons/opencade-192.png",
+      "sha256": "ac845e58364d22360bb41c419fa014242c5ae3249f635dfb84b9a78d10160fc9"
+    },
+    {
+      "assetId": "asset-image-opencade-512-0002",
+      "assetVersion": "2",
+      "path": "public/icons/opencade-512.png",
+      "role": "image",
+      "scene": "public/icons/opencade-512.png",
+      "sha256": "27f1f00c047af79ea959ad1425b39923399ced9cb582eda74a9d21c1b423ecf6"
+    },
+    {
+      "assetId": "asset-image-opencade-512-0002",
+      "assetVersion": "2",
+      "path": "public/icons/opencade-maskable-512.png",
+      "role": "image",
+      "scene": "public/icons/opencade-maskable-512.png",
+      "sha256": "27f1f00c047af79ea959ad1425b39923399ced9cb582eda74a9d21c1b423ecf6"
+    },
+    {
+      "assetId": "asset-image-ferraille-relief-0001",
+      "assetVersion": "1",
+      "path": "public/ferraille-relief.png",
+      "role": "sprite",
+      "scene": "public/pilote.html",
+      "sha256": "e4c4341b9d36f82187db7e97d80051ff4897b14b65d5ebf290cfbe4ba5b43f0f"
+    },
+    {
+      "assetId": "asset-image-opencade-192-0002",
+      "assetVersion": "2",
+      "path": "public/icons/opencade-192.png",
+      "role": "icon",
+      "scene": "pwa-manifest.ts",
+      "sha256": "ac845e58364d22360bb41c419fa014242c5ae3249f635dfb84b9a78d10160fc9"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0002",
+      "assetVersion": "3",
+      "path": "src/games/artificiers/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/artificiers-scene-checks.js",
+      "sha256": "984b078131d11b35186a600bd55774480dc79f3353be52d6b1f5d2c2ba5343a4"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0002",
+      "assetVersion": "3",
+      "path": "src/games/artificiers/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/audit-artificiers-mutations.js",
+      "sha256": "984b078131d11b35186a600bd55774480dc79f3353be52d6b1f5d2c2ba5343a4"
+    },
+    {
+      "assetId": "asset-codegenerated-arena-0001",
+      "assetVersion": "3",
+      "path": "src/games/bombercade/arena.ts",
+      "role": "sprite",
+      "scene": "scripts/bombercade-scene-oracle.js",
+      "sha256": "90d64374eb2293e1054a39dae5484e6529b994f5bf573b5c6abf8fededa71536"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0003",
+      "assetVersion": "3",
+      "path": "src/games/bombercade/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/bombercade-scene-oracle.js",
+      "sha256": "a7b4903e60834049df3dad9eb41a8de6208cee76fe91f289757f4c4f45d2ab0c"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0011",
+      "assetVersion": "7",
+      "path": "src/games/derapage/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/check-derapage-cadence.js",
+      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+    },
+    {
+      "assetId": "asset-style-style-0009",
+      "assetVersion": "11",
+      "path": "src/style.css",
+      "role": "style",
+      "scene": "scripts/check-derapage-screen.js",
+      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+    },
+    {
+      "assetId": "asset-codegenerated-art-0002",
+      "assetVersion": "3",
+      "path": "src/games/essaim/art.ts",
+      "role": "sprite",
+      "scene": "scripts/check-essaim-signature-art.js",
+      "sha256": "bc41c505eed137aaa5a8a3a63f45811dce41ae09ca7af2b0e5e8baf9e3868155"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0011",
+      "assetVersion": "7",
+      "path": "src/games/derapage/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/check-level-catalogue-kart-mutations.js",
+      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+    },
+    {
+      "assetId": "asset-codegenerated-road-0001",
+      "assetVersion": "4",
+      "path": "src/games/derapage/road.ts",
+      "role": "sprite",
+      "scene": "scripts/check-level-catalogue-kart.js",
+      "sha256": "b66b7267d505dc851d82bc2c96faa2a26aa36cc126d8d259cc7a17efdb2e5940"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0011",
+      "assetVersion": "7",
+      "path": "src/games/derapage/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/check-level-catalogue-kart.js",
+      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0008",
+      "assetVersion": "3",
+      "path": "src/games/collier/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/collier-mutations.json",
+      "sha256": "0e1972d0e6e5c5b4fd1efc5552a128946d8ae5bccc5971bf5f917c56117aad10"
+    },
+    {
+      "assetId": "asset-codegenerated-collier-graphics-meter-0001",
+      "assetVersion": "1",
+      "path": "scripts/collier-graphics-meter.js",
+      "role": "sprite",
+      "scene": "scripts/collier-scene-oracles.js",
+      "sha256": "6e1b52acf3a533d1ba6c501cf9adcc6e6a0f2490d4c74092d218383bb87d89ce"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0008",
+      "assetVersion": "3",
+      "path": "src/games/collier/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/collier-scene-oracles.js",
+      "sha256": "0e1972d0e6e5c5b4fd1efc5552a128946d8ae5bccc5971bf5f917c56117aad10"
+    },
+    {
+      "assetId": "asset-style-style-0009",
+      "assetVersion": "11",
+      "path": "src/style.css",
+      "role": "style",
+      "scene": "scripts/collier-scene-oracles.js",
+      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0011",
+      "assetVersion": "7",
+      "path": "src/games/derapage/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/derapage-mobile-mutations.js",
+      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0011",
+      "assetVersion": "7",
+      "path": "src/games/derapage/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/derapage-mobile-scene.js",
+      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0015",
+      "assetVersion": "6",
+      "path": "src/games/ferraille/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/ferraille-scene-checks.js",
+      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0017",
+      "assetVersion": "2",
+      "path": "src/games/gourmandises/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/gourmandises-mutations.json",
+      "sha256": "b5e70ea0a5ee530af40ff9fe4ec56fe60b20f4c12a5600e7f15b19e2586b8c60"
+    },
+    {
+      "assetId": "asset-style-style-0008",
+      "assetVersion": "1",
+      "path": "src/games/gourmandises/style.css",
+      "role": "style",
+      "scene": "scripts/gourmandises-mutations.json",
+      "sha256": "7c18fa4c6094da5233edfd35128785d21dab5c921f1752c45c6b08485778a424"
+    },
+    {
+      "assetId": "asset-style-style-0008",
+      "assetVersion": "1",
+      "path": "src/games/gourmandises/style.css",
+      "role": "style",
+      "scene": "scripts/gourmandises-presentation-oracles.js",
+      "sha256": "7c18fa4c6094da5233edfd35128785d21dab5c921f1752c45c6b08485778a424"
+    },
+    {
+      "assetId": "asset-style-style-0009",
+      "assetVersion": "11",
+      "path": "src/style.css",
+      "role": "style",
+      "scene": "scripts/gourmandises-presentation-oracles.js",
+      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+    },
+    {
+      "assetId": "asset-codegenerated-gourmandises-presentation-oracle-0001",
+      "assetVersion": "2",
+      "path": "scripts/gourmandises-presentation-oracles.js",
+      "role": "sprite",
+      "scene": "scripts/gourmandises-validation.js",
+      "sha256": "fe1972f8ffa17a62946040837af1398b06baf7d56258339f5796ed336ef98960"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0017",
+      "assetVersion": "2",
+      "path": "src/games/gourmandises/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/gourmandises-validation.js",
+      "sha256": "b5e70ea0a5ee530af40ff9fe4ec56fe60b20f4c12a5600e7f15b19e2586b8c60"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0011",
+      "assetVersion": "7",
+      "path": "src/games/derapage/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/measure-derapage-all.js",
+      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0011",
+      "assetVersion": "7",
+      "path": "src/games/derapage/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/measure-derapage-render.js",
+      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+    },
+    {
+      "assetId": "asset-codegenerated-assets-0001",
+      "assetVersion": "1",
+      "path": "scripts/assets.js",
+      "role": "sprite",
+      "scene": "scripts/node-checks.js",
+      "sha256": "16eb22155b769447472a5c5290e63d7c0c66df12d5958dcaff592b1679bf0c06"
+    },
+    {
+      "assetId": "asset-codegenerated-test-assets-0001",
+      "assetVersion": "1",
+      "path": "scripts/test-assets.js",
+      "role": "sprite",
+      "scene": "scripts/node-checks.js",
+      "sha256": "fef64ef090d11abcc5819e66cb89843fbbe27040bdae796a7a7c0019b2213bd0"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0019",
+      "assetVersion": "5",
+      "path": "src/games/orbite/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/orbite-scene-checks.js",
+      "sha256": "0a3afc462a54268de6117b0c5ea4602fc33a63b60c135855c2bbe14b5dc5f640"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0021",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/petits-pompiers-scene-oracle.js",
+      "sha256": "42dd0eb5443a7708c629e7a0e10f10ce85f8e67a4aae6482ebf9514d86ff1f1a"
+    },
+    {
+      "assetId": "asset-codegenerated-screenshots-0001",
+      "assetVersion": "1",
+      "path": "scripts/screenshots.js",
+      "role": "codegenerated",
+      "scene": "scripts/screenshots.js",
+      "sha256": "15bd4afdd6f9b588ffa1078e2e17de6c08d773b85938a92a49ba0bfb37e40bcc"
+    },
+    {
+      "assetId": "asset-codegenerated-assets-0001",
+      "assetVersion": "1",
+      "path": "scripts/assets.js",
+      "role": "sprite",
+      "scene": "scripts/test-assets.js",
+      "sha256": "16eb22155b769447472a5c5290e63d7c0c66df12d5958dcaff592b1679bf0c06"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0021",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/test-e2e-impact.js",
+      "sha256": "42dd0eb5443a7708c629e7a0e10f10ce85f8e67a4aae6482ebf9514d86ff1f1a"
+    },
+    {
+      "assetId": "asset-codegenerated-petits-pompiers-spec-0001",
+      "assetVersion": "1",
+      "path": "tests/e2e/petits-pompiers.spec.ts",
+      "role": "sprite",
+      "scene": "scripts/test-e2e-impact.js",
+      "sha256": "94987543a220c2481b65cc7b7b58a41bf210bb1ff3854b8d1f95b9edde2029f5"
+    },
+    {
+      "assetId": "asset-codegenerated-thumbnails-spec-0001",
+      "assetVersion": "3",
+      "path": "tests/e2e/thumbnails.spec.ts",
+      "role": "sprite",
+      "scene": "scripts/test-e2e-impact.js",
+      "sha256": "f45fcd8f62ff02c24649f1f0bc1f7476f93b04ef9929ed9ce5aa477e05e8b94c"
+    },
+    {
+      "assetId": "asset-style-style-0009",
+      "assetVersion": "11",
+      "path": "src/style.css",
+      "role": "style",
+      "scene": "scripts/test-e2e-impact.js",
+      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+    },
+    {
+      "assetId": "asset-style-style-0009",
+      "assetVersion": "11",
+      "path": "src/style.css",
+      "role": "style",
+      "scene": "scripts/validate-action-scenes.js",
+      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0001",
+      "assetVersion": "3",
+      "path": "src/games/alunir/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/validate-alunir-scene.js",
+      "sha256": "60cd16b6b6b90f49a41122c7a93ad8f9cfe6466fde44076c914fcfaf8fd46771"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0001",
+      "assetVersion": "3",
+      "path": "src/games/alunir/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/validate-alunir.js",
+      "sha256": "60cd16b6b6b90f49a41122c7a93ad8f9cfe6466fde44076c914fcfaf8fd46771"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0015",
+      "assetVersion": "6",
+      "path": "src/games/ferraille/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/validate-briqueterie-scene.js",
+      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+    },
+    {
+      "assetId": "asset-style-style-0009",
+      "assetVersion": "11",
+      "path": "src/style.css",
+      "role": "style",
+      "scene": "scripts/validate-briqueterie-scene.js",
+      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0014",
+      "assetVersion": "3",
+      "path": "src/games/essaim/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/validate-character-games-4.js",
+      "sha256": "d1cd9028f03a5ef8f04b6c9a4d6c60b193868a2d02dc9429eebd27a7ce8fbf3b"
+    },
+    {
+      "assetId": "asset-codegenerated-panel-0001",
+      "assetVersion": "2",
+      "path": "src/characters/panel.ts",
+      "role": "sprite",
+      "scene": "scripts/validate-characters.js",
+      "sha256": "01a94893a554281d32c431fb583def6a0378d6c35f6a6aa759f7c4769bd9f1be"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0015",
+      "assetVersion": "6",
+      "path": "src/games/ferraille/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/validate-ferraille-levels.js",
+      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+    },
+    {
+      "assetId": "asset-style-style-0009",
+      "assetVersion": "11",
+      "path": "src/style.css",
+      "role": "style",
+      "scene": "scripts/validate-finger.js",
+      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0019",
+      "assetVersion": "5",
+      "path": "src/games/orbite/scene.ts",
+      "role": "sprite",
+      "scene": "scripts/validate-orbite.js",
+      "sha256": "0a3afc462a54268de6117b0c5ea4602fc33a63b60c135855c2bbe14b5dc5f640"
+    },
+    {
+      "assetId": "asset-style-style-0009",
+      "assetVersion": "11",
+      "path": "src/style.css",
+      "role": "style",
+      "scene": "scripts/validate-pass76.js",
+      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+    },
+    {
+      "assetId": "asset-codegenerated-arcade-phaser-0001",
+      "assetVersion": "1",
+      "path": "src/characters/arcade-phaser.ts",
+      "role": "dessin-code",
+      "scene": "src/characters/arcade-phaser.ts",
+      "sha256": "7f8a6256c0dd83997071b28d7070f3cb364589716742c474911e395c94b9f7fd"
+    },
+    {
+      "assetId": "asset-codegenerated-panel-0001",
+      "assetVersion": "2",
+      "path": "src/characters/panel.ts",
+      "role": "dessin-code",
+      "scene": "src/characters/panel.ts",
+      "sha256": "01a94893a554281d32c431fb583def6a0378d6c35f6a6aa759f7c4769bd9f1be"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0001",
+      "assetVersion": "3",
+      "path": "src/games/alunir/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/alunir/scene.ts",
+      "sha256": "60cd16b6b6b90f49a41122c7a93ad8f9cfe6466fde44076c914fcfaf8fd46771"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0002",
+      "assetVersion": "3",
+      "path": "src/games/artificiers/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/artificiers/scene.ts",
+      "sha256": "984b078131d11b35186a600bd55774480dc79f3353be52d6b1f5d2c2ba5343a4"
+    },
+    {
+      "assetId": "asset-codegenerated-arena-0001",
+      "assetVersion": "3",
+      "path": "src/games/bombercade/arena.ts",
+      "role": "dessin-code",
+      "scene": "src/games/bombercade/arena.ts",
+      "sha256": "90d64374eb2293e1054a39dae5484e6529b994f5bf573b5c6abf8fededa71536"
+    },
+    {
+      "assetId": "asset-image-caisse-0003",
+      "assetVersion": "1",
+      "path": "src/games/bombercade/crate/caisse.webp",
+      "role": "sprite",
+      "scene": "src/games/bombercade/crate-atlas.ts",
+      "sha256": "93359d360153718d9bb5c967f80d1454cb9c38fa7beec88d27b791b4ab5405b5"
+    },
+    {
+      "assetId": "asset-image-caisse-0001",
+      "assetVersion": "1",
+      "path": "src/games/bombercade/crate/caisse.webp",
+      "role": "image",
+      "scene": "src/games/bombercade/crate/caisse.webp",
+      "sha256": "93359d360153718d9bb5c967f80d1454cb9c38fa7beec88d27b791b4ab5405b5"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0003",
+      "assetVersion": "3",
+      "path": "src/games/bombercade/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/bombercade/scene.ts",
+      "sha256": "a7b4903e60834049df3dad9eb41a8de6208cee76fe91f289757f4c4f45d2ab0c"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0004",
+      "assetVersion": "5",
+      "path": "src/games/briqueterie/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/briqueterie/scene.ts",
+      "sha256": "e8f735b1c027209cab8c5a4e7fb4d8dcc746140fc6594a029f1804880d00de82"
+    },
+    {
+      "assetId": "asset-image-c0-0001",
+      "assetVersion": "1",
+      "path": "src/games/bubble/marbles/c0.webp",
+      "role": "image",
+      "scene": "src/games/bubble/marbles/c0.webp",
+      "sha256": "3e5a8c59db8cb3ef15ea37217589b31bf0f8fba8912b44f16f7f84e33a3d8871"
+    },
+    {
+      "assetId": "asset-image-c1-0001",
+      "assetVersion": "1",
+      "path": "src/games/bubble/marbles/c1.webp",
+      "role": "image",
+      "scene": "src/games/bubble/marbles/c1.webp",
+      "sha256": "ac2ad31db3dc4760411031904beb90fc8c6c6e7e4405d132e2d36d46736fbe4f"
+    },
+    {
+      "assetId": "asset-image-c2-0001",
+      "assetVersion": "1",
+      "path": "src/games/bubble/marbles/c2.webp",
+      "role": "image",
+      "scene": "src/games/bubble/marbles/c2.webp",
+      "sha256": "5f90b3217ab351dc6999b13274c14ab32f1ca0f66c506f430f5906d95d19efd2"
+    },
+    {
+      "assetId": "asset-image-c3-0001",
+      "assetVersion": "1",
+      "path": "src/games/bubble/marbles/c3.webp",
+      "role": "image",
+      "scene": "src/games/bubble/marbles/c3.webp",
+      "sha256": "4449802e21169be6d7fd365d9bb8ec534bf07f2e958eccb7e7a3a40d8ac961c4"
+    },
+    {
+      "assetId": "asset-image-c4-0001",
+      "assetVersion": "1",
+      "path": "src/games/bubble/marbles/c4.webp",
+      "role": "image",
+      "scene": "src/games/bubble/marbles/c4.webp",
+      "sha256": "fd449959ac45b51091e87ae1cb683e2c5d9c1ca13f2977e15e0060cefeb0358c"
+    },
+    {
+      "assetId": "asset-image-c5-0001",
+      "assetVersion": "1",
+      "path": "src/games/bubble/marbles/c5.webp",
+      "role": "image",
+      "scene": "src/games/bubble/marbles/c5.webp",
+      "sha256": "2beaa56bbd17a96f15335a9479c71293a6bc89eb44d07e6f0e87bab9a44a8fe2"
+    },
+    {
+      "assetId": "asset-image-prism-0001",
+      "assetVersion": "1",
+      "path": "src/games/bubble/marbles/prism.webp",
+      "role": "image",
+      "scene": "src/games/bubble/marbles/prism.webp",
+      "sha256": "9e6c82345fcf8f7c66f6ca90dc3d29f955ec56b59ccab145e6dd80b3ff138a41"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0005",
+      "assetVersion": "4",
+      "path": "src/games/bubble/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/bubble/scene.ts",
+      "sha256": "1611543ef149cb53d2cae0e8a815467378fb71ec2552679a2ce814c77545b3f2"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0006",
+      "assetVersion": "1",
+      "path": "src/games/busfolie/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/busfolie/scene.ts",
+      "sha256": "0821bad206809adbcb4650ba3d2cf87498534672ed3088f1236d05c43450521c"
+    },
+    {
+      "assetId": "asset-image-caisse-0004",
+      "assetVersion": "1",
+      "path": "src/games/caisses/crate/caisse.webp",
+      "role": "sprite",
+      "scene": "src/games/caisses/crate-atlas.ts",
+      "sha256": "89fd348173d5dfe4a35b6f7962893fd91f3948f66188c19f161def24e50cc569"
+    },
+    {
+      "assetId": "asset-image-caisse-0004",
+      "assetVersion": "1",
+      "path": "src/games/caisses/crate/caisse.webp",
+      "role": "image",
+      "scene": "src/games/caisses/crate/caisse.webp",
+      "sha256": "89fd348173d5dfe4a35b6f7962893fd91f3948f66188c19f161def24e50cc569"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0007",
+      "assetVersion": "4",
+      "path": "src/games/caisses/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/caisses/scene.ts",
+      "sha256": "3fec72f0257497a8d24977173bbd6d3f68b65173063bb434afcca58aa0e27b39"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0008",
+      "assetVersion": "3",
+      "path": "src/games/collier/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/collier/scene.ts",
+      "sha256": "0e1972d0e6e5c5b4fd1efc5552a128946d8ae5bccc5971bf5f917c56117aad10"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0009",
+      "assetVersion": "5",
+      "path": "src/games/dedale/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/dedale/scene.ts",
+      "sha256": "f82e0422e2553310554e2662d03b31951d5522984d5ffaf8459ec0ce01c36fb7"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0010",
+      "assetVersion": "3",
+      "path": "src/games/demineur/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/demineur/scene.ts",
+      "sha256": "70d09957edec60ed1ca3a8982765c21e82143da5ad835a422e3f0bf83bd9a037"
+    },
+    {
+      "assetId": "asset-image-capsule-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/bonus/capsule.webp",
+      "role": "image",
+      "scene": "src/games/derapage/bonus/capsule.webp",
+      "sha256": "3e4f97f83d19e6d4a8a10b8b8023ad945ef8276bde0bdf8ddcad59346ff96078"
+    },
+    {
+      "assetId": "asset-image-capsule-far-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/bonus/capsule_far.webp",
+      "role": "image",
+      "scene": "src/games/derapage/bonus/capsule_far.webp",
+      "sha256": "79650de2bc7efb7f6e34978d0e086666e2aeba0d7bd1c729add2cfa80dd22c4b"
+    },
+    {
+      "assetId": "asset-image-capsule-top-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/bonus/capsule_top.webp",
+      "role": "image",
+      "scene": "src/games/derapage/bonus/capsule_top.webp",
+      "sha256": "8ef1178e7be601d041630072f9669d28f1b53a0264c62b632da01b81ea6d99f5"
+    },
+    {
+      "assetId": "asset-image-cloud-top-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/bonus/cloud_top.webp",
+      "role": "image",
+      "scene": "src/games/derapage/bonus/cloud_top.webp",
+      "sha256": "31ca58049cab1780ab0d467b7c2e1dcfdd9125b4fb6968dba7a6001f402fe2ab"
+    },
+    {
+      "assetId": "asset-image-icon-bulle-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/bonus/icon_bulle.webp",
+      "role": "image",
+      "scene": "src/games/derapage/bonus/icon_bulle.webp",
+      "sha256": "76312c0f49d2c0750c959611e074f21a62de83d8d65d48c7a7d3948b51242eac"
+    },
+    {
+      "assetId": "asset-image-icon-bulle-small-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/bonus/icon_bulle_small.webp",
+      "role": "image",
+      "scene": "src/games/derapage/bonus/icon_bulle_small.webp",
+      "sha256": "9402ea1e6dedfc2f76e1a6cdb82f54da84851d3bcbb69fef6c461b341785f9a9"
+    },
+    {
+      "assetId": "asset-image-icon-flaque-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/bonus/icon_flaque.webp",
+      "role": "image",
+      "scene": "src/games/derapage/bonus/icon_flaque.webp",
+      "sha256": "42908eb08c0073eecad1fb20d34e13d72c64520810f028bf519b34379d34995d"
+    },
+    {
+      "assetId": "asset-image-icon-flaque-small-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/bonus/icon_flaque_small.webp",
+      "role": "image",
+      "scene": "src/games/derapage/bonus/icon_flaque_small.webp",
+      "sha256": "b96390beb23fe666355ec9f1e8366d93d958b23fe548eaaaa8f664ad702b3889"
+    },
+    {
+      "assetId": "asset-image-icon-ressort-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/bonus/icon_ressort.webp",
+      "role": "image",
+      "scene": "src/games/derapage/bonus/icon_ressort.webp",
+      "sha256": "ec40bf47a7465e27a251c0865c4b91868e96034f758393b5340df2f2ea5eda00"
+    },
+    {
+      "assetId": "asset-image-icon-ressort-small-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/bonus/icon_ressort_small.webp",
+      "role": "image",
+      "scene": "src/games/derapage/bonus/icon_ressort_small.webp",
+      "sha256": "5584aee64b75957a7e5df840ccdb57dcff2cc6bc82ddf86d7cf76d10309f694b"
+    },
+    {
+      "assetId": "asset-image-icon-turbo-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/bonus/icon_turbo.webp",
+      "role": "image",
+      "scene": "src/games/derapage/bonus/icon_turbo.webp",
+      "sha256": "f9313894abf16803fe9716b73a7f9c35bc2b904694162b9cb5b9cf9709c75339"
+    },
+    {
+      "assetId": "asset-image-icon-turbo-small-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/bonus/icon_turbo_small.webp",
+      "role": "image",
+      "scene": "src/games/derapage/bonus/icon_turbo_small.webp",
+      "sha256": "64e5d2d91a48e03f75dc9298b33c3a28a2e56706cf71cfdb10ddd0a3e6b8f673"
+    },
+    {
+      "assetId": "asset-image-barriere-3q-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/barriere_3q.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/barriere_3q.webp",
+      "sha256": "791772be8fcc73bcaa0bbd096c7951ebef691f77d9584933e27af51e5b6fe196"
+    },
+    {
+      "assetId": "asset-image-barriere-3q-g-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/barriere_3q_g.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/barriere_3q_g.webp",
+      "sha256": "22cf8d6dbe3dbf8b2a16a5a570d22353c8e17e51037da5387afc0c4dcf5d2eba"
+    },
+    {
+      "assetId": "asset-image-barriere-dessus-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/barriere_dessus.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/barriere_dessus.webp",
+      "sha256": "ce4186c036dabba91527ddcb04d41743a6bb859567ff24742d784f52994f1e6c"
+    },
+    {
+      "assetId": "asset-image-barriere-face-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/barriere_face.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/barriere_face.webp",
+      "sha256": "a8960635e8238e3cd4d980186972f6078e597b8fcc6c02ce53da38c0c9a2b41d"
+    },
+    {
+      "assetId": "asset-image-barriere-profil-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/barriere_profil.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/barriere_profil.webp",
+      "sha256": "cec85b5e3b37141c5be0195eba3327b99ea63c4798160366c96f76844645e0c2"
+    },
+    {
+      "assetId": "asset-image-barriere-profil-g-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/barriere_profil_g.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/barriere_profil_g.webp",
+      "sha256": "2e8467c0f00cade4c2372771bd1c094e928b538e0f2d868373aea6116b396744"
+    },
+    {
+      "assetId": "asset-image-caisse-dessus-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/caisse_dessus.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/caisse_dessus.webp",
+      "sha256": "2ee34601369a56b1673874e5ae0fde3a90f39521d7083fe2b417d543db12fd0d"
+    },
+    {
+      "assetId": "asset-image-caisse-face-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/caisse_face.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/caisse_face.webp",
+      "sha256": "d3571c9e8382deb2592f9074eb70dd11a32f13992d31e2e80bf1b03c909e63d0"
+    },
+    {
+      "assetId": "asset-image-panneau2-dessus-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/panneau2_dessus.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/panneau2_dessus.webp",
+      "sha256": "7372575b0942e194b4810a499264c921dc411a3f87b84aa859f011c4f4864738"
+    },
+    {
+      "assetId": "asset-image-panneau-arriere-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/panneau_arriere.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/panneau_arriere.webp",
+      "sha256": "ce0200a93a74166b8744fbc10c474967224bf4988a1370240acdf7e27eaf9ef3"
+    },
+    {
+      "assetId": "asset-image-panneau-arriere-g-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/panneau_arriere_g.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/panneau_arriere_g.webp",
+      "sha256": "f6aecf6a939df79df0802e5a7b387006d14a2bf2a2ccb52d667bed031bf4af50"
+    },
+    {
+      "assetId": "asset-image-panneau-cote-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/panneau_cote.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/panneau_cote.webp",
+      "sha256": "c3544b98bb9713b6d780651bc313d4746e4df847aed90cffdc5be9aa3a6e2c9d"
+    },
+    {
+      "assetId": "asset-image-panneau-cote-g-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/panneau_cote_g.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/panneau_cote_g.webp",
+      "sha256": "26b02a7a229dc9a5db6a9447168bb420f274e45b06d4ae2fbd909ddee70e78b3"
+    },
+    {
+      "assetId": "asset-image-panneau-dessus-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/panneau_dessus.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/panneau_dessus.webp",
+      "sha256": "2975c9ef747ea3a75e218fa86fba47f4752107006fcc9c72d0ef5265332206da"
+    },
+    {
+      "assetId": "asset-image-panneau-dessus-g-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/panneau_dessus_g.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/panneau_dessus_g.webp",
+      "sha256": "258e25d0211832186882a53cfd57ca9265ac48f5773fbae24ae6513986ae80d8"
+    },
+    {
+      "assetId": "asset-image-panneau-face-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/panneau_face.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/panneau_face.webp",
+      "sha256": "02d926f5d260d69272be2ba36760349af659025561a5622b3c8a11e347e6bdcd"
+    },
+    {
+      "assetId": "asset-image-panneau-face-g-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/panneau_face_g.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/panneau_face_g.webp",
+      "sha256": "d121a77337b98d9a3abb37a73e3b53e0a2373ebab2dabb05bb719dab9ae6706a"
+    },
+    {
+      "assetId": "asset-image-pneus-dessus-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/pneus_dessus.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/pneus_dessus.webp",
+      "sha256": "09ec211178b9985f25baeaffa2e98ce31fd356932f12342dd3354496de768bf7"
+    },
+    {
+      "assetId": "asset-image-pneus-face-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/decor/pneus_face.webp",
+      "role": "image",
+      "scene": "src/games/derapage/decor/pneus_face.webp",
+      "sha256": "6f923532525b2d50ee4c93d7e273103387cd90a885dc8c3693c9ce0a7fd6442f"
+    },
+    {
+      "assetId": "asset-codegenerated-ground-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/ground.ts",
+      "role": "codegenerated",
+      "scene": "src/games/derapage/ground.ts",
+      "sha256": "85e0a7f1d42ce326f28739c38e886b9e6e18bff5f33de273972df4ac1278087f"
+    },
+    {
+      "assetId": "asset-image-bambou-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/horizons/bambou.webp",
+      "role": "image",
+      "scene": "src/games/derapage/horizons/bambou.webp",
+      "sha256": "13adc5565434dd02f8817a7c8f65f742c783187eccdedb87a613070a5dab0b32"
+    },
+    {
+      "assetId": "asset-image-falaises-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/horizons/falaises.webp",
+      "role": "image",
+      "scene": "src/games/derapage/horizons/falaises.webp",
+      "sha256": "cb227344d35966c547bab932881e4f0d64a14a9d8781af440f06d4716f409ee6"
+    },
+    {
+      "assetId": "asset-image-feuilles-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/horizons/feuilles.webp",
+      "role": "image",
+      "scene": "src/games/derapage/horizons/feuilles.webp",
+      "sha256": "20bd44533313ac8e6a0eff785adf8f8c48ee61a977a03bd3666f68a67e82a9b7"
+    },
+    {
+      "assetId": "asset-image-nature-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/horizons/nature.webp",
+      "role": "image",
+      "scene": "src/games/derapage/horizons/nature.webp",
+      "sha256": "56ade6f2b90d876beb8b5caf21a317e09b758bfba261d75f069d9beae69773e0"
+    },
+    {
+      "assetId": "asset-image-ovales-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/horizons/ovales.webp",
+      "role": "image",
+      "scene": "src/games/derapage/horizons/ovales.webp",
+      "sha256": "deb5a7929e927b7dc3f6fa3c846329626d356f1a963e0690dd86eba1e360455f"
+    },
+    {
+      "assetId": "asset-image-quais-0002",
+      "assetVersion": "1",
+      "path": "src/games/derapage/horizons/quais.webp",
+      "role": "image",
+      "scene": "src/games/derapage/horizons/quais.webp",
+      "sha256": "e36511f1a0fb0a0d64af37342178b921de5f057a448de135ff837456f49db541"
+    },
+    {
+      "assetId": "asset-image-rapide-0002",
+      "assetVersion": "1",
+      "path": "src/games/derapage/horizons/rapide.webp",
+      "role": "image",
+      "scene": "src/games/derapage/horizons/rapide.webp",
+      "sha256": "cd2349b11a8da2a2648cea36b1446355f501240e22a5b78f78403ba992d95879"
+    },
+    {
+      "assetId": "asset-image-slalom-0002",
+      "assetVersion": "1",
+      "path": "src/games/derapage/horizons/slalom.webp",
+      "role": "image",
+      "scene": "src/games/derapage/horizons/slalom.webp",
+      "sha256": "5db233c7e0824ed4d38b064c2af1fa2237725a692d9cded568fff11aedfe3266"
+    },
+    {
+      "assetId": "asset-image-technique-0002",
+      "assetVersion": "1",
+      "path": "src/games/derapage/horizons/technique.webp",
+      "role": "image",
+      "scene": "src/games/derapage/horizons/technique.webp",
+      "sha256": "0a81b223f4c8ea5151c88dfbe80108aba3dd1f1571af3c374679613adc82d14d"
+    },
+    {
+      "assetId": "asset-image-urbaine-0002",
+      "assetVersion": "1",
+      "path": "src/games/derapage/horizons/urbaine.webp",
+      "role": "image",
+      "scene": "src/games/derapage/horizons/urbaine.webp",
+      "sha256": "8f3da103f9cb9e2db586251151a70de3d113f67578cf81934cd68040f9a93b24"
+    },
+    {
+      "assetId": "asset-image-volcan-0002",
+      "assetVersion": "1",
+      "path": "src/games/derapage/horizons/volcan.webp",
+      "role": "image",
+      "scene": "src/games/derapage/horizons/volcan.webp",
+      "sha256": "d9a3d44e7943835aca2d77371da28f22c8939afb671ce3c8a7d3e90a33681b13"
+    },
+    {
+      "assetId": "asset-image-dragon-back-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/dragon_back.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/dragon_back.webp",
+      "sha256": "5e9ec9e0343adb660e085e8b7b5d5ce7b958c35fa281ca5eb912ddc19e3bdbb8"
+    },
+    {
+      "assetId": "asset-image-dragon-backleft-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/dragon_backLeft.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/dragon_backLeft.webp",
+      "sha256": "d7babc0db54a0f2e4dd32ee8a3e017e9a2e7304b5b669f75543d5ccccb58ce8f"
+    },
+    {
+      "assetId": "asset-image-dragon-backright-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/dragon_backRight.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/dragon_backRight.webp",
+      "sha256": "33ee364e5ebac402ea03dbfb8d61b00a7420a128d0eff5d8231246e7a7eec3bb"
+    },
+    {
+      "assetId": "asset-image-dragon-front-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/dragon_front.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/dragon_front.webp",
+      "sha256": "b1a112719dd83bd2a92a8eace4987449054bc6c96665a55e53af5a858bae58d8"
+    },
+    {
+      "assetId": "asset-image-dragon-frontleft-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/dragon_frontLeft.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/dragon_frontLeft.webp",
+      "sha256": "b99fcbc6d0f75924e8ef760eabf954519d7c9f623b0a9bc64a113d3973681f03"
+    },
+    {
+      "assetId": "asset-image-dragon-frontright-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/dragon_frontRight.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/dragon_frontRight.webp",
+      "sha256": "f62a3cbf9cfc8199e5d3939b29855542f8491ec496ed491702422ea54d4f3880"
+    },
+    {
+      "assetId": "asset-image-dragon-left-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/dragon_left.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/dragon_left.webp",
+      "sha256": "b1c1ef3232ef94a3a75073d22cc10b5fc339e63d90398bec22236be31f527ba5"
+    },
+    {
+      "assetId": "asset-image-dragon-right-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/dragon_right.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/dragon_right.webp",
+      "sha256": "8ca806b5edc4da94bb3916ab42fe104aa47f6118b18db6811f176efb47c180b7"
+    },
+    {
+      "assetId": "asset-image-dragon-top-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/dragon_top.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/dragon_top.webp",
+      "sha256": "11d441d70bbe5eaf85bdab95c48114d7d5c377f7137eb8ee66ac9cb1fdb1b4d1"
+    },
+    {
+      "assetId": "asset-image-licorne-back-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/licorne_back.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/licorne_back.webp",
+      "sha256": "4eccdbb2d61be6f5bb596b6f142664faad177edbf10a50916cba889ee9175eef"
+    },
+    {
+      "assetId": "asset-image-licorne-backleft-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/licorne_backLeft.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/licorne_backLeft.webp",
+      "sha256": "5f9725cb9f58000f08024e6d96f64b3cfedd775cd70df3e3aec8f93febaf5821"
+    },
+    {
+      "assetId": "asset-image-licorne-backright-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/licorne_backRight.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/licorne_backRight.webp",
+      "sha256": "f246e2c8a4da87bced2d72d30698af34d8989e293f95fc913a3e1d5cb28dc774"
+    },
+    {
+      "assetId": "asset-image-licorne-front-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/licorne_front.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/licorne_front.webp",
+      "sha256": "5603415a382bf65396bf0a8e8d0d09c78dc8dd0269e28c2533dda8c4592ad806"
+    },
+    {
+      "assetId": "asset-image-licorne-frontleft-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/licorne_frontLeft.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/licorne_frontLeft.webp",
+      "sha256": "3367b3b6a65ec829977a2b07d0f4f823097e8887b0e6b216d89fd108bc72a897"
+    },
+    {
+      "assetId": "asset-image-licorne-frontright-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/licorne_frontRight.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/licorne_frontRight.webp",
+      "sha256": "a0c519fc8e5ce0b11b7215423ae2040cbf7d51e5fff5a82d9e6e79d2214eb9a8"
+    },
+    {
+      "assetId": "asset-image-licorne-left-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/licorne_left.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/licorne_left.webp",
+      "sha256": "a75b794024e7a94bdfd7bf1160f734c881fb0adf9bc0bbef60e927ac63e7e575"
+    },
+    {
+      "assetId": "asset-image-licorne-right-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/licorne_right.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/licorne_right.webp",
+      "sha256": "10814ce3a9984a70730a5443f0e3daf5b8dfc4b8b7a9bc853b287bd60a3c985c"
+    },
+    {
+      "assetId": "asset-image-licorne-top-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/licorne_top.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/licorne_top.webp",
+      "sha256": "275c6703c54997a72651db2408a7b4fc25c372bcc9eeb07f2e3deff82559e64e"
+    },
+    {
+      "assetId": "asset-image-panda-back-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/panda_back.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/panda_back.webp",
+      "sha256": "ec840ba97dd8fa1cb94f372b4cc871868e8f15ae2007c2c68a20b00651f6442e"
+    },
+    {
+      "assetId": "asset-image-panda-backleft-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/panda_backLeft.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/panda_backLeft.webp",
+      "sha256": "0ed847e3c79dbeec2a90809f1862c163fb4234e73c3b49d54ca4dbe68dc7ea4a"
+    },
+    {
+      "assetId": "asset-image-panda-backright-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/panda_backRight.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/panda_backRight.webp",
+      "sha256": "9b0ee957bd86aa4d1aad5d053786a9bb6f40fe26d179a2fe86d1833989ba88eb"
+    },
+    {
+      "assetId": "asset-image-panda-front-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/panda_front.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/panda_front.webp",
+      "sha256": "7a0221e8c1bfaccb74d72d56e374e876cf724e72cce0a7292740989d6ed4ff80"
+    },
+    {
+      "assetId": "asset-image-panda-frontleft-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/panda_frontLeft.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/panda_frontLeft.webp",
+      "sha256": "6f136804be146271d3c65ffc748668282f2f3b0013e29a12b336385455dca524"
+    },
+    {
+      "assetId": "asset-image-panda-frontright-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/panda_frontRight.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/panda_frontRight.webp",
+      "sha256": "fb97d021a012d71b70bcc34d0f0d82ad815080c7da3c4772907482122194a906"
+    },
+    {
+      "assetId": "asset-image-panda-left-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/panda_left.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/panda_left.webp",
+      "sha256": "9284d269bb77d290c3b7b37b0e50ad9f0d9e0314cb494bf000d373708a8dcfba"
+    },
+    {
+      "assetId": "asset-image-panda-right-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/panda_right.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/panda_right.webp",
+      "sha256": "187c63fa682bc2772e79406d84c9177a11c133c8550c5da58a289c768f01d57a"
+    },
+    {
+      "assetId": "asset-image-panda-top-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/panda_top.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/panda_top.webp",
+      "sha256": "4e8a85549bf96b9e65c6da436ccd4c430acbb4b4f844223cba71a2f039092801"
+    },
+    {
+      "assetId": "asset-image-pandaroux-back-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/pandaroux_back.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/pandaroux_back.webp",
+      "sha256": "08f3d544e03cce65e1c686e126ba5e56b8bba1d810e1eff62e092c0aea639d32"
+    },
+    {
+      "assetId": "asset-image-pandaroux-backleft-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/pandaroux_backLeft.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/pandaroux_backLeft.webp",
+      "sha256": "d976192437b3e820d1512fc319e5f3ac8782e5e49eb9b770a95d6edb3a68bfd8"
+    },
+    {
+      "assetId": "asset-image-pandaroux-backright-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/pandaroux_backRight.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/pandaroux_backRight.webp",
+      "sha256": "a412236ce1fc6ad11b4812e047b9af05dfb1e9717a0800462449efa3ac309ca5"
+    },
+    {
+      "assetId": "asset-image-pandaroux-front-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/pandaroux_front.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/pandaroux_front.webp",
+      "sha256": "ea786a2834d88f8e48dcff25074b74595f2624f2cd0a2f2c703388de1c5d1024"
+    },
+    {
+      "assetId": "asset-image-pandaroux-frontleft-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/pandaroux_frontLeft.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/pandaroux_frontLeft.webp",
+      "sha256": "6630a8c29cb1677508880d011b67e6ddc3df8211fcba53b9c8d030245ffed588"
+    },
+    {
+      "assetId": "asset-image-pandaroux-frontright-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/pandaroux_frontRight.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/pandaroux_frontRight.webp",
+      "sha256": "aa8ceb179d17cbbfe0566bc38738ae8fca472d1e91236675ed59d6bff4a0a552"
+    },
+    {
+      "assetId": "asset-image-pandaroux-left-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/pandaroux_left.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/pandaroux_left.webp",
+      "sha256": "9617bfb3d4742a98d8271ee5d70c6c2e28590ba9494960638d2445091d513f09"
+    },
+    {
+      "assetId": "asset-image-pandaroux-right-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/pandaroux_right.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/pandaroux_right.webp",
+      "sha256": "0e1040281fbeedaac79565373d07672a4ba606ae9c518c877e7b76abd6dce6da"
+    },
+    {
+      "assetId": "asset-image-pandaroux-top-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/pandaroux_top.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/pandaroux_top.webp",
+      "sha256": "131143a62495b29cddd817f9229b3225a3e044468d6083e75a89833bb2a84837"
+    },
+    {
+      "assetId": "asset-image-singe-back-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/singe_back.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/singe_back.webp",
+      "sha256": "dc1b9ebbec98da94a34e561ec58ee6de36a2c6e130a260b69ac8653b3e9bd873"
+    },
+    {
+      "assetId": "asset-image-singe-backleft-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/singe_backLeft.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/singe_backLeft.webp",
+      "sha256": "727be8c54ca4b7851680b65a18218e1519f425f6b0f4ed2b3ce88f2bdd3f9e54"
+    },
+    {
+      "assetId": "asset-image-singe-backright-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/singe_backRight.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/singe_backRight.webp",
+      "sha256": "f99b7595168625a40da8936f88efd5befcef96bf08ea1151d86812cce2a4caac"
+    },
+    {
+      "assetId": "asset-image-singe-front-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/singe_front.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/singe_front.webp",
+      "sha256": "11cd25884a1c0f8470c2c190fa2673869d7b87d99b6fb9b63d69807333e10579"
+    },
+    {
+      "assetId": "asset-image-singe-frontleft-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/singe_frontLeft.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/singe_frontLeft.webp",
+      "sha256": "9599b1b80194daeed8a82fcfbc20f37dbceb29f97fab059aed22e2f017a7972c"
+    },
+    {
+      "assetId": "asset-image-singe-frontright-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/singe_frontRight.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/singe_frontRight.webp",
+      "sha256": "1275136d8aa3f331f0646588c217c38ace910bb996fc5f469bafa43bb4b13ee3"
+    },
+    {
+      "assetId": "asset-image-singe-left-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/singe_left.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/singe_left.webp",
+      "sha256": "474229e84eb6f6338fe172878d24c5a0363bb1c7a0204c536ee771897adc66cd"
+    },
+    {
+      "assetId": "asset-image-singe-right-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/singe_right.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/singe_right.webp",
+      "sha256": "d94942a014562553ed393ed48e38412f04b61a88f6b863ba45ef8783b9da078a"
+    },
+    {
+      "assetId": "asset-image-singe-top-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/karts/singe_top.webp",
+      "role": "image",
+      "scene": "src/games/derapage/karts/singe_top.webp",
+      "sha256": "71aa2971545f6b258692d0c5cba9b51cacebadb13777f6903ec6c3902a96f3b6"
+    },
+    {
+      "assetId": "asset-codegenerated-motifs-0002",
+      "assetVersion": "1",
+      "path": "src/games/derapage/motifs.ts",
+      "role": "codegenerated",
+      "scene": "src/games/derapage/motifs.ts",
+      "sha256": "35673a9bacce2ff659e6aa7521b1f91b1cde822394b6f833faa5986a1ad59973"
+    },
+    {
+      "assetId": "asset-image-colonne-dessus-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/paris/colonne_dessus.webp",
+      "role": "image",
+      "scene": "src/games/derapage/paris/colonne_dessus.webp",
+      "sha256": "fca5ba95df3486101a171564d7aadfdbc0cab8a2e3f82253cf6597614a1673c8"
+    },
+    {
+      "assetId": "asset-image-colonne-face-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/paris/colonne_face.webp",
+      "role": "image",
+      "scene": "src/games/derapage/paris/colonne_face.webp",
+      "sha256": "c8782956a6adca6fb66cff449beedd0282ec475ee64c4acd7513e1a067acdb0a"
+    },
+    {
+      "assetId": "asset-image-immeuble2-face-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/paris/immeuble2_face.webp",
+      "role": "image",
+      "scene": "src/games/derapage/paris/immeuble2_face.webp",
+      "sha256": "56978d9dcb82406cad7fa23e99586b777adca6aaecc2e419a5ae337b1bb3c37e"
+    },
+    {
+      "assetId": "asset-image-immeuble-dessus-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/paris/immeuble_dessus.webp",
+      "role": "image",
+      "scene": "src/games/derapage/paris/immeuble_dessus.webp",
+      "sha256": "c28250662a393365d8d0a08dfb6306259fc97cfdb6ba77896136cd36c4e22336"
+    },
+    {
+      "assetId": "asset-image-immeuble-face-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/paris/immeuble_face.webp",
+      "role": "image",
+      "scene": "src/games/derapage/paris/immeuble_face.webp",
+      "sha256": "b5f2525f917017ffa254b2f657fd32ebf04d6cc91ca4d010a1cdb0ec73e5f743"
+    },
+    {
+      "assetId": "asset-image-lampadaire-dessus-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/paris/lampadaire_dessus.webp",
+      "role": "image",
+      "scene": "src/games/derapage/paris/lampadaire_dessus.webp",
+      "sha256": "52377c63479cf5d30247628d06efc882b694a53014480412abf1202882c72118"
+    },
+    {
+      "assetId": "asset-image-lampadaire-face-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/paris/lampadaire_face.webp",
+      "role": "image",
+      "scene": "src/games/derapage/paris/lampadaire_face.webp",
+      "sha256": "675ac7683dc2576697039e3bb94199e8aeffa4b558fc0336e092650accbc70fb"
+    },
+    {
+      "assetId": "asset-image-rampe-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/ramp/rampe.webp",
+      "role": "image",
+      "scene": "src/games/derapage/ramp/rampe.webp",
+      "sha256": "4250fa8692fbc1bf75bcbdb6b9e490a2e7fa6a37105e5fddc037735d83af25b6"
+    },
+    {
+      "assetId": "asset-image-rampe-0-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/ramp/rampe_0.webp",
+      "role": "image",
+      "scene": "src/games/derapage/ramp/rampe_0.webp",
+      "sha256": "07017512f97e033996610f8f676b677e563356e20632c70ec1dc3e5e3ecf4459"
+    },
+    {
+      "assetId": "asset-image-rampe-1-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/ramp/rampe_1.webp",
+      "role": "image",
+      "scene": "src/games/derapage/ramp/rampe_1.webp",
+      "sha256": "224995837edeacb30865f27c404b93d720468f5474de4e377ff1f32f6c394c03"
+    },
+    {
+      "assetId": "asset-image-rampe-2-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/ramp/rampe_2.webp",
+      "role": "image",
+      "scene": "src/games/derapage/ramp/rampe_2.webp",
+      "sha256": "5e8d2b904066784135bb9ca98945120db41f9abc8b52984a6d4e8d6ef0ba7466"
+    },
+    {
+      "assetId": "asset-image-rampe-3-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/ramp/rampe_3.webp",
+      "role": "image",
+      "scene": "src/games/derapage/ramp/rampe_3.webp",
+      "sha256": "4cea56bf14dd68706be28ba1a14bf99b553168dde0041950a41bd8f1bcbe23d0"
+    },
+    {
+      "assetId": "asset-codegenerated-road-0001",
+      "assetVersion": "4",
+      "path": "src/games/derapage/road.ts",
+      "role": "dessin-code",
+      "scene": "src/games/derapage/road.ts",
+      "sha256": "b66b7267d505dc851d82bc2c96faa2a26aa36cc126d8d259cc7a17efdb2e5940"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0011",
+      "assetVersion": "7",
+      "path": "src/games/derapage/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/derapage/scene.ts",
+      "sha256": "a76a9f1736de445940b7dd45a246e86fac9759ec3132eddf0b8543181b19f4e5"
+    },
+    {
+      "assetId": "asset-image-bitume-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/terrain/bitume.webp",
+      "role": "image",
+      "scene": "src/games/derapage/terrain/bitume.webp",
+      "sha256": "4d063c372ead69e56099dfe1887ca703f27b5ae763b25d7af8c304801400a1b1"
+    },
+    {
+      "assetId": "asset-image-botte-foin-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/terrain/botte_foin.webp",
+      "role": "image",
+      "scene": "src/games/derapage/terrain/botte_foin.webp",
+      "sha256": "59687fa8821c784d542b302f55a7c5fdfa1bae266c104fb8844539c42346e1e8"
+    },
+    {
+      "assetId": "asset-image-cloture-bois-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/terrain/cloture_bois.webp",
+      "role": "image",
+      "scene": "src/games/derapage/terrain/cloture_bois.webp",
+      "sha256": "1ac7a2bf2edcbb10b8ab3331deeea3ed47f4a52d44930876432064b452fa1e22"
+    },
+    {
+      "assetId": "asset-image-fanions-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/terrain/fanions.webp",
+      "role": "image",
+      "scene": "src/games/derapage/terrain/fanions.webp",
+      "sha256": "ca1984cf8d760ea7b5ca2c5fe1f91752cbe0544ca02afdd2e10c6336ee781a4a"
+    },
+    {
+      "assetId": "asset-image-herbe-0002",
+      "assetVersion": "1",
+      "path": "src/games/derapage/terrain/herbe.webp",
+      "role": "image",
+      "scene": "src/games/derapage/terrain/herbe.webp",
+      "sha256": "9b618e32cbb599a99b8d36e195f5deb5e11f8a7528eeac409de86c02a30e3623"
+    },
+    {
+      "assetId": "asset-image-rocher-0002",
+      "assetVersion": "1",
+      "path": "src/games/derapage/terrain/rocher.webp",
+      "role": "image",
+      "scene": "src/games/derapage/terrain/rocher.webp",
+      "sha256": "f778700317d4dc3d8ed0bd628b9497142d8326eefdb894f6b687d96fc4b67e3f"
+    },
+    {
+      "assetId": "asset-image-vibreur-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/terrain/vibreur.webp",
+      "role": "image",
+      "scene": "src/games/derapage/terrain/vibreur.webp",
+      "sha256": "c825318e17be8c040b35858abb9a3a8b04e3a563ad9e297551d465fb30cd215b"
+    },
+    {
+      "assetId": "asset-image-bambou-side-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/bambou_side.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/bambou_side.webp",
+      "sha256": "a20f154edd16846eea654743c1283749f0d88e8e7808724beeab1b11dd7ef43b"
+    },
+    {
+      "assetId": "asset-image-bambou-side-far-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/bambou_side_far.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/bambou_side_far.webp",
+      "sha256": "aa4c6749e1f82c4fc6e23988aa949f6da16a0da36efbd6309dfe914ee0fbcd47"
+    },
+    {
+      "assetId": "asset-image-cerisier-side-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/cerisier_side.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/cerisier_side.webp",
+      "sha256": "53eda92e2d67e1c5174e0bfd0a9e99595dd95455606e4320da6d3038c509689e"
+    },
+    {
+      "assetId": "asset-image-cerisier-side-far-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/cerisier_side_far.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/cerisier_side_far.webp",
+      "sha256": "79c9dbc940047639eb4a7029ba507e3dedc656a2ff4285d1620b494ef696d759"
+    },
+    {
+      "assetId": "asset-image-cerisier-top-0002",
+      "assetVersion": "2",
+      "path": "src/games/derapage/trees/cerisier_top.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/cerisier_top.webp",
+      "sha256": "4e300c7541c5c4e84dbf41c9b5ad8385f7bbe800478673afdfe917a7b807ab66"
+    },
+    {
+      "assetId": "asset-image-erable-side-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/erable_side.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/erable_side.webp",
+      "sha256": "5217cb2527957d6f7ca5f80af766858cada52e8c3df267ab6a2bc36593c8398e"
+    },
+    {
+      "assetId": "asset-image-erable-side-far-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/erable_side_far.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/erable_side_far.webp",
+      "sha256": "cc029a4e0b7a1f462758e99c3732c545aff59234c53fb4cc5bfe45127279fd73"
+    },
+    {
+      "assetId": "asset-image-erable-top-0002",
+      "assetVersion": "2",
+      "path": "src/games/derapage/trees/erable_top.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/erable_top.webp",
+      "sha256": "b541d7decb8470bff1eafe495d8892560a944b463412d6be7f953bd6814755b9"
+    },
+    {
+      "assetId": "asset-image-feuillu-side-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/feuillu_side.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/feuillu_side.webp",
+      "sha256": "720f60eb4438da2ede6d7f2385572c0ce29ed8b7be3af03203ec959e3158a9ee"
+    },
+    {
+      "assetId": "asset-image-feuillu-side-far-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/feuillu_side_far.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/feuillu_side_far.webp",
+      "sha256": "7659f7cb8fcd2d8c4349b96e92db7e096b6022ad0c523244f830243380bc9b8c"
+    },
+    {
+      "assetId": "asset-image-feuillu-top-0002",
+      "assetVersion": "2",
+      "path": "src/games/derapage/trees/feuillu_top.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/feuillu_top.webp",
+      "sha256": "c9f86a1e7f6c994f916d02df6c12b4324fa7697ebe1f1c834c24986ce8d53112"
+    },
+    {
+      "assetId": "asset-image-palmier-side-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/palmier_side.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/palmier_side.webp",
+      "sha256": "12d933ebfbdb037e3c0fdfe05a427113ca36db4b56d36f9e9bba1eb09e906481"
+    },
+    {
+      "assetId": "asset-image-palmier-side-far-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/palmier_side_far.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/palmier_side_far.webp",
+      "sha256": "4977cfd8c25a4e861fd8a64101f0289ec8884f81b0bdcf0085d32d74b6542a70"
+    },
+    {
+      "assetId": "asset-image-palmier-top-0002",
+      "assetVersion": "2",
+      "path": "src/games/derapage/trees/palmier_top.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/palmier_top.webp",
+      "sha256": "0f3fd878fee80c5c5c8267c7138d8c2dfd3c107da8bd01cc257419ab5377906e"
+    },
+    {
+      "assetId": "asset-image-pommier-side-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/pommier_side.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/pommier_side.webp",
+      "sha256": "a1833d88e0ec83fe529c43ac7f5e7572ce8234ac2f9b307e146b8506cfbf1611"
+    },
+    {
+      "assetId": "asset-image-pommier-side-far-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/pommier_side_far.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/pommier_side_far.webp",
+      "sha256": "ff87e74d8d941c81ec747063683eff0148513d344968e223a4fbeea8e8c5a41a"
+    },
+    {
+      "assetId": "asset-image-pommier-top-0002",
+      "assetVersion": "2",
+      "path": "src/games/derapage/trees/pommier_top.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/pommier_top.webp",
+      "sha256": "ef6f4249af2e595a54876d33f888e7a2ddb87e23ef0626241879aa7d871e3d24"
+    },
+    {
+      "assetId": "asset-image-sapin-side-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/sapin_side.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/sapin_side.webp",
+      "sha256": "03ea4ef3fdd0af84b760cdb8e07da46f28fa51dd2bd914d9a5dcb9d0ef9db362"
+    },
+    {
+      "assetId": "asset-image-sapin-side-far-0001",
+      "assetVersion": "1",
+      "path": "src/games/derapage/trees/sapin_side_far.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/sapin_side_far.webp",
+      "sha256": "c855f17c21c2268c570453417cc1714991b7b3682976e3484c8fe491f3ef4d43"
+    },
+    {
+      "assetId": "asset-image-sapin-top-0002",
+      "assetVersion": "2",
+      "path": "src/games/derapage/trees/sapin_top.webp",
+      "role": "image",
+      "scene": "src/games/derapage/trees/sapin_top.webp",
+      "sha256": "5c4bfb49b434d61120925e3d1fc77a54fdbdd5f536ad0f27a61224b89a12f1c7"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0012",
+      "assetVersion": "1",
+      "path": "src/games/devisso/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/devisso/scene.ts",
+      "sha256": "f6dc5e1ee962aea68b6b039e2a935148ffb0658275171cb195f23a73f891ac42"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0013",
+      "assetVersion": "5",
+      "path": "src/games/empilo/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/empilo/scene.ts",
+      "sha256": "f9d7cf8a00c8f5022f8cfd02b8532df68ddeb2c550f0eb8bf727a766b24b0e18"
+    },
+    {
+      "assetId": "asset-codegenerated-art-0002",
+      "assetVersion": "3",
+      "path": "src/games/essaim/art.ts",
+      "role": "dessin-code",
+      "scene": "src/games/essaim/art.ts",
+      "sha256": "bc41c505eed137aaa5a8a3a63f45811dce41ae09ca7af2b0e5e8baf9e3868155"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0014",
+      "assetVersion": "3",
+      "path": "src/games/essaim/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/essaim/scene.ts",
+      "sha256": "d1cd9028f03a5ef8f04b6c9a4d6c60b193868a2d02dc9429eebd27a7ce8fbf3b"
+    },
+    {
+      "assetId": "asset-codegenerated-decor-cache-0001",
+      "assetVersion": "1",
+      "path": "src/games/ferraille/decor-cache.ts",
+      "role": "dessin-code",
+      "scene": "src/games/ferraille/decor-cache.ts",
+      "sha256": "77c5aa34a161dde7be28460d66b651ce002869763738eb2a704b40cfa8139a86"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0015",
+      "assetVersion": "6",
+      "path": "src/games/ferraille/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/ferraille/scene.ts",
+      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0016",
+      "assetVersion": "1",
+      "path": "src/games/fusio/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/fusio/scene.ts",
+      "sha256": "35f819f6ac3e2d2753be70e80ba31122fe45e12b40f801b1569b7f4a5f96a238"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0017",
+      "assetVersion": "2",
+      "path": "src/games/gourmandises/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/gourmandises/scene.ts",
+      "sha256": "b5e70ea0a5ee530af40ff9fe4ec56fe60b20f4c12a5600e7f15b19e2586b8c60"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0018",
+      "assetVersion": "4",
+      "path": "src/games/marmaille/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/marmaille/scene.ts",
+      "sha256": "0df72198b8f1566fd918a9a6e17a45aa65e39e31738d6ce5033b04b23b83262f"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0019",
+      "assetVersion": "5",
+      "path": "src/games/orbite/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/orbite/scene.ts",
+      "sha256": "0a3afc462a54268de6117b0c5ea4602fc33a63b60c135855c2bbe14b5dc5f640"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0020",
+      "assetVersion": "4",
+      "path": "src/games/pepites/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/pepites/scene.ts",
+      "sha256": "f903b5ab451c6b84e682c7f1d6d99e401d0305ec917d25024089614e770ffcb1"
+    },
+    {
+      "assetId": "asset-codegenerated-gallery-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/gallery.ts",
+      "role": "dessin-code",
+      "scene": "src/games/petits-pompiers/gallery.ts",
+      "sha256": "07b83f1e20a89d20b6f881d61c040054a9c2039f405d0d32658428b5c4882cdc"
+    },
+    {
+      "assetId": "asset-image-arbre-bac-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/arbre_bac.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/arbre_bac.webp",
+      "sha256": "ef31809e239fb39fcff7d4f1969511910e689185f736a076dbd6a5375f3f41f7"
+    },
+    {
+      "assetId": "asset-image-arbre-feuillu-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/arbre_feuillu.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/arbre_feuillu.webp",
+      "sha256": "2a8b683d352af6b07fd36b8e9cfafd4ef7090496cbe88dfcb52b2d39e5bec806"
+    },
+    {
+      "assetId": "asset-image-banc-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/banc.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/banc.webp",
+      "sha256": "7b2127bbf7bea565b9d6d469f37338111a1abc9eab943309f9f13dc38b8d5748"
+    },
+    {
+      "assetId": "asset-image-barriere-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/barriere.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/barriere.webp",
+      "sha256": "3b7182ed753a1a93d8797b86c32281ea2f7f33afc54cbab46376b286516dc345"
+    },
+    {
+      "assetId": "asset-image-borne-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/borne.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/borne.webp",
+      "sha256": "d18228012a310237064116e8e97dd2d31e591348331d8cb0d2cf73260252adfd"
+    },
+    {
+      "assetId": "asset-image-buisson-fleuri-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/buisson_fleuri.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/buisson_fleuri.webp",
+      "sha256": "5329c89a6be4e458ea35af12ff046cb3574065e5c8e88671264677bb0b30f10c"
+    },
+    {
+      "assetId": "asset-image-cabane-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/cabane.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/cabane.webp",
+      "sha256": "8c3733eb57e4710301771cd2db39ce1ebb9d1495e84d3fca3dffc0ace06d99cc"
+    },
+    {
+      "assetId": "asset-image-caisse-0002",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/caisse.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/caisse.webp",
+      "sha256": "41bb92bbde67bf491dee15d3f99fae16c52e56b415914dd2f48da2c14b615479"
+    },
+    {
+      "assetId": "asset-image-camion-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/camion.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/camion.webp",
+      "sha256": "28cb0f846c311f76a27556108c52e5170724d0c72d69a60facd1566c98b2360b"
+    },
+    {
+      "assetId": "asset-image-caserne-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/caserne.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/caserne.webp",
+      "sha256": "48a5c366397c512ee6cd850eb1dee5a52cf272deca6fe1639366312115df13af"
+    },
+    {
+      "assetId": "asset-image-chalet-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/chalet.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/chalet.webp",
+      "sha256": "1eead8465e72b581a9ea50ffc0fa593d8fb636b0339590753ae5a7a3622fde0e"
+    },
+    {
+      "assetId": "asset-image-chaton-appel-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/chaton_appel.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/chaton_appel.webp",
+      "sha256": "a7753f06e49251c03ba29003d433c5ffee69c667b33ddb4ebf1f98a5268c8df4"
+    },
+    {
+      "assetId": "asset-image-chaton-heureux-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/chaton_heureux.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/chaton_heureux.webp",
+      "sha256": "5924e59d31af6fc5ae95b829ce765e2c47d98c07d10e8008591ed0f0d77e48ff"
+    },
+    {
+      "assetId": "asset-image-chaton-soulage-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/chaton_soulage.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/chaton_soulage.webp",
+      "sha256": "9eaf382a8722f3318566efbc895a72d654626c19ac6cc6e0f2a28488d4b35495"
+    },
+    {
+      "assetId": "asset-image-chien-dos-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/chien_dos.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/chien_dos.webp",
+      "sha256": "6a6ec7bdd5c0f37602d25af4b871a28d47efb91a674b97116fa6ab4665007d8c"
+    },
+    {
+      "assetId": "asset-image-cherche-chien-face-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/chien_face.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/chien_face.webp",
+      "sha256": "72d3d6574aae566cd32c8467c73911ccca5154412897cb9b50cb28585ffd42f8"
+    },
+    {
+      "assetId": "asset-image-chien-profil-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/chien_profil.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/chien_profil.webp",
+      "sha256": "bf3c03a9f0c348fdf212bba49d586cece08c3075679d70f434dc756ff7acbafc"
+    },
+    {
+      "assetId": "asset-image-commerce-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/commerce.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/commerce.webp",
+      "sha256": "95d35d35c5ed8d984bcf5c524b332d1ed26fd7a4c0a3a659795bf4053af281cf"
+    },
+    {
+      "assetId": "asset-image-ecole-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/ecole.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/ecole.webp",
+      "sha256": "863f0de958500fa0593ef938655f7daad7692d0a36fe97a63341f0d3207e0358"
+    },
+    {
+      "assetId": "asset-image-enfant-chloe-attente-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_chloe_attente.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_chloe_attente.webp",
+      "sha256": "0b56e70a93f2ca795c30df7858daf8d1d5d1e3e43b47d5c15da01980d866eb2c"
+    },
+    {
+      "assetId": "asset-image-enfant-chloe-marche1-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_chloe_marche1.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_chloe_marche1.webp",
+      "sha256": "b513404f165f18ec01c1f9a4fa7d9df4f93ef30f3c0d9f0685ed77a6612323b6"
+    },
+    {
+      "assetId": "asset-image-enfant-chloe-marche2-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_chloe_marche2.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_chloe_marche2.webp",
+      "sha256": "9cc9133fc7237d3f7b1948dcfb92779ba7a2be50a6839e8fc4284749a9c01c12"
+    },
+    {
+      "assetId": "asset-image-enfant-chloe-marche3-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_chloe_marche3.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_chloe_marche3.webp",
+      "sha256": "5bb50bacbe4e6d9ab9c92d69e6ad2221a9e4caff6812d92b5998a67a0e2b0175"
+    },
+    {
+      "assetId": "asset-image-enfant-chloe-marche4-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_chloe_marche4.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_chloe_marche4.webp",
+      "sha256": "173d0736fef96b17b1af12cd103617df42d82565bb7ed2d9be1ba50e8410b520"
+    },
+    {
+      "assetId": "asset-image-enfant-chloe-marche5-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_chloe_marche5.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_chloe_marche5.webp",
+      "sha256": "a630ddcbf8ec21a247f8dfefe5ea48f6cf5ca8891bc8d732799832cebeb576e0"
+    },
+    {
+      "assetId": "asset-image-enfant-chloe-marche6-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_chloe_marche6.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_chloe_marche6.webp",
+      "sha256": "cba550abafbf4aaeb64dc4136e85fd2b6d7bf7f2e939dc7045a7caa9886018e4"
+    },
+    {
+      "assetId": "asset-image-enfant-chloe-marche7-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_chloe_marche7.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_chloe_marche7.webp",
+      "sha256": "9e9672df970d865e92366e6ef5d44b1993ec9cafb7918f787552f12693ab1499"
+    },
+    {
+      "assetId": "asset-image-enfant-chloe-marche8-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_chloe_marche8.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_chloe_marche8.webp",
+      "sha256": "b5fb57dcff4407dcfcaa46714f8b1e7394889dbce57f35857fe4ca58ea53102c"
+    },
+    {
+      "assetId": "asset-image-enfant-emma-attente-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_emma_attente.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_emma_attente.webp",
+      "sha256": "d2ed60cd980eeff9f8065a3cf74921f07c776e7236c5ae21b51411f5a1274439"
+    },
+    {
+      "assetId": "asset-image-enfant-emma-marche1-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_emma_marche1.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_emma_marche1.webp",
+      "sha256": "f0cf9741545ecb52033fb29710a9cb66ad005869542bf3ee2cf293597d78cd3f"
+    },
+    {
+      "assetId": "asset-image-enfant-emma-marche2-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_emma_marche2.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_emma_marche2.webp",
+      "sha256": "d8a9dbb7155238846f65568cd73bdc22e20ee5e4978f18b4de0c1c09fdebae20"
+    },
+    {
+      "assetId": "asset-image-enfant-emma-marche3-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_emma_marche3.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_emma_marche3.webp",
+      "sha256": "88bec5a6669b143d05a5d62d502864ba6e7d4055a4c267c84dc0cdaad26ad8cd"
+    },
+    {
+      "assetId": "asset-image-enfant-emma-marche4-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_emma_marche4.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_emma_marche4.webp",
+      "sha256": "c8bc1f9355f283075fafedb2ad517b231f04f7fa22e4c0f508a9f19a2712d672"
+    },
+    {
+      "assetId": "asset-image-enfant-emma-marche5-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_emma_marche5.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_emma_marche5.webp",
+      "sha256": "fb98bd87978a48658b96f86466ce426e9808007bf238e86c9e7e0e1749c766fa"
+    },
+    {
+      "assetId": "asset-image-enfant-emma-marche6-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_emma_marche6.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_emma_marche6.webp",
+      "sha256": "2acbec6e8cec9d7f55d7b6d5d095c47eb392f3ac69b66d25fa3a670356af820b"
+    },
+    {
+      "assetId": "asset-image-enfant-emma-marche7-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_emma_marche7.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_emma_marche7.webp",
+      "sha256": "b4832c3d6ee5019caabfe3e239a5f7b937f5b0559a51c610c617667de8367542"
+    },
+    {
+      "assetId": "asset-image-enfant-emma-marche8-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_emma_marche8.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_emma_marche8.webp",
+      "sha256": "b9faf478e2ee962981a411d90d648db732aff8c2652e39066bd06be936d69c8e"
+    },
+    {
+      "assetId": "asset-image-enfant-ines-attente-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_ines_attente.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_ines_attente.webp",
+      "sha256": "416326c64ae444acc0bf4fb9d037d5e59bfef17cc2b571d394e1ac3ac4818471"
+    },
+    {
+      "assetId": "asset-image-enfant-ines-marche1-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_ines_marche1.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_ines_marche1.webp",
+      "sha256": "18917919671065a2e9e2fc46019b130d412bbf8ab30e07d0733484662c76925d"
+    },
+    {
+      "assetId": "asset-image-enfant-ines-marche2-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_ines_marche2.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_ines_marche2.webp",
+      "sha256": "b32adda3333109504b8c88ec24b840a195961e1cd971eee8b6f4f26ab01fb141"
+    },
+    {
+      "assetId": "asset-image-enfant-ines-marche3-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_ines_marche3.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_ines_marche3.webp",
+      "sha256": "468cb2d7cc5c2c1eef4ec4057461a3218f58f7cfa97bc5cdc86bf5975e93c296"
+    },
+    {
+      "assetId": "asset-image-enfant-ines-marche4-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_ines_marche4.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_ines_marche4.webp",
+      "sha256": "cf77aecc3d40a8e4958d7c0a6af05103cf739b49c7966c4e92d258463e4e86f3"
+    },
+    {
+      "assetId": "asset-image-enfant-ines-marche5-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_ines_marche5.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_ines_marche5.webp",
+      "sha256": "bad9fa1c6d833ceac7aeb7adbb293401bee8aa25af3229c6b838b43f97299209"
+    },
+    {
+      "assetId": "asset-image-enfant-ines-marche6-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_ines_marche6.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_ines_marche6.webp",
+      "sha256": "42544d0c50a805ba6c0eed181fa512dd6ebc5959aaac71e0afa5a958f196d488"
+    },
+    {
+      "assetId": "asset-image-enfant-ines-marche7-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_ines_marche7.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_ines_marche7.webp",
+      "sha256": "017e9f402d4878e62dc0310aeebcd696fc8494217b6196941ea9cfe8264d1531"
+    },
+    {
+      "assetId": "asset-image-enfant-ines-marche8-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_ines_marche8.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_ines_marche8.webp",
+      "sha256": "1761254796cf5c440bab55d52948b692eeca35e4171383d09148a33442802491"
+    },
+    {
+      "assetId": "asset-image-enfant-lucas-attente-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_lucas_attente.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_lucas_attente.webp",
+      "sha256": "c6a5869bb5fc636b8154ed88455d5980660a7c4fb1a02335ffed854abebf2323"
+    },
+    {
+      "assetId": "asset-image-enfant-lucas-marche1-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_lucas_marche1.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_lucas_marche1.webp",
+      "sha256": "f4b0164ab4090a462e73d85716b8754c0fb6eed662cd7a586626260b53f47882"
+    },
+    {
+      "assetId": "asset-image-enfant-lucas-marche2-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_lucas_marche2.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_lucas_marche2.webp",
+      "sha256": "1fa9b2799d463341bb95545f88d1f544e086de77b96440a7b8bf99d42f19dbd9"
+    },
+    {
+      "assetId": "asset-image-enfant-lucas-marche3-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_lucas_marche3.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_lucas_marche3.webp",
+      "sha256": "f4ff8ab82cf9b3bce5f880dda9ac904fcc93e537047265e35370e9556b2aee32"
+    },
+    {
+      "assetId": "asset-image-enfant-lucas-marche4-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_lucas_marche4.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_lucas_marche4.webp",
+      "sha256": "903d08d90283039e170fc7d13a2e7d185f155549600a13fecb5293340cb8bbc9"
+    },
+    {
+      "assetId": "asset-image-enfant-lucas-marche5-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_lucas_marche5.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_lucas_marche5.webp",
+      "sha256": "03f53563789d31d6a69cacb15d930bce9e45d0cd934c86cae4deca613c1c7030"
+    },
+    {
+      "assetId": "asset-image-enfant-lucas-marche6-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_lucas_marche6.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_lucas_marche6.webp",
+      "sha256": "b65d148c4d62345bd2d3093a78094e8b312c77913e01f3082361751d719badd9"
+    },
+    {
+      "assetId": "asset-image-enfant-lucas-marche7-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_lucas_marche7.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_lucas_marche7.webp",
+      "sha256": "ab8d0ab90c42fd4cdb1c4d656365cfbde0d6602c8cf0a1d6f6a334dba7df9626"
+    },
+    {
+      "assetId": "asset-image-enfant-lucas-marche8-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_lucas_marche8.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_lucas_marche8.webp",
+      "sha256": "670c225075b273eb046ab86ad99fe0fdc89cbf1105ebdf9736603a22f196b8b1"
+    },
+    {
+      "assetId": "asset-image-enfant-noe-attente-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_noe_attente.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_noe_attente.webp",
+      "sha256": "83548879087e08a34b77d2a7a44526bc84380ff48443241f19d8129f43555734"
+    },
+    {
+      "assetId": "asset-image-enfant-noe-marche1-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_noe_marche1.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_noe_marche1.webp",
+      "sha256": "2a9a86daa5d066aa5b0980979b6dc3356d10edfea096420313e26b4cd970d4ad"
+    },
+    {
+      "assetId": "asset-image-enfant-noe-marche2-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_noe_marche2.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_noe_marche2.webp",
+      "sha256": "4179c52feca07c3be667b851123daa4b9e0eb4c875b123e0ef5c19cf27e59900"
+    },
+    {
+      "assetId": "asset-image-enfant-noe-marche3-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_noe_marche3.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_noe_marche3.webp",
+      "sha256": "1ba5cd3126ee386939dc15423978fe26feddd2d23c7a3fcb92d7904bd0366b7e"
+    },
+    {
+      "assetId": "asset-image-enfant-noe-marche4-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_noe_marche4.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_noe_marche4.webp",
+      "sha256": "c8388ba84c79b7b65f40be19f34597fe4b1aacaeb6ec82330b9967494eb9e205"
+    },
+    {
+      "assetId": "asset-image-enfant-noe-marche5-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_noe_marche5.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_noe_marche5.webp",
+      "sha256": "ab6f6671558389913bc8244cceed7025c17c66e74199baeb1137f49b6d65b1e7"
+    },
+    {
+      "assetId": "asset-image-enfant-noe-marche6-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_noe_marche6.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_noe_marche6.webp",
+      "sha256": "158829eee727f5150a1f5fce0d6a6f2bf058d90c7455b94699ca4bc535f39cb7"
+    },
+    {
+      "assetId": "asset-image-enfant-noe-marche7-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_noe_marche7.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_noe_marche7.webp",
+      "sha256": "538f810c64c96e450161f416409ada1813864ff74d66182ff6edb518243f341b"
+    },
+    {
+      "assetId": "asset-image-enfant-noe-marche8-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/enfant_noe_marche8.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/enfant_noe_marche8.webp",
+      "sha256": "c06548595959068c08f13fe4c6e1eed17e7f4f7b2bd4fe1ba918a817324688dc"
+    },
+    {
+      "assetId": "asset-image-fenetre-haute-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/fenetre_haute.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/fenetre_haute.webp",
+      "sha256": "f4d2c49dc765bb707c941e071c5b70347bf7c18029a3de043630f62ddf4642af"
+    },
+    {
+      "assetId": "asset-image-feu-grand-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/feu_grand.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/feu_grand.webp",
+      "sha256": "7656b9613d259b6e15051d45d03fcf423c4a7cd0edcb7c4eedea3056434b4137"
+    },
+    {
+      "assetId": "asset-image-feu-moyen-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/feu_moyen.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/feu_moyen.webp",
+      "sha256": "fa67e0f865264e9bbd09d14cb550e6bf6ed0a68a1b2c232e95e3807ad984b88d"
+    },
+    {
+      "assetId": "asset-image-feu-petit-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/feu_petit.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/feu_petit.webp",
+      "sha256": "8cb636acd8945e1da3a812978efe2fd7e6d732f2be5e0d7a586ae8fb80e363a2"
+    },
+    {
+      "assetId": "asset-image-fumee-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/fumee.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/fumee.webp",
+      "sha256": "c128e07446a74f41dbc2282f1c9cc3d9817b01598383db58bfcf8aa6b8eaa8b7"
+    },
+    {
+      "assetId": "asset-image-gravats-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/gravats.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/gravats.webp",
+      "sha256": "153e1ff57a0665b49fcc2eecb219894534c96513f4fe529f09b1ef126671b89f"
+    },
+    {
+      "assetId": "asset-image-hangar-port-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/hangar_port.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/hangar_port.webp",
+      "sha256": "cc797cd463a1b9465a77fd01f0fdfc5e44c13a302753bc7b0b23971707d6f291"
+    },
+    {
+      "assetId": "asset-image-immeuble-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/immeuble.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/immeuble.webp",
+      "sha256": "819cad70c29c61afb274ecc3e7085cbf5f2dc5ea44da0b74d81bd912bddf1d5e"
+    },
+    {
+      "assetId": "asset-image-jardiniere-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/jardiniere.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/jardiniere.webp",
+      "sha256": "5e4e05aa5817cb9ea42b7c13c3653049c21b80e609f302a8185813207893676f"
+    },
+    {
+      "assetId": "asset-image-cherche-lampadaire-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/lampadaire.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/lampadaire.webp",
+      "sha256": "683333c8bed65691aa066a2c33eccbde25acf8182bfb8f549f4153b4f1ce948a"
+    },
+    {
+      "assetId": "asset-image-lapin-dos-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/lapin_dos.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/lapin_dos.webp",
+      "sha256": "b1cbe084401aa8f5a9f988710c7a9caa2afb0c93a0f9eb6482e5a7b2434bbe36"
+    },
+    {
+      "assetId": "asset-image-cherche-lapin-face-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/lapin_face.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/lapin_face.webp",
+      "sha256": "a49140c48a9e9daedabc4a82054d68224d3a53e1106f26ada37fbfc720bbbd7c"
+    },
+    {
+      "assetId": "asset-image-lapin-profil-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/lapin_profil.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/lapin_profil.webp",
+      "sha256": "3921701b9ddff47cdf15fbab0c658e205434abe8a78b0a1d7d2cfe740bda00d2"
+    },
+    {
+      "assetId": "asset-image-maison-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/maison.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/maison.webp",
+      "sha256": "692059a0657047eb861c1c2fcb1bd915ee7ae5f2b253ed21396ab0e1b877461e"
+    },
+    {
+      "assetId": "asset-image-mur-maison-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/mur_maison.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/mur_maison.webp",
+      "sha256": "3ea2bdd3e774716d87284b5a2275aaab0330b9896becf8428ba1303b23f1cad0"
+    },
+    {
+      "assetId": "asset-image-mur-ville-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/mur_ville.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/mur_ville.webp",
+      "sha256": "70491d684dd016a5f374b3e713a7c471159af97ad29dffd0c9fc150c9d60a1df"
+    },
+    {
+      "assetId": "asset-image-cherche-outil-extincteur-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/outil_extincteur.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/outil_extincteur.webp",
+      "sha256": "c333e0cf94dc22ffe29b4097732dfacbf8a7e38497e4c756b38bf39673c1edb6"
+    },
+    {
+      "assetId": "asset-image-outil-hache-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/outil_hache.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/outil_hache.webp",
+      "sha256": "23e5c618b749482ce32db95f935ad5d5aa61286ea07034654bd66ef0e873e10e"
+    },
+    {
+      "assetId": "asset-image-outil-lance-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/outil_lance.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/outil_lance.webp",
+      "sha256": "8881d5404f3d47608815315a1f7cec1a4916d85444ad05ebdbedd7dddddb600e"
+    },
+    {
+      "assetId": "asset-image-outil-megaphone-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/outil_megaphone.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/outil_megaphone.webp",
+      "sha256": "026a00a0829383287193c24c31097ddd79e0cd4fd868421028488acea6841509"
+    },
+    {
+      "assetId": "asset-image-cherche-outil-trousse-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/outil_trousse.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/outil_trousse.webp",
+      "sha256": "e1f7636fb01ef29d86feb756222babd9cef84762e90ba0d168295efcf51ea4f5"
+    },
+    {
+      "assetId": "asset-image-point-secours-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/point_secours.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/point_secours.webp",
+      "sha256": "58aeb3f9be0bc9b0234679a3f743287ed3006fab32c7cbdbd28230abdb62b942"
+    },
+    {
+      "assetId": "asset-image-pompier-dragon-e-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_dragon_E.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_dragon_E.webp",
+      "sha256": "7731ec5fa4b456c97d5acf014d8a0057aa0d24d6633ab892390d2b33e8f39b89"
+    },
+    {
+      "assetId": "asset-image-pompier-dragon-n-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_dragon_N.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_dragon_N.webp",
+      "sha256": "e19e7437ed51ba9daf64bc9a0efbb5ded9262850bd509d209724404247ce2576"
+    },
+    {
+      "assetId": "asset-image-pompier-dragon-ne-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_dragon_NE.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_dragon_NE.webp",
+      "sha256": "e8c5e4bf8c620dd46fc775334b2931e85315779e954f04bf04349b2beed8fffd"
+    },
+    {
+      "assetId": "asset-image-pompier-dragon-nw-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_dragon_NW.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_dragon_NW.webp",
+      "sha256": "5c2cd2d51d81ab6ea109d6a0ac5120c1c304a5a0b4cabcfc5ad11cd31f566df1"
+    },
+    {
+      "assetId": "asset-image-cherche-pompier-dragon-s-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_dragon_S.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_dragon_S.webp",
+      "sha256": "5edf45b2c1c36c75514f2276ae94f4e0296d54c01d1e23a823cf32ff4a0f2f4d"
+    },
+    {
+      "assetId": "asset-image-pompier-dragon-se-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_dragon_SE.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_dragon_SE.webp",
+      "sha256": "1b8cafa2eb7795ce4e007047d6dfb7b32656db0b92f1d92c424c5d8874e7b6cf"
+    },
+    {
+      "assetId": "asset-image-pompier-dragon-sw-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_dragon_SW.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_dragon_SW.webp",
+      "sha256": "af9b3d88058eeab7ba0e13d661ba9d1c0eb709002fdbf1c3f982fec5314cd895"
+    },
+    {
+      "assetId": "asset-image-pompier-licorne-e-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_licorne_E.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_licorne_E.webp",
+      "sha256": "fa33cfa4ed671906e234e12c34a20a6559caa6631391448bdbf47350fd9fe49d"
+    },
+    {
+      "assetId": "asset-image-pompier-licorne-n-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_licorne_N.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_licorne_N.webp",
+      "sha256": "54c53f5204077103b6f4a220cf4170bfb56b88ffea10ade2cf7d69bac11b2d03"
+    },
+    {
+      "assetId": "asset-image-pompier-licorne-ne-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_licorne_NE.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_licorne_NE.webp",
+      "sha256": "7ade833025b27284094d50fcd4d2dbf4475dc8c6943b985adbe96a86c8cfd9a2"
+    },
+    {
+      "assetId": "asset-image-pompier-licorne-nw-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_licorne_NW.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_licorne_NW.webp",
+      "sha256": "62a2483a1464b3cdfa1710952e6bc2c9185c84474db437543caec2b7772d0954"
+    },
+    {
+      "assetId": "asset-image-cherche-pompier-licorne-s-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_licorne_S.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_licorne_S.webp",
+      "sha256": "eb36e78743ab42fbb24247f4c193a7aa50ea743da0e8adff1cc7e8016178943c"
+    },
+    {
+      "assetId": "asset-image-pompier-licorne-se-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_licorne_SE.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_licorne_SE.webp",
+      "sha256": "c02349f573b2d9402cd583a9f68c38260cbf21bf94c897fd000711ba509ca97f"
+    },
+    {
+      "assetId": "asset-image-pompier-licorne-sw-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_licorne_SW.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_licorne_SW.webp",
+      "sha256": "465205921872ac254bb77f3005d7854d40816be7a7111eb289ee437114bb23af"
+    },
+    {
+      "assetId": "asset-image-pompier-panda-e-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_panda_E.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_panda_E.webp",
+      "sha256": "227173088d2ed4345b2d94cdc8ea89a419e72344f0cce05492b706ed6b7436b5"
+    },
+    {
+      "assetId": "asset-image-pompier-panda-n-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_panda_N.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_panda_N.webp",
+      "sha256": "df316f6054edba2627dda2d250b906368f0116611e59f53d111276fba991b639"
+    },
+    {
+      "assetId": "asset-image-pompier-panda-ne-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_panda_NE.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_panda_NE.webp",
+      "sha256": "71d803c621f91cc1180f3858ef96c27f2f7715eb0292bf920515a86957b15f2f"
+    },
+    {
+      "assetId": "asset-image-pompier-panda-nw-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_panda_NW.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_panda_NW.webp",
+      "sha256": "93801f75fa6aad55ddc187573052536b4b29f6f6239b1029b89fece03a50f840"
+    },
+    {
+      "assetId": "asset-image-cherche-pompier-panda-s-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_panda_S.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_panda_S.webp",
+      "sha256": "c35a2cf164dfed871b2b15ce4c59550f719b49e40f9abb1e86883495fc950098"
+    },
+    {
+      "assetId": "asset-image-pompier-panda-se-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_panda_SE.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_panda_SE.webp",
+      "sha256": "64686015e29a073c4e5ecf6d928d9875e72e018c48b2fa221a5d23a800aa42b6"
+    },
+    {
+      "assetId": "asset-image-pompier-panda-sw-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_panda_SW.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_panda_SW.webp",
+      "sha256": "d852842e1a7366578b33a19deec7689d5173e7cee7ed86e0a73107e2ac9b4e44"
+    },
+    {
+      "assetId": "asset-image-pompier-pandaroux-e-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_pandaroux_E.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_pandaroux_E.webp",
+      "sha256": "1b82e0f6202cc7a0ec54816972c99d8021838a047df6c3a4559917203c7371fe"
+    },
+    {
+      "assetId": "asset-image-pompier-pandaroux-n-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_pandaroux_N.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_pandaroux_N.webp",
+      "sha256": "1a9969f2cb70e42ae779303f6550e7271d9d2a4de30e787121390e3d7dca7555"
+    },
+    {
+      "assetId": "asset-image-pompier-pandaroux-ne-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_pandaroux_NE.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_pandaroux_NE.webp",
+      "sha256": "74eb87f3bf906832b633457f421f67ad2995347de855b6468954a850f5f14e5c"
+    },
+    {
+      "assetId": "asset-image-pompier-pandaroux-nw-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_pandaroux_NW.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_pandaroux_NW.webp",
+      "sha256": "d59c099354a026189d60eb6ab4aae34bf658a25f59cb6d64684a95290f763754"
+    },
+    {
+      "assetId": "asset-image-cherche-pompier-pandaroux-s-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_pandaroux_S.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_pandaroux_S.webp",
+      "sha256": "ccbe2f6340e0c906dd33dffa2667bc200e3d23374373d5dbd6bbd3d1bfbafee9"
+    },
+    {
+      "assetId": "asset-image-pompier-pandaroux-se-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_pandaroux_SE.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_pandaroux_SE.webp",
+      "sha256": "70149e76fdbd0b0f92228cce2fa2dff24ef8f31dde410e654b1a94f12344893f"
+    },
+    {
+      "assetId": "asset-image-pompier-pandaroux-sw-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/pompier_pandaroux_SW.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/pompier_pandaroux_SW.webp",
+      "sha256": "e54ae805e34d88d87bcbe0c158588402a1fddadbea7df4161ba73e38568c785a"
+    },
+    {
+      "assetId": "asset-image-porte-se-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/porte_SE.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/porte_SE.webp",
+      "sha256": "f5da50a7afdceccd8c2f31f499508dc92f71a2a1b2ead730e7ebac20b4050d33"
+    },
+    {
+      "assetId": "asset-image-porte-so-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/porte_SO.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/porte_SO.webp",
+      "sha256": "e777a8f8ac8794954e7a7a6706d4ec22efc0d6b1c99a30e47350224a80ec2206"
+    },
+    {
+      "assetId": "asset-image-poubelle-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/poubelle.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/poubelle.webp",
+      "sha256": "df9b7233ad3de006c6ac32cf7d6b81ef057e6cd38cd0c49cde170bc84fdb77e3"
+    },
+    {
+      "assetId": "asset-image-route-angle-ne-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/route_angle_ne.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/route_angle_ne.webp",
+      "sha256": "2fd927149106a3fdb88038e920062df193e4ffe00373a222f9f872d4ae9b7c7f"
+    },
+    {
+      "assetId": "asset-image-route-angle-no-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/route_angle_no.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/route_angle_no.webp",
+      "sha256": "3d494a655a6d7265e6c4528626c086ca0c7bd42a87d89b999738ee48de16c0b0"
+    },
+    {
+      "assetId": "asset-image-route-angle-se-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/route_angle_se.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/route_angle_se.webp",
+      "sha256": "b9cfb8117b8b611959f08f4a923d6889fe61150bac28f68d9ff8d4f7c8dc052e"
+    },
+    {
+      "assetId": "asset-image-route-angle-so-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/route_angle_so.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/route_angle_so.webp",
+      "sha256": "3b73e9b9a3eb6ed0527b6c071998a5e2c8b224e5c3ef8cd28fd62c0eb0704e37"
+    },
+    {
+      "assetId": "asset-image-route-pieton-eo-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/route_pieton_eo.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/route_pieton_eo.webp",
+      "sha256": "5b21b55228a9ef112527b120692eabd231f69a8d57e98b0df10e92b782e18cfa"
+    },
+    {
+      "assetId": "asset-image-route-pieton-ns-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/route_pieton_ns.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/route_pieton_ns.webp",
+      "sha256": "1684d1ea0bf0692df9a2a897c8e66e97dfc1e98e7006ebba9b33a8a67c6a4dcf"
+    },
+    {
+      "assetId": "asset-image-cherche-sapin-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/sapin.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/sapin.webp",
+      "sha256": "604076e877c6e681abb28975cca93010da57ec5378c6a111dc2f49880ea1c1ee"
+    },
+    {
+      "assetId": "asset-image-sapin-neige-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/sapin_neige.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/sapin_neige.webp",
+      "sha256": "5703b6c0789af813de14a66f9a15530b5a8b75f7265cea5fcd4d4c36c5b57fd6"
+    },
+    {
+      "assetId": "asset-image-sol-eau-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/sol_eau.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/sol_eau.webp",
+      "sha256": "f775f1ea7ba0f0ccf9236c9e873b7227cdd656b2399246d46ee9ea570774aeec"
+    },
+    {
+      "assetId": "asset-image-sol-herbe-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/sol_herbe.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/sol_herbe.webp",
+      "sha256": "77a0116a8b62241c04e5298ff940f7e8e9e2c771c27f86f6c681b085f2106a30"
+    },
+    {
+      "assetId": "asset-image-sol-neige-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/sol_neige.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/sol_neige.webp",
+      "sha256": "f0dd31eb357813d6469d69b8409285de3c39129df7c0d49ee3c8696a706dbcf1"
+    },
+    {
+      "assetId": "asset-image-sol-paves-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/sol_paves.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/sol_paves.webp",
+      "sha256": "d0b4903b920867eebc18e7b7ea01ffc392287dc045e1c3bec08a657154cf687f"
+    },
+    {
+      "assetId": "asset-image-sol-plancher-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/sol_plancher.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/sol_plancher.webp",
+      "sha256": "9a7698394b3a6c98756482a252d4df75775a23105a72a65b46f752088b393a45"
+    },
+    {
+      "assetId": "asset-image-sol-quai-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/sol_quai.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/sol_quai.webp",
+      "sha256": "c9247e541fecc7dfe107b56a99b0aa41c0db4109386c577df46ebfdaaeb88c82"
+    },
+    {
+      "assetId": "asset-image-sol-route-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/sol_route.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/sol_route.webp",
+      "sha256": "60e91ba871518477cf6fb7832c65eeda58b6e589eea88867f1692113f90b901b"
+    },
+    {
+      "assetId": "asset-image-sol-sable-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/sol_sable.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/sol_sable.webp",
+      "sha256": "5d3ef5b28fd94c16fa24c92bda45dad1dcd92322b8d6b09f8c73949ad18f4cbe"
+    },
+    {
+      "assetId": "asset-image-cherche-souche-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/souche.webp",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/iso/souche.webp",
+      "sha256": "c04ab810e263f5c356f6ab271b8f46477bac01ffad2936d85df012e6b1eade2b"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0021",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/petits-pompiers/scene.ts",
+      "sha256": "42dd0eb5443a7708c629e7a0e10f10ce85f8e67a4aae6482ebf9514d86ff1f1a"
+    },
+    {
+      "assetId": "asset-image-pompiers-192-0001",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/site/icons/pompiers-192.png",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/site/icons/pompiers-192.png",
+      "sha256": "b59994159aa7c5e2d47cb50cf5c4a10747d1ca9629255da6f22e348d7190710d"
+    },
+    {
+      "assetId": "asset-image-pompiers-512-0002",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/site/icons/pompiers-512.png",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/site/icons/pompiers-512.png",
+      "sha256": "8086b720e4d30f36a56b81112dab7263b01c778f47b36856281c39a893cb1c2b"
+    },
+    {
+      "assetId": "asset-image-pompiers-maskable-512-0002",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/site/icons/pompiers-maskable-512.png",
+      "role": "image",
+      "scene": "src/games/petits-pompiers/site/icons/pompiers-maskable-512.png",
+      "sha256": "63930b75e6dd3ebfdc2dafd3c2eb35e3243b205b3153d5f7dae7d3eca1bc29db"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0022",
+      "assetVersion": "6",
+      "path": "src/games/serpentin/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/serpentin/scene.ts",
+      "sha256": "3980aa02b097ef46520c0adb13dc4def8882fa45c19e2ee08839741a4215e4d4"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0023",
+      "assetVersion": "1",
+      "path": "src/games/sudoku/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/sudoku/scene.ts",
+      "sha256": "9131288cc3da0cebc0ca947374f3680c2c176e5770d1690de3df474a7a3d3be0"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0024",
+      "assetVersion": "4",
+      "path": "src/games/traverse/scene.ts",
+      "role": "dessin-code",
+      "scene": "src/games/traverse/scene.ts",
+      "sha256": "3e1057218e2a026d108f725458b3c08c3e673b1f2b8c94efa17ffed17dafafa7"
+    },
+    {
+      "assetId": "asset-codegenerated-art-0003",
+      "assetVersion": "1",
+      "path": "src/games/universal/art.ts",
+      "role": "dessin-code",
+      "scene": "src/games/universal/art.ts",
+      "sha256": "7ae271478c7707c52f99de89815d0a3ca9d1ed2df46b5d0ac6ab93a5d0e1a030"
+    },
+    {
+      "assetId": "asset-style-style-0003",
+      "assetVersion": "1",
+      "path": "src/games/artificiers/style.css",
+      "role": "style",
+      "scene": "src/main.ts",
+      "sha256": "b58e516b4b921f925537608d94c61a20a6935137817dac7e9ef706049605a408"
+    },
+    {
+      "assetId": "asset-style-style-0008",
+      "assetVersion": "1",
+      "path": "src/games/gourmandises/style.css",
+      "role": "style",
+      "scene": "src/main.ts",
+      "sha256": "7c18fa4c6094da5233edfd35128785d21dab5c921f1752c45c6b08485778a424"
+    },
+    {
+      "assetId": "asset-style-style-0009",
+      "assetVersion": "11",
+      "path": "src/style.css",
+      "role": "style",
+      "scene": "src/main.ts",
+      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+    },
+    {
+      "assetId": "asset-style-style-0009",
+      "assetVersion": "11",
+      "path": "src/style.css",
+      "role": "style",
+      "scene": "src/shell/app.ts",
+      "sha256": "582f1d7a6d3fc1e1cc21dfa2775d55cbc514331795526140966881f07d23f73b"
+    },
+    {
+      "assetId": "asset-image-opencadkid-0002",
+      "assetVersion": "2",
+      "path": "public/autres-jeux/opencadkid.png",
+      "role": "sprite",
+      "scene": "src/shell/other-games.ts",
+      "sha256": "b39eed18dca40165574b7d6322227c5edbb17e76386b39bf0f47f28d4afd295e"
+    },
+    {
+      "assetId": "asset-image-petit-astronome-0002",
+      "assetVersion": "2",
+      "path": "public/autres-jeux/petit-astronome.png",
+      "role": "sprite",
+      "scene": "src/shell/other-games.ts",
+      "sha256": "cc08b684944f2da4925b2bdc9b54edf97d7ff778128b642093d1643434d0ec0d"
+    },
+    {
+      "assetId": "asset-image-tictac-0002",
+      "assetVersion": "1",
+      "path": "public/autres-jeux/tictac.png",
+      "role": "sprite",
+      "scene": "src/shell/other-games.ts",
+      "sha256": "1c1e391372420a309a9bf1cc8c697a51a1519fee2179083b5bd593a39397a552"
+    },
+    {
+      "assetId": "asset-codegenerated-thumbnails-0001",
+      "assetVersion": "2",
+      "path": "src/shell/thumbnails.ts",
+      "role": "dessin-code",
+      "scene": "src/shell/thumbnails.ts",
+      "sha256": "5c04b1b8e79e64ff03a7fd66b31057dc22ad05578ddc9ef342701c04e7d61303"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0001",
+      "assetVersion": "3",
+      "path": "src/games/alunir/scene.ts",
+      "role": "sprite",
+      "scene": "tests/alunir-levels.test.ts",
+      "sha256": "60cd16b6b6b90f49a41122c7a93ad8f9cfe6466fde44076c914fcfaf8fd46771"
+    },
+    {
+      "assetId": "asset-image-caisse-0003",
+      "assetVersion": "1",
+      "path": "src/games/bombercade/crate/caisse.webp",
+      "role": "sprite",
+      "scene": "tests/bombercade-crate.test.ts",
+      "sha256": "93359d360153718d9bb5c967f80d1454cb9c38fa7beec88d27b791b4ab5405b5"
+    },
+    {
+      "assetId": "asset-image-caisse-0004",
+      "assetVersion": "1",
+      "path": "src/games/caisses/crate/caisse.webp",
+      "role": "sprite",
+      "scene": "tests/caisses-crate.test.ts",
+      "sha256": "89fd348173d5dfe4a35b6f7962893fd91f3948f66188c19f161def24e50cc569"
+    },
+    {
+      "assetId": "asset-codegenerated-character-pixels-spec-0001",
+      "assetVersion": "2",
+      "path": "tests/e2e/character-pixels.spec.ts",
+      "role": "codegenerated",
+      "scene": "tests/e2e/character-pixels.spec.ts",
+      "sha256": "6a02dd0c77da808d885aa8a2000b5f6db7022be17149d848963ea7f3113531c6"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0013",
+      "assetVersion": "5",
+      "path": "src/games/empilo/scene.ts",
+      "role": "sprite",
+      "scene": "tests/e2e/finger-stepped.node.ts",
+      "sha256": "f9d7cf8a00c8f5022f8cfd02b8532df68ddeb2c550f0eb8bf727a766b24b0e18"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0015",
+      "assetVersion": "6",
+      "path": "src/games/ferraille/scene.ts",
+      "role": "sprite",
+      "scene": "tests/fixtures/ferraille-validation-104.json",
+      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0015",
+      "assetVersion": "6",
+      "path": "src/games/ferraille/scene.ts",
+      "role": "sprite",
+      "scene": "tests/fixtures/ferraille-validation-105.json",
+      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+    },
+    {
+      "assetId": "asset-codegenerated-scene-0015",
+      "assetVersion": "6",
+      "path": "src/games/ferraille/scene.ts",
+      "role": "sprite",
+      "scene": "tests/fixtures/ferraille-validation-115.json",
+      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+    },
+    {
+      "assetId": "asset-image-camion-0002",
+      "assetVersion": "1",
+      "path": "src/games/petits-pompiers/iso/camion.webp",
+      "role": "sprite",
+      "scene": "tests/petits-pompiers-iso.test.ts",
+      "sha256": "28cb0f846c311f76a27556108c52e5170724d0c72d69a60facd1566c98b2360b"
+    }
+  ]
+}

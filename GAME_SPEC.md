@@ -288,12 +288,12 @@ avec la marge de leur époque (`legacyTrees`). Vu de dessus, une couronne dont l
 sous une couronne déjà dessinée (à moins de 40 % de son diamètre) se fond dans celle-ci et
 n'est pas redessinée. En 3D, roulant sur la ligne centrale, aucun panneau ne cache le kart
 du joueur ni la route 12, 18 et 24 unités devant. Les essences suivent l'ambiance de la coupe :
-prés de la coupe rapide = feuillu et cerisier ; coupe technique = érable et pommier ;
-ovales = cerisier et pommier ; forêt des Ardennes (nature) = sapin et feuillu, et les sapins
-du bord de route restent des sapins ; falaises = palmier (la côte) ; slalom et BMX = sapin
-(la montagne) ; Feuilles Folles = érable. Bambou Express montre le bambou de la planche de
+prés de la coupe rapide = feuillu et cerisier ; coupe technique = palmier (horizon désert des dunes) ;
+ovales = aucun arbre : grands cristaux (les plus gros ≥ 2,5 longueurs de kart, taille d'un ancien pommier), dômes, cratères, rochers et soucoupe posée au sol (horizon galaxie étoilée) ; forêt des Ardennes (nature) = sapin et feuillu, et les sapins
+du bord de route restent des sapins ; falaises = sapin (la côte bretonne : pins) ; slalom et BMX = sapin
+(la montagne) ; Feuilles Folles = érable, avec quelques arbres morts (horizon manoir hanté). Bambou Express montre le bambou de la planche de
 référence en 3D et garde son bambou vectoriel vu de dessus, faute de vue de dessus dessinée.
-Les circuits urbains n'ont pas d'arbre visible et les flèches de Volcan Turbo sont des roches :
+Les circuits urbains ont quelques arbres d'alignement espacés, comme sur l'horizon de Paris et les flèches de Volcan Turbo sont des roches :
 ils ne changent pas. L'essence d'un arbre ne dépend que de sa position, donc les deux vues
 et toutes les images concordent. Baobab, saule et glycine (planche de référence) ne sont pas
 utilisés : ils n'ont pas de vue de dessus. Ces dessins arrivent dans leur propre module
@@ -375,9 +375,10 @@ volcan ardent. Chaque horizon est une bande de 1024×128 (WebP opaque) raccordé
 le cadre des bords (arbre et bannières) est coupé, et la jointure est cachée derrière un
 élément du thème posé au milieu (un arbre dessiné par David, ou un cristal, un panache de
 fumée découpés dans le même horizon ; en forêt, un sapin de David). Il remplit la bande
-de ciel, de y = 96 à la ligne d'horizon (116 px de haut, donc 928 px de large), en deux copies
-bout à bout qui défilent avec le cap de la caméra : un tour complet fait défiler deux copies
-(1856 px), si bien qu'un même cap montre toujours le même ciel, et tourner à droite fait
+de ciel, du bas du HUD (sous ses trois lignes en portrait tactile, en haut de la vue en paysage)
+à la ligne d'horizon, à ses propres proportions (116 × 928 px sous un HUD de 96 px), en copies
+bout à bout qui défilent avec le cap : un tour complet fait défiler deux copies, si bien
+qu'un même cap montre toujours le même ciel, et tourner à droite fait
 glisser le ciel vers la gauche, comme le décor. Chaque horizon est son propre module, chargé
 quand on court dans sa coupe et gardé hors ligne ; d'ici là, l'aplat bleu reste affiché. La vue
 de dessus n'a pas de ciel.
@@ -3511,7 +3512,12 @@ nouvelle dépendance ni fichier binaire ; seule la persistance partagée ajoute 
 Cinq karts (un par mascotte), trois tours. Accélération automatique 12 unités/s², frottement
 longitudinal 0,12/s, vitesse normale plafonnée à 24. Braquage proportionnel
 2,4 rad/s, modulé par la vitesse jusqu’à 10 unités/s ; adhérence latérale
-exponentielle 10/s. Les cercles de rayon 1,2 se séparent et échangent une
+exponentielle 10/s. Pour les cinq karts, un virage brusque à haute vitesse
+fait perdre de la vitesse longitudinale avant plafonnement. Par pas de durée
+`dt`, la perte vaut `10 × max(0, vitesse−12) × max(0, |Δangle|−0,9 × dt)`.
+Sur neige, le coefficient vaut 6 et le seuil de vitesse 14. La perte est
+nulle en dérapage volontaire, en vol, sous boost ou sur le pont du raccourci.
+Les cercles de rayon 1,2 se séparent et échangent une
 impulsion de coefficient 0,85. Au choc de rail, retour à 1,2 unité à l’intérieur de la piste, cap tangent orienté vers l’intérieur (normale ×0,3), vitesse résiduelle ≥8 et ≤20 (70 % de la vitesse précédente).
 L’herbe au-delà de la demi-largeur plafonne la norme de la vitesse à
 45 % au niveau 1 et 42,1 % au niveau 30 de la cible sur piste, même avec
@@ -3531,17 +3537,18 @@ ne fait pas progresser le compteur. Seule la porte 0 après les onze autres
 valide un tour. Le classement trie les portes cumulées (donc les tours),
 puis la distance à la suivante ; les arrivants sont triés par temps puis id.
 La course se termine à l’arrivée du joueur : top 3 = victoire du niveau,
-autres places = défaite. Les points par place sont 10,8,6,5,4,3.
+autres places = défaite. Les points par place sont 10,8,6,5,4 : une valeur
+par kart, cinq karts.
 
 Les niveaux 1–28 forment sept coupes de quatre courses consécutives ;
 29 et 30 sont deux entraînements indépendants. Une coupe cumule les points
-des six pilotes et affiche leur ordre dans le HUD. Un rejeu restaure le
+des cinq pilotes et affiche leur ordre dans le HUD. Un rejeu restaure le
 cumul d’avant la course, sans compter deux fois son résultat. La coupe
 reste en mémoire pendant la série ; seuls progression et records sont
 persistés sous `arcade-lab:derapage:v1`, comme les autres jeux.
 
 Quatre caisses aux sommets 16,40,64,88 réapparaissent après 5000 ms. Tirage
-par le PRNG partagé, avec poids, pour une place p indexée de 0 à 5 :
+par le PRNG partagé, avec poids, pour une place p indexée de 0 à 4 :
 Turbo `1+0,7p`, Ressort `1+0,2p`, Flaque `3−0,3p`, Bulle `2`.
 Turbo donne 1800 ms de boost ; Ressort ignore l’herbe pendant 1600 ms ;
 Flaque reste 6000 ms quatre unités derrière son propriétaire, fait glisser
@@ -3551,6 +3558,18 @@ contractée de 1 %), regardent devant elles, anticipent les courbures pour
 freiner, ajoutent un bruit à graine et utilisent leurs bonus.
 Le retard de freinage réduit la distance d’anticipation ; le bruit et ce
 retard diminuent aux niveaux élevés, tandis que leur vitesse augmente.
+Sur une ligne droite libre, sans rattrapage, la cible moyenne des quatre IA
+vaut `15+0,23n`. En virage, la limite d’accélération latérale utilisée pour
+le freinage passe de 24 à 14,4 sur la neige.
+
+`node scripts/check-derapage-races.js --adult` utilise le pilote de la passe 67.
+Avant réglage sur la branche, il termine 29 fois premier et monte sur 29 podiums.
+Avec la perte de vitesse en virage et la récupération des portes, il termine
+10 fois premier et monte sur 28 podiums. Les places finales aux niveaux 28 à 30
+passent de 1, 5, 1 à 2, 3, 2. Au slalom, le retard au premier passe de 42,60
+à 24,68 s, dont 20 s de pénalités. Le contrôle sans option couvre aussi la
+graine 73 et les courses avec objets. Sans objets, il exige au plus 16 premières
+places et un écart maximal de deux places entre le slalom et chacun de ses voisins.
 
 Clavier : les quatre flèches dirigent en absolu, diagonales incluses ; Espace
 ou Maj pour déraper, X ou Ctrl pour le bonus. Au doigt, poser le pouce
@@ -3562,23 +3581,50 @@ rotation instantanée ni dépendance à la vitesse de départ. Anneau au contact
 point au pouce et flèche du cap demandé autour du kart rendent le geste visible.
 Le kart est centré à y=368 en caméra fixe (y=466 en caméra tournante).
 Dans ☰, « Caméra : fixe / tournante » conserve l’ancien braquage relatif
-(zone morte 6 px, saturation à 60 px) et sa caméra tournante. Les choix caméra
-et aide sont mémorisés sous `arcade-lab:derapage:controls:v1`, sans modifier
+(zone morte 6 px, saturation à 40 px) et sa caméra tournante.
+Sur dix circuits, trois tours chacun, `node scripts/measure-derapage-thumb.js`
+simule les observations à 150 ms et le bruit du pouce. Avec le bouton, le
+déplacement de 40 px réduit l’écart moyen à la ligne sur les deux formats.
+À 390×844, il donne 2,7476 unités et 24,272 s par tour contre 2,7745 et
+24,201 s à 60 px. À 360×740, il donne 2,7434 et 23,881 s contre 2,7988 et
+24,111 s. À poids égal, le tour moyen passe de 24,156 à 24,077 s.
+En caméra fixe, le bouton déclenche la glisse dans 116/117 et 114/117
+virages demandés, contre 0/116 et 0/116 en automatique. Les 3 et 4 départs
+en ligne droite surviennent avec une commande encore maintenue entre deux
+observations. La règle de détection utilise le seuil de courbure Z26.
+Les choix caméra et aide sont mémorisés sous `arcade-lab:derapage:controls:v1`, sans modifier
 la sauvegarde de progression. La caméra fixe est le défaut, aussi au clavier.
-L’aide activée par défaut n’agit que hors piste ou si la projection du cap
+La correction du cap, activée par défaut, n’agit que hors piste ou si la projection du cap
 à vitesse courante sur 0,6 s menace un rail : correction vers le centre 12
 unités devant, au plus 25 % de l’écart et 0,3 rad. Elle est désactivable dans ☰
-et n’agit pas si aucun cap n’est demandé. Les entrées `mode`, `heading`, `assist`
+et n’agit pas si aucun cap n’est demandé. L’aide replace aussi le joueur
+devant une porte de course manquée, comme les rivaux. Pour un circuit
+de longueur L, le kart doit avoir dépassé la porte de plus de 2,4 unités
+et de moins de L/12, à une distance de la ligne centrale inférieure à L/24.
+Il repart arrêté un sommet avant la porte, sans crédit ni annulation
+des pénalités. Ce retour attend la fin
+des sauts et du contournement du pont. Les entrées `mode`, `heading`, `assist`
 sont conservées dans les rejeux ; le moteur reste en coordonnées monde.
 Les boutons Dérapage 88×88 et Bonus 56×56 restent hors du canevas, dans une
-bande de 152 px. Souris et Inclinaison restent des options du braquage relatif ;
+bande de 92 px avec Élan. Souris et Inclinaison restent des options du braquage relatif ;
 le refus ou l’absence du capteur reste silencieux. Pause, Prêt, menus,
 progression, sauvegarde, écran allumé et vibrations life/won/lost passent
 par les services communs. Sons synthétisés engine/drift/boost/impact/grass, traces de terre sur herbe.
+Les surfaces du catalogue et les bandes de piste en perspective peuvent être dessinées par rectangles ou par polygones pleins fermés d’aire non nulle. Les couleurs et les zones couvertes restent identiques.
 La scène utilise des Graphics pour le circuit et les karts, un HUD HTML
 et une mini-carte dans la bande réservée y=0…96 ; la zone utile est
-(0,96,360,544), le kart vers y=368 par défaut. Aucun contrôle ni HUD dans l’aire
-devant le kart. La vignette Canvas utilise une vraie démo au niveau 3,
+(0,96,360,544), le kart vers y=368 par défaut. Aucun contrôle ni HUD dans
+l’aire devant le kart. En portrait tactile, tout texte du HUD mesure au
+moins 14 px, entier, à gauche de la carte (deux colonnes si la bande est basse). La barre tactile
+de 52 px réunit place, temps du tour, numéro du tour et pause. À 390 × 844,
+le chrono mesure au moins 22 unités du canevas et la coupe au moins 14 px.
+Le meilleur tour figure dans les résultats. La grille
+suit le tracé avec deux colonnes espacées de 6,86 unités et une place toutes
+les 10 unités (11 avant les bifurcations et sauts), pour des karts de
+8,4 unités de long et jusqu’à 6,6 de large. La chaussée fait au moins
+14,6 unités sur les tronçons qui commencent dans les 60 dernières unités. Sur les circuits dont la largeur minimale atteint 16
+unités, le joueur part troisième pour garder deux adversaires à dépasser.
+Sur les circuits plus étroits, il ouvre la grille. La vignette Canvas utilise une vraie démo au niveau 3,
 avec politique de suivi et pas de 1/15 s : elle évolue en moins de 600 ms.
 
 ### Tracés de données et difficulté
@@ -3641,7 +3687,12 @@ sont réparties parmi les sommets dont le changement de direction est ≤0,09 ra
 (au-delà, virage considéré serré). Leur position dépend du tracé à graine fixe.
 À l’entrée, la vitesse passe à 32 pendant 900 ms, puis revient à la cible
 normale ; rester sur une bande ne recharge pas le boost. Les IA peuvent
-les emprunter. Flèche claire, couleur menthe, flamme et son signalent le boost.
+les emprunter. Le contact commence à 3,7 unités du centre, rayon du kart
+compris. `node scripts/check-derapage-controls.js` vérifie le passage
+latéral sur la chaussée pour les 112 bandes. À la bifurcation de Bambou
+Express, la bande précède le choix de trajectoire. Sur trois tours, le
+rejeu clavier du catalogue gagne 35 pas avec le raccourci (3 461 contre
+3 496), malgré un premier tour plus lent de 27 pas. Flèche claire, couleur menthe, flamme et son signalent le boost.
 
 Les obstacles ont un rayon de 1,5 à 2,5, une densité variable (un candidat par
 sommet en nature, sinon tous les `2+n%3` sommets), un côté et un décalage issus de la même graine.
@@ -3669,7 +3720,9 @@ Le script valide fermeture, largeur minimale 12, portes et intersections
 de toutes les arêtes non adjacentes. Il simule ensuite trois tours de chaque
 circuit, au pas 1/60 s, avec la physique et les portes ordinaires, sans
 repositionnement ; abandon après 300 s. Deux courses complètes aux niveaux
-extrêmes vérifient aussi collisions et objets avec les cinq adversaires.
+extrêmes vérifient aussi collisions et objets avec les quatre adversaires.
+Pour le contrôle de rythme des rivaux (R-RIV-03), la moyenne doit rester sous 23 s de ligne à ligne. Le trajet depuis chaque place de grille jusqu’au premier passage est exclu de ce seul indicateur. L’écart au premier arrivé tient compte des positions de départ et doit rester inférieur à 200 m entre le joueur et le rival de tête si le joueur mène.
+
 Temps par tour = temps des trois tours / 3, départ arrêté inclus ;
 « virages » = nombre de groupes de courbure signée de la signature Z26.
 L’écart IA est la distance moyenne à la ligne de course, en unités du monde.
@@ -3680,36 +3733,36 @@ la vitesse et la précision des paramètres IA le sont. Mesures graine 28 :
 
 | Niveau | Nom | Famille | Longueur | Largeur min. | Virages | Signature voisine | Tour pilote (s) | Tour IA (s) | Écart IA | Herbe IA (%) | Bandes | Décor | Chocs pilote |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | La Flèche des prés | rapide | 474.9 | 28.00 | 2 | 0.3542 | 20.26 | 31.46 | 0.725 | 0.00 | 0 | 48 | 0 |
-| 2 | Autour des Invalides | urbain | 440.9 | 19.73 | 6 | 0.5625 | 18.54 | 27.83 | 2.249 | 0.00 | 0 | 32 | 0 |
-| 3 | Les Docks clairs | urbain | 564.4 | 19.46 | 6 | 0.5417 | 23.33 | 34.31 | 2.020 | 0.00 | 1 | 23 | 0 |
-| 4 | La Cour des arches | urbain | 457.8 | 19.19 | 6 | 0.4167 | 18.94 | 27.24 | 2.155 | 0.00 | 1 | 48 | 0 |
-| 5 | Le Rocher | urbain | 464.8 | 18.92 | 6 | 0.5417 | 19.08 | 27.93 | 2.216 | 0.00 | 1 | 31 | 0 |
-| 6 | Le Grand détour | rapide | 495.6 | 18.65 | 3 | 0.3542 | 20.82 | 29.98 | 0.685 | 0.00 | 1 | 24 | 0 |
-| 7 | Les Deux horizons | rapide | 481.6 | 18.38 | 3 | 0.5208 | 19.93 | 28.14 | 0.684 | 0.00 | 2 | 48 | 0 |
-| 8 | Le Vent des plaines | rapide | 492.3 | 18.11 | 3 | 0.3125 | 20.36 | 28.07 | 0.669 | 0.00 | 2 | 32 | 0 |
-| 9 | Les Trois replis | technique | 492.5 | 17.84 | 6 | 0.4375 | 20.49 | 28.29 | 0.892 | 0.00 | 2 | 24 | 0 |
-| 10 | La Clef des champs | technique | 483.9 | 17.57 | 6 | 0.5208 | 20.08 | 28.21 | 0.809 | 0.00 | 2 | 48 | 0 |
-| 11 | Le Ruban plié | technique | 490.6 | 17.30 | 6 | 0.4167 | 20.07 | 26.76 | 0.733 | 0.00 | 3 | 32 | 0 |
-| 12 | Les Coudes de cuivre | technique | 478.4 | 17.03 | 6 | 0.4583 | 19.54 | 26.19 | 0.759 | 0.00 | 3 | 24 | 0 |
-| 13 | La Grande ellipse | ovale | 473.2 | 16.76 | 2 | 0.3958 | 19.27 | 24.72 | 0.456 | 0.00 | 3 | 48 | 0 |
-| 14 | Le Bol incliné | ovale | 466.4 | 16.49 | 2 | 0.3958 | 18.98 | 24.13 | 0.445 | 0.00 | 3 | 32 | 0 |
-| 15 | L’Anneau des vents | ovale | 475.5 | 16.22 | 2 | 0.4167 | 19.06 | 24.13 | 0.411 | 0.00 | 4 | 24 | 0 |
-| 16 | Le Triangle arrondi | ovale | 451.7 | 15.95 | 3 | 0.3542 | 18.07 | 23.17 | 0.429 | 0.00 | 4 | 48 | 0 |
-| 17 | La Côte des Ardennes | nature | 563.2 | 15.68 | 6 | 0.4583 | 22.84 | 28.71 | 0.457 | 0.00 | 4 | 95 | 0 |
-| 18 | Le Lac des fougères | nature | 477.8 | 15.41 | 5 | 0.3125 | 19.20 | 24.28 | 0.430 | 0.00 | 4 | 95 | 0 |
-| 19 | La Clairière brisée | nature | 502.8 | 15.14 | 4 | 0.5208 | 19.96 | 23.75 | 0.417 | 0.00 | 5 | 96 | 0 |
-| 20 | Les Roches rousses | nature | 503.5 | 14.87 | 7 | 0.4792 | 19.97 | 24.71 | 0.452 | 0.00 | 5 | 96 | 0 |
-| 21 | Les Pavés du levant | urbain | 490.2 | 14.60 | 8 | 0.4375 | 18.89 | 24.98 | 1.598 | 0.00 | 5 | 24 | 0 |
-| 22 | La Terrasse des quais | urbain | 503.6 | 14.33 | 5 | 0.4167 | 19.54 | 24.45 | 1.432 | 0.00 | 5 | 47 | 0 |
-| 23 | Le Passage des halles | technique | 505.4 | 14.06 | 6 | 0.4167 | 19.46 | 22.82 | 1.227 | 0.00 | 6 | 31 | 0 |
-| 24 | Les Balcons de pierre | urbain | 504.5 | 13.79 | 5 | 0.3542 | 19.31 | 24.18 | 1.239 | 0.00 | 6 | 24 | 0 |
-| 25 | La Combe des échos | technique | 519.0 | 13.52 | 8 | 0.4375 | 20.47 | 25.82 | 0.412 | 0.00 | 6 | 48 | 0 |
-| 26 | Le Serpent des joncs | nature | 504.6 | 13.25 | 7 | 0.4167 | 19.70 | 23.63 | 0.284 | 0.00 | 6 | 96 | 0 |
-| 27 | La Boucle des falaises | rapide | 519.6 | 12.98 | 5 | 0.5208 | 20.04 | 24.86 | 0.313 | 0.00 | 7 | 24 | 0 |
-| 28 | Les Sept lacets | technique | 510.4 | 12.71 | 8 | 0.4792 | 19.82 | 25.07 | 0.384 | 0.00 | 7 | 46 | 0 |
-| 29 | La Descente en ruban | slalom | 671.5 | 12.44 | 5 | 1.1667 | 25.20 | 30.32 | 0.513 | 0.00 | 7 | 32 | 0 |
-| 30 | Le Petit guidon | bmx | 423.8 | 12.17 | 6 | 0.4583 | 16.13 | 20.29 | 0.454 | 0.00 | 7 | 24 | 0 |
+| 1 | La Flèche des prés | rapide | 474.9 | 28.00 | 2 | 0.3542 | 20.41 | 31.60 | 0.719 | 0.00 | 0 | 47 | 0 |
+| 2 | Autour des Invalides | urbain | 440.9 | 19.73 | 6 | 0.5625 | 18.65 | 27.98 | 2.240 | 0.00 | 0 | 32 | 0 |
+| 3 | Les Docks clairs | urbain | 564.4 | 19.46 | 6 | 0.5417 | 24.34 | 34.43 | 2.012 | 0.00 | 1 | 23 | 0 |
+| 4 | La Cour des arches | urbain | 457.8 | 19.19 | 6 | 0.4167 | 19.18 | 27.43 | 2.138 | 0.00 | 1 | 48 | 0 |
+| 5 | Le Rocher | urbain | 464.8 | 18.92 | 6 | 0.5417 | 20.61 | 28.17 | 2.226 | 0.00 | 1 | 31 | 0 |
+| 6 | Le Grand détour | rapide | 495.6 | 18.65 | 3 | 0.3542 | 21.09 | 30.12 | 0.679 | 0.00 | 1 | 23 | 0 |
+| 7 | Les Deux horizons | rapide | 481.6 | 18.38 | 3 | 0.5208 | 20.43 | 28.29 | 0.676 | 0.00 | 2 | 46 | 0 |
+| 8 | Le Vent des plaines | rapide | 492.3 | 18.11 | 3 | 0.3333 | 20.54 | 28.21 | 0.674 | 0.00 | 2 | 32 | 0 |
+| 9 | Les Trois replis | technique | 492.5 | 17.84 | 6 | 0.4375 | 21.44 | 28.49 | 0.882 | 0.00 | 2 | 24 | 0 |
+| 10 | La Clef des champs | technique | 483.9 | 17.57 | 6 | 0.5208 | 21.23 | 28.39 | 0.801 | 0.00 | 2 | 43 | 0 |
+| 11 | Le Ruban plié | technique | 490.6 | 17.30 | 6 | 0.4167 | 20.87 | 26.97 | 0.740 | 0.00 | 3 | 31 | 0 |
+| 12 | Les Coudes de cuivre | technique | 478.4 | 17.03 | 6 | 0.4583 | 20.14 | 26.41 | 0.760 | 0.00 | 3 | 23 | 0 |
+| 13 | La Grande ellipse | ovale | 473.2 | 16.76 | 2 | 0.3958 | 19.37 | 24.87 | 0.469 | 0.00 | 3 | 48 | 0 |
+| 14 | Le Bol incliné | ovale | 466.4 | 16.49 | 2 | 0.3958 | 19.09 | 24.28 | 0.455 | 0.00 | 3 | 32 | 0 |
+| 15 | L’Anneau des vents | ovale | 475.5 | 16.22 | 2 | 0.4167 | 19.36 | 24.32 | 0.430 | 0.00 | 4 | 23 | 0 |
+| 16 | Le Triangle arrondi | ovale | 451.7 | 15.95 | 3 | 0.3542 | 18.40 | 23.08 | 0.436 | 0.00 | 4 | 48 | 0 |
+| 17 | La Côte des Ardennes | nature | 563.2 | 15.68 | 6 | 0.4583 | 23.34 | 28.57 | 0.466 | 0.00 | 4 | 92 | 0 |
+| 18 | Bambou Express | nature | 479.7 | 15.41 | 5 | 0.3333 | 19.37 | 23.53 | 0.404 | 0.00 | 4 | 91 | 0 |
+| 19 | La Clairière brisée | nature | 502.8 | 15.14 | 4 | 0.5208 | 20.18 | 23.69 | 0.422 | 0.00 | 5 | 94 | 0 |
+| 20 | Feuilles Folles | nature | 499.5 | 14.87 | 7 | 0.4167 | 19.97 | 24.28 | 0.389 | 0.00 | 5 | 96 | 0 |
+| 21 | Les Pavés du levant | urbain | 490.2 | 14.60 | 8 | 0.4375 | 19.69 | 24.94 | 1.581 | 0.00 | 5 | 24 | 0 |
+| 22 | La Terrasse des quais | urbain | 503.6 | 14.33 | 5 | 0.4167 | 20.27 | 24.38 | 1.426 | 0.00 | 5 | 47 | 0 |
+| 23 | Le Passage des halles | technique | 505.4 | 14.06 | 6 | 0.4167 | 19.78 | 22.77 | 1.213 | 0.00 | 6 | 31 | 0 |
+| 24 | Les Balcons de pierre | urbain | 504.5 | 13.79 | 5 | 0.3542 | 19.97 | 24.09 | 1.235 | 0.00 | 6 | 24 | 0 |
+| 25 | La Combe des échos | technique | 519.0 | 13.52 | 8 | 0.4375 | 21.50 | 25.76 | 0.412 | 0.00 | 6 | 47 | 0 |
+| 26 | Le Serpent des joncs | nature | 504.6 | 13.25 | 7 | 0.4167 | 19.73 | 23.49 | 0.302 | 0.00 | 6 | 96 | 0 |
+| 27 | Volcan Turbo | rapide | 552.6 | 12.98 | 3 | 0.4167 | 21.30 | 26.83 | 1.065 | 2.59 | 7 | 24 | 0 |
+| 28 | Les Sept lacets | technique | 510.4 | 12.71 | 8 | 0.4792 | 21.08 | 25.12 | 0.385 | 0.00 | 7 | 41 | 0 |
+| 29 | La Descente en ruban | slalom | 671.5 | 12.44 | 5 | 1.1667 | 26.42 | 31.04 | 0.483 | 0.00 | 7 | 30 | 0 |
+| 30 | Le Petit guidon | bmx | 423.8 | 12.17 | 6 | 0.4583 | 17.43 | 20.47 | 0.450 | 0.00 | 7 | 20 | 0 |
 
 ### Diversité Z26 et arrivée Z27
 
@@ -3723,8 +3776,8 @@ Les groupes contigus de même signe avec |Nθᵢ|>4 définissent les virages ;
 leurs angles intégrés sont triés, et leur nombre et leurs angles sont exposés.
 La distance utilisée est D(H,G)=Σ|Hⱼ−Gⱼ|, sur les 435 paires.
 
-Minimum mesuré : **0,312500**, seuil littéral **0,15** : marge de 0,162500,
-soit environ 52 % du minimum, pour éviter un seuil ajusté au dernier
+Minimum mesuré : **0,333333**, seuil littéral **0,15** : marge de 0,183333,
+soit environ 55 % du minimum, pour éviter un seuil ajusté au dernier
 échantillon. La comparaison n’utilise ni nom, ni niveau, ni thème.
 Z26 vérifie aussi chaque tracé tourné de 90° et agrandi ×1,3 (distance
 <1e-6). Remplacer toutes les géométries par la première, ou seulement la
@@ -3735,7 +3788,7 @@ sous le seuil 0,15 et doit faire échouer Z26.
 à la tangente centrée, à ±largeur/2. Le comptage teste le franchissement
 orienté de ce segment fini, par interpolation du déplacement du kart.
 La scène dessine deux rangées de damier noir/blanc sur ce même segment,
-sur toute sa largeur, une grille de six places derrière et un portique en ville. La mini-carte
+sur toute sa largeur, une grille de cinq places en quinconce derrière et un portique en ville. La mini-carte
 montre aussi l’arrivée. Le HUD affiche Tour 2/3, Dernier tour ! et le
 drapeau à damier à l’arrivée. Z27 compare les extrémités à la porte 0,
 leur milieu au point 0, et leur distance à la largeur locale, avec
@@ -3753,7 +3806,7 @@ tolérance littérale 1e-6 ; décaler la porte d’un point est détecté.
 | Z05 | Séparation à 2,4, impulsions opposées et protection |
 | Z06 | Douze portes ordonnées, trois tours et instant d’arrivée |
 | Z07 | Portes sautées et coupure hors piste refusées |
-| Z08 | Classement, six scores littéraux, podium et gel terminal |
+| Z08 | Classement, cinq scores littéraux, podium et gel terminal |
 | Z09 | Quatre courses, cumul, classement et rejeu sans double compte |
 | Z10 | Quatre effets, poids selon place, graine et retour à 5000 ms |
 | Z11 | Quatre rivaux, mesures d’écart et temps aux deux extrêmes |
@@ -3768,7 +3821,7 @@ tolérance littérale 1e-6 ; décaler la porte d’un point est détecté.
 | Z20 | Bandes dès le niveau 3, nombre non décroissant, virage ≤0,09 rad |
 | Z21 | Trois graines : arbres reproductibles, marge et ligne idéale libre |
 | Z22 | Collision balayée à 24/32, rebond, perte et absence de traversée |
-| Z23 | Fonction pure : zone morte 6 px, saturation 60 px, rejeu continu |
+| Z23 | Fonction pure : zone morte 6 px, saturation 40 px, rejeu continu |
 | Z24 | IA ≤5 % hors piste sur les 30 circuits ; Z13 conservé |
 | Z25 | E2E mobile : glisser signé, relâcher, dérapage maintenu, tailles 88/56 et captures |
 | Z26 | 435 paires, distance >0,15 et invariance rotation/échelle <1e-6 |
@@ -3777,7 +3830,7 @@ tolérance littérale 1e-6 ; décaler la porte d’un point est détecté.
 Le crochet `__ARCADE_TEST__.games.derapage` expose read/loadLevel/advance,
 hudText/usefulArea/bounds et trois états de course ordinaires : finish
 (dernière porte, kart mal orienté qui doit réellement braquer), danger
-(même situation, cinq adversaires déjà arrivés), trees-boost (entrée réelle
+(même situation, quatre adversaires déjà arrivés), trees-boost (entrée réelle
 sur une bande du niveau 15, avec arbres et boost visibles). Aucun seuil ni règle
 n’est modifié. Les E2E utilisent un maintien réel au clavier ou multitouch,
 advance pour la simulation, puis vérifient les panneaux Niveau suivant et
@@ -3810,7 +3863,7 @@ se fige à l’arrivée et se réinitialise au chargement/rejeu du niveau.
 `advance(ms)` suit le même accumulateur de pas fixes que le moteur.
 
 Le HUD réservé aux 96 premiers pixels affiche course, tour courant et meilleur
-au format `mm:ss.cc`. À chaque franchissement, l’écart au meilleur précédent
+au format `mm:ss.cc` ; en portrait tactile, le tour courant est dans la barre du haut. À chaque franchissement, l’écart au meilleur précédent
 est vert si strictement négatif, rouge sinon (premier passage : écart « — »).
 L’annonce persiste jusqu’au passage suivant. Le résultat affiche temps total,
 meilleur tour, record historique du circuit et classement des cinq karts.
@@ -3883,9 +3936,18 @@ hors piste, relief forestier et HUD hors de la zone de conduite.
 
 ### Passe 67 — jouabilité au doigt, Z36–Z39
 
-Le nouvel ordre échange seulement les niveaux 1 et 5 : La Flèche des prés
+Le nouvel ordre échange les niveaux 1 et 5. La Flèche des prés
 ouvre la campagne, avec une largeur de 28 unités, sans bosse ni boost ;
-Le Rocher reste en campagne au niveau 5. Les 28 autres positions restent identiques.
+Le Rocher reste en campagne au niveau 5. Les niveaux 18, 20 et 27 accueillent
+Bambou Express, Feuilles Folles et Volcan Turbo, aux largeurs minimales
+15,41, 14,87 et 12,98. Les 25 autres positions restent identiques.
+`node scripts/validate-derapage.js --compare-tracks` valide les trente circuits
+de chaque série. La série élargie rompt la décroissance à 21,41, 20,87 et
+18,98. À largeur égale, les tracés récents ont une distance minimale de
+0,333333 contre 0,312500. Le rapport des temps cumulés pilote/IA isolés
+est de 0,81231 contre 0,82700. Pour le défi adulte, le départage se fait
+en course à cinq avec le pilote retardé de la passe 67. Il termine 3e, 3e,
+3e contre 3e, 2e, 2e sur les tracés d’origine.
 `legacyCircuits` garde l’ordre publié pour les migrations, `circuits` l’ordre courant.
 
 La campagne Node `scripts/derapage-human.js` vise le centre six échantillons

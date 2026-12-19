@@ -18,8 +18,12 @@ export const nodeChecks = [
     // Bus en folie, levels 31-60: the committed generation receipt measured again; then the Level Factory command line.
     ['validate-busfolie-campaign.js'],
     ['test-game.js'],
+    // Thirty tracks, two seeds, with and without player items, all four rivals.
+    ['check-derapage-races.js'],
     ['check-derapage-3d.js'],
     ['check-derapage-cadence.js'],
+    ['check-derapage-screen.js'],
+    ['measure-derapage-projection.js'],
     ['check-level-catalogue-kart.js'],
     ['validate-marmaille.js'],
     ['validate-sudoku.js', '--checks-only'],

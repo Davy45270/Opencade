@@ -232,6 +232,9 @@ et la [politique de sécurité](SECURITY.md) avant de contribuer.
 ## Licence
 
 [MIT](LICENSE) © 2026 David Sevin. Phaser est également distribué sous licence MIT.
+Les dessins de piste, d’accessoires et d’arbres de Dérapage listés dans
+[docs/derapage-dessins.md](docs/derapage-dessins.md) sont sous
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), attribution Davy45270.
 
 Pistouille ajoute les portes de slalom avec pénalités, la neige et la gravité en descente, les virages relevés et sauts BMX et les rails urbains continus.
 

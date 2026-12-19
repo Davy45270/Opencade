@@ -227,6 +227,9 @@ and the [security policy](SECURITY.md) before contributing.
 ## License
 
 [MIT](LICENSE) © 2026 David Sevin. Phaser is also MIT licensed.
+The Dérapage track, prop and tree drawings listed in
+[docs/derapage-dessins.md](docs/derapage-dessins.md) are licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), attribution Davy45270.
 
 Pistouille adds alternating slalom gates with time penalties, snow and downhill acceleration, banked BMX turns and jumps, and continuous urban rails.
 

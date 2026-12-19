@@ -1,7 +1,7 @@
 import { required } from './access';
 import { Random } from '../shared/random';
 import { distance } from './track';
-import type { Item, Kart } from './physics';
+import { absorb, type Item, type Kart } from './physics';
 export interface Crate {
     x: number;
     y: number;
@@ -52,8 +52,7 @@ export function updateItems(karts: Kart[], crates: Crate[], puddles: Puddle[], o
         p.remaining -= ms;
         for (const k of karts)
             if (k.id !== p.owner && distance(k, p) < 3 && k.jumpMs === 0) {
-                if (k.shield) {
-                    k.shield = false;
+                if (absorb(k)) {
                     p.remaining = 0;
                 }
                 else

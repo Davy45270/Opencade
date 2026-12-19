@@ -24,8 +24,6 @@ class WithoutElan extends Engine {
         // These historical proofs retain their original road and terrain.
         // Current catalogue races have separate complete winning tapes.
         if ([17,19,26].includes(level)) restoreHistoricalGeometry(this,legacyCircuits[level]);
-        // Test-only historical circular pads, before full-width strips.
-        for (const b of this.track.boosts) delete b.length;
     }
 }
 function dynamic(engine) {
@@ -39,12 +37,13 @@ function dynamic(engine) {
         order: ranking(e.karts, e.track), cup: { races: e.cup.races, scores: e.cup.scores, order: e.cup.standings() } };
     return JSON.stringify(s).replaceAll(',"specialMs":0', '');
 }
+assert.deepEqual(reference.campaign.map(p=>p.level),Array.from({length:30},(_,i)=>i));
+assert.equal(reference.tapes.length,4);
 const timings = [];
 for (const [mode, proofs] of [['tapes', reference.tapes], ['campaign', reference.campaign]]) for (const proof of proofs) {
     const start = performance.now(), e = new WithoutElan(proof.level, 28), hash = createHash('sha256');
     const tape = recordings.find(t => t.level === proof.level);
-    const bounded = process.argv.includes('--checks-only') && mode === 'campaign' && ![0, 9, 29].includes(proof.level);
-    const replayFrames = bounded ? Math.min(1200, proof.frames) : proof.frames;
+    const replayFrames = proof.frames;
     assert(Number.isInteger(replayFrames) && replayFrames > 0 && replayFrames <= 18000, 'historical frame budget');
     let blockStarted = performance.now(), maxBlockMs = 0, block = 0;
     for (let frame = 0; frame < replayFrames; frame++) {
@@ -52,20 +51,15 @@ for (const [mode, proofs] of [['tapes', reference.tapes], ['campaign', reference
         e.input(input); e.advance(1000 / 60); hash.update(dynamic(e));
         if ((frame + 1) % 600 === 0 || frame + 1 === proof.frames) {
             const ms = performance.now() - blockStarted;
+            assert(ms <= 2000, `bloc historique L${proof.level+1} pas ${frame+1} : ${ms} > 2000 ms`);
             maxBlockMs = Math.max(maxBlockMs, ms);
             if ((frame + 1) % 600 === 0) {
                 assert.equal(proof.steps[block].frame, frame + 1);
-                assert.equal(hash.copy().digest('hex'), proof.steps[block].digest, 'historical checkpoint, every 600 steps');
+                assert.equal(hash.copy().digest('hex'), proof.steps[block].digest, `historical checkpoint L${proof.level+1} frame ${frame+1}`);
                 block++;
             }
             blockStarted = performance.now();
         }
-    }
-    if (bounded) {
-        assert.equal(e.frames, replayFrames);
-        assert.equal(hash.digest('hex'), proof.steps.find(s => s.frame === replayFrames).digest);
-        timings.push({ mode, level: proof.level + 1, frames: replayFrames, bounded: true, ms: Math.round(performance.now() - start), maxBlockMs: Math.round(maxBlockMs) });
-        continue;
     }
     for (const k of e.karts) { assert.equal(k.specialMs, 0); assert.equal(k.specialLap, undefined); }
     assert.equal(e.frames, proof.frames); assert.equal(e.status, proof.status ?? 'won');
@@ -74,23 +68,30 @@ for (const [mode, proofs] of [['tapes', reference.tapes], ['campaign', reference
 }
 // Preserve the four original exact final-position/heading and human-finger checks too.
 if (!process.argv.includes('--checks-only')) for (const tape of recordings) replayHuman(tape, (ok, message) => assert(ok, message), WithoutElan);
-// CI already hashes every step of these same four tapes above.
-const divergence = [];
-for (const tape of recordings) {
-    const e = new Engine(tape.level, 28);
-    for (const b of e.track.boosts) delete b.length;
-    for (let frame = 0; frame < tape.frames && e.status === 'playing'; frame++) {
-        e.input({ steer: 0, drift: false, bonus: false, mode: 'joystick', heading: tape.events[Math.floor(frame / 9)], assist: true });
-        e.advance(1000 / 60);
-    }
-    // The current game races five karts (one per mascot), the oracle above six: these are five-kart frame counts,
-    // with the rival drivers of 2026-11-08 (before: 3617, 4074, 3404, 3451). Since then the rivals themselves differ
-    // from the recording, so the divergence no longer isolates the AI Élan (levels 3 and 5 now finish without it).
-    const expected = { 0: 3619, 2: 4080, 4: 3403, 14: 3451 };
-    assert.equal(e.frames, expected[tape.level]); assert.equal(e.karts[0].specialLap, undefined);
-    const aiUsed = e.karts.slice(1).filter(k => k.specialLap !== undefined).map(k => k.id);
-    divergence.push({ level: tape.level + 1, without: tape.frames, withAI: e.frames, aiUsed });
+// Paired modern controls. Same five drivers, seed, track and recorded commands.
+class NoRivalImpulse extends Engine {
+    special(id=0) { return id===0 && super.special(id); }
 }
+const divergence = [];
+const {recordings: current}=await import('../tests/derapage-recordings.ts');
+for (const tape of current) {
+    const on=new Engine(tape.level,28), off=new NoRivalImpulse(tape.level,28);
+    let firstUse=null;
+    for (let frame=0;frame<tape.frames;frame++) {
+        const input={steer:0,drift:false,bonus:false,mode:'joystick',heading:tape.events[Math.floor(frame/9)],assist:true};
+        for(const e of [on,off]) { e.input(input); e.step(1000/60); }
+        if(firstUse===null && on.karts.some(k=>k.specialLap!==undefined)) firstUse=frame+1;
+        if(firstUse===null) assert.deepEqual(on.karts,off.karts);
+    }
+    assert.equal(on.frames,tape.frames);
+    assert.equal(on.karts[0].lap,3);
+    assert.equal(on.karts[0].specialLap,undefined);
+    assert(off.karts.every(k=>k.specialLap===undefined));
+    const state=e=>({frames:e.frames,gates:e.karts[0].passed,x:e.karts[0].x,y:e.karts[0].y});
+    divergence.push({level:tape.level+1,firstUse,without:state(off),withAI:state(on)});
+}
+assert(divergence.some(d=>d.firstUse!==null),'activation effective dans les témoins');
+console.log(`038a0c1 : ${timings.length} empreintes finales, bloc maximal ${Math.max(...timings.map(t=>t.maxBlockMs))} ms / 2000 ms`);
 console.log(JSON.stringify({ historicalCommit: reference.commit, timings, divergence }));
 
 // The catalogue's former whole-road hazards and circular pads remain auditable.

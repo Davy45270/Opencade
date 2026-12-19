@@ -4,7 +4,7 @@ import { renderCharacter } from '../../characters/phaser';
 import { at, nearest, wrap, TREE_CLEARANCE, type Track, type Vec } from '../../engines/derapage/track';
 import { DECOR_MARGIN, decorFootprint, decorReach, decorTop, isDecor, type DecorKind } from './decor-sprites';
 
-export const sceneryKinds = ['building','lamp','crossing','fence','flowers','hay','rock','turn','arrow','stand','flag','banner','fir','stump','pond','bollard','cargo','anchor','cliff','bush','stones','pennant','mound','ribbon','tree','barrier','sign','tyres'] as const;
+export const sceneryKinds = ['building','lamp','crossing','fence','flowers','hay','rock','turn','arrow','stand','flag','banner','fir','stump','pond','bollard','cargo','dockLamp','cliff','bush','stones','pennant','mound','ribbon','tree','barrier','sign','tyres','crystal'] as const;
 export type SceneryKind = typeof sceneryKinds[number];
 /** `angle`: heading of the road at a drawn prop (barrier and crate lie along it, the sign faces the karts coming
  *  down it); `mirror`: a sign announcing a left bend; `alt`: the blue and yellow sign, every other one. */
@@ -23,9 +23,9 @@ export function roadside(t: Track): readonly Scenery[] {
         const slot=(side: number): SceneryKind | undefined => sceneryKinds[theme*3+(i/4+(side===1?1:0))%3];
         const preferred=(i-4)/8%2 ? 1 : -1, barrierSide=slot(preferred)==='cargo' ? -preferred : preferred;
         for(const side of [-1,1]) {
-            const kind=slot(side);
-            // David's works barrier (Z47) takes one regular slot in eight points of the city circuits, on alternate
-            // sides, at the kerb and along the road; never a crate's slot (the quays keep their crates).
+            const kind=t.circuit.family==='bmx' && side===1 && i%12===0 ? 'hay' : slot(side);
+            // David's works barrier (Z47) takes one regular slot in eight points of the city circuits (Paris and the
+            // quays), on alternate sides, at the kerb and along the road; never a crate's slot (the quays keep their crates).
             if(t.circuit.theme.urban && i%8===4 && side===barrierSide && kind!=='cargo') {
                 const barrier=beside(t,t.distances[i] ?? 0,side,'barrier',3.2);
                 if(clear(t,barrier)) { items.push(barrier); continue; }
@@ -139,13 +139,25 @@ function tyreWalls(t: Track): Scenery[] {
         const turn=turnAhead(t,s);
         if(Math.abs(turn)<TIGHT_BEND) continue;
         const last=runs.at(-1);
-        if(last && last.right===turn>0 && s-last.to<=5) last.to=s;
+        if(last && last.right===turn>0 && s-last.to<5) last.to=s;
         else runs.push({from:s,to:s,right:turn>0});
     }
     // Fine steps: on the outside of a tight bend one unit of the centre line is two or three units of the wall.
     for(const run of runs) for(let s=run.from;s<=run.to;s+=step) {
-        // In a bend the road widens and turns: a little more slack than along a straight.
-        const item=beside(t,s+10,run.right ? -1 : 1,'tyres',2,undefined,2);
+        // Z48: one extra unit beyond the margin, with more room for the wide oval kerb.
+        const slack=sceneryTheme(t)===3 ? 5 : 1;
+        const item=beside(t,s+10,run.right ? -1 : 1,'tyres',2,undefined,slack);
+        // Bridge a short dip only while the stack still hugs the outside edge of a tight arc.
+        if(Math.abs(turnAhead(t,s))<TIGHT_BEND) {
+            const close=(start:number):boolean=>{
+                if(Math.abs(turnAhead(t,start))<TIGHT_BEND) return false;
+                const n=nearest(t,at(t,start+10)), offset=(run.right ? -1 : 1)*(t.widths[n.index] ?? 28)/2;
+                return Math.hypot(item.x-n.x-offset*n.nx,item.y-n.y-offset*n.ny)<10;
+            };
+            let anchored=false;
+            for(let d=step;d<5 && !anchored;d+=step) anchored=close(s-d) || close(s+d);
+            if(!anchored) continue;
+        }
         if(!clear(t,item) || items.some(o=>Math.hypot(o.x-item.x,o.y-item.y)<TYRE_SPACING)) continue;
         items.push(item);
     }
@@ -157,7 +169,7 @@ export function scenerySprites(t: Track): readonly Scenery[] {
     const old=spriteCache.get(t);if(old) return old;
     const items=[...roadside(t)];
     if(!t.circuit.theme.kart && !t.circuit.theme.urban)
-        for(const tree of t.trees) items.push({...tree,kind:'tree'});
+        for(const tree of t.trees) items.push({...tree,kind:sceneryTheme(t)===3 ? 'crystal' : 'tree'});
     spriteCache.set(t,items);return items;
 }
 /** Shared silhouettes: top-view raster and perspective sprite use the same code art. */
@@ -167,7 +179,13 @@ export function sceneryDrawing(kind: SceneryKind): Primitive[] {
     const rect=(x:number,y:number,w:number,h:number,c:string):void=>{poly([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],c);};
     const oval=(x:number,y:number,rx:number,ry:number,fill:string):void=>{list.push({kind:'ellipse',x,y,rx,ry,fill,stroke:'#354350',width:3,rotation:0});};
     const post=():void=>{rect(111,65,14,150,'#d8d4be');};
-    if(kind==='tree') {
+    if(kind==='crystal') {
+        poly([[15,104],[57,66],[115,222],[48,194]],'#c552ff');
+        poly([[80,75],[132,9],[185,77],[151,223],[105,231]],'#5732cc');
+        poly([[80,75],[132,9],[127,90],[105,231]],'#87ebff');
+        poly([[132,9],[185,77],[127,90]],'#f6ffff');
+        poly([[151,223],[183,142],[225,93],[208,194]],'#ec62f4');
+    } else if(kind==='tree') {
         rect(108,150,24,85,'#886343');oval(120,113,115,106,'#398255');oval(88,77,49,43,'#69a865');
     } else if(kind==='building') {
         rect(40,28,160,188,'#718595');rect(33,20,174,24,'#b5c4cd');
@@ -200,7 +218,8 @@ export function sceneryDrawing(kind: SceneryKind): Primitive[] {
     } else if(kind==='pond') {oval(120,135,101,68,'#7db6a4');oval(120,135,84,51,'#62a3bc');oval(108,124,47,25,'#9acbd5');
     } else if(kind==='bollard') {rect(84,79,72,125,'#a8b4b6');oval(120,78,36,20,'#ecdfb8');rect(76,103,88,20,'#5c747c');
     } else if(kind==='cargo') {rect(36,50,168,158,'#b68c59');rect(45,61,150,15,'#e6bb79');poly([[45,194],[58,199],[194,70],[180,61]],'#e6bb79');rect(36,188,168,20,'#795e49');
-    } else if(kind==='anchor') {post();oval(119,54,25,25,'#b8c8cc');poly([[35,128],[70,155],[109,155],[109,94],[130,94],[130,155],[169,155],[205,128],[184,191],[58,191]],'#b8c8cc');
+    } else if(kind==='dockLamp') {
+        post();rect(80,40,80,65,'#ffe79d');poly([[67,42],[120,11],[173,42]],'#294256');
     } else if(kind==='bush') {for(const x of [65,120,174]) oval(x,145-Math.abs(x-120)/3,49,50,'#51836b');
     } else {oval(120,163,100,46,'#bb965e');oval(114,147,74,29,'#dec18a');}
     return list;

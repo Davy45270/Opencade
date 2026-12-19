@@ -4,27 +4,27 @@ import { sceneryTheme, scenerySprites } from './scenery';
 // David's drawn trees (06/11): side views for the 3D panels (they always face the camera), top views for the top view.
 // Generated with the textures: size in px. Side views are anchored at the foot of the drawing (bottom centre).
 export const TREE_SPRITES = {
-    feuillu_side: { w: 156, h: 160 }, feuillu_side_far: { w: 62, h: 64 }, feuillu_top: { w: 112, h: 112 },
-    cerisier_side: { w: 135, h: 160 }, cerisier_side_far: { w: 54, h: 64 }, cerisier_top: { w: 112, h: 112 },
-    erable_side: { w: 136, h: 160 }, erable_side_far: { w: 55, h: 64 }, erable_top: { w: 112, h: 112 },
-    pommier_side: { w: 144, h: 160 }, pommier_side_far: { w: 57, h: 64 }, pommier_top: { w: 112, h: 112 },
-    sapin_side: { w: 128, h: 160 }, sapin_side_far: { w: 51, h: 64 }, sapin_top: { w: 112, h: 112 },
-    palmier_side: { w: 149, h: 160 }, palmier_side_far: { w: 59, h: 64 }, palmier_top: { w: 112, h: 112 },
+    feuillu_side: { w: 156, h: 160 }, feuillu_side_far: { w: 62, h: 64 }, feuillu_top: { w: 144, h: 144 },
+    cerisier_side: { w: 135, h: 160 }, cerisier_side_far: { w: 54, h: 64 }, cerisier_top: { w: 144, h: 144 },
+    erable_side: { w: 136, h: 160 }, erable_side_far: { w: 55, h: 64 }, erable_top: { w: 144, h: 144 },
+    pommier_side: { w: 144, h: 160 }, pommier_side_far: { w: 57, h: 64 }, pommier_top: { w: 144, h: 144 },
+    sapin_side: { w: 128, h: 160 }, sapin_side_far: { w: 51, h: 64 }, sapin_top: { w: 144, h: 144 },
+    palmier_side: { w: 149, h: 160 }, palmier_side_far: { w: 59, h: 64 }, palmier_top: { w: 192, h: 192 },
     // The bamboo of the reference sheet has no top view: Bambou Express keeps its vector bamboo seen from above.
     bambou_side: { w: 94, h: 160 }, bambou_side_far: { w: 38, h: 64 },
 } as const;
 export type TreeSpriteKey = keyof typeof TREE_SPRITES;
 export type Essence = 'feuillu' | 'cerisier' | 'erable' | 'pommier' | 'sapin' | 'palmier' | 'bambou';
 export const treeTexture = (key: string): string => `derapage-tree-${key}`;
-/** Essences by ambiance, indexed by the palette of the cup (sceneryTheme). Urban cups have no visible trees. */
+/** Essences by ambiance, indexed by the palette of the cup (sceneryTheme). Street trees and bare branches are terrain motifs. */
 const AMBIANCES: readonly (readonly Essence[])[] = [
     [],                     // 0 urban (Invalides)
     ['feuillu', 'cerisier'], // 1 fast, meadows in spring
-    ['erable', 'pommier'],   // 2 technical, fields and copper bends
-    ['cerisier', 'pommier'], // 3 ovals
+    ['palmier'],            // 2 technical
+    [],                     // 3 ovals
     ['sapin', 'feuillu'],    // 4 nature, the Ardennes forest
     [],                     // 5 urban (quays)
-    ['palmier'],            // 6 cliffs, the coast
+    ['sapin'],              // 6 cliffs, the coast
     ['sapin'],              // 7 slalom and BMX, the frozen mountains
 ];
 /** Essences of a circuit; the three kart circuits have their own ambiance (the volcano's spires are rocks, not trees). */
@@ -37,7 +37,7 @@ export interface DrawnTree extends Vec { radius: number; essence: Essence; kart:
     /** From above, a crown whose centre lies under an earlier crown merges into it and is not drawn (fill rate). */
     hiddenFromAbove: boolean }
 /** Essence of one tree: the fir along the road is always a fir; otherwise it depends on the position only, so both
- *  views and every frame agree. Undefined when the ambiance has no drawn tree (urban, volcano). */
+ *  views and every frame agree. Undefined when the ambiance has no drawn tree (urban, ovals, volcano). */
 export function treeEssence(t: Track, q: Vec, kind: 'tree' | 'fir' = 'tree'): Essence | undefined {
     const list = ambiance(t);
     if (!list.length) return undefined;
@@ -68,14 +68,11 @@ export function drawnTrees(t: Track): readonly DrawnTree[] {
 export function treePanel(essence: Essence, height: number): TreeSpriteKey {
     return height < 80 ? `${essence}_side_far` : `${essence}_side`;
 }
-// Z46, at the scale of the karts (David: "they look like flowers"). A kart is 42 px long from above at the scale 5
-// (8.4 world units) and 4 × 0.92 = 3.68 units tall in 3D (per unit of perspective scale). A tree's crown is about
-// 2.75 kart lengths across from above, and the tree about 3.5 kart heights tall in 3D; its trunk radius (collision)
-// varies the size by 5 %.
-export const KART_LENGTH_TOP = 8.4, KART_HEIGHT_3D = 3.68;
+// Keep the maximum crown inside TREE_CLEARANCE, independent of the kart artwork.
+export const KART_HEIGHT_3D = 3.68;
 const vary = (radius: number): number => .95 + .05 * Math.min(1, Math.max(0, radius - 1.5));
 /** Crown diameter from above, in world units. */
-export const treeCrown = (tree: { radius: number }): number => 2.75 * KART_LENGTH_TOP * vary(tree.radius);
+export const treeCrown = (tree: { radius: number }): number => 23.1 * vary(tree.radius);
 /** Height of the side view in 3D, in world units (times the perspective scale on screen). */
 export const treeHeight = (tree: { radius: number }): number => 3.5 * KART_HEIGHT_3D * vary(tree.radius);
 

@@ -12,7 +12,7 @@ export interface TouchButton {
     id: string;
     label: string;
     ariaLabel: string;
-    size: 44 | 56 | 64 | 72;
+    size: 44 | 56 | 64 | 72 | 88;
     placement: 'left' | 'center' | 'right';
     mode: 'tap' | 'hold';
     compactMenu?: boolean;

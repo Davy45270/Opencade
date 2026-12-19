@@ -13,9 +13,9 @@ const assert=(await import('node:assert/strict')).default;
 for(const [name,before,after] of [
     ['seuil_15','this.fps<30-1e-9','this.fps<15'],
     ['miroir','(-dx*Math.sin(camera.angle)+dy*Math.cos(camera.angle))*scale','(dx*Math.sin(camera.angle)-dy*Math.cos(camera.angle))*scale'],
-    ['accelerateurs_chaussee','})) color=0x64edbd;','})) color=theme.road ?? 0x38434d;'],
+    ['accelerateurs_chaussee','color=boostGround;', 'color=theme.road ?? 0x38434d;'],
     ['damier_invisible','Math.abs(across)<1','Math.abs(across)<0'],
-    ['arbres_supprimes',"t.trees.map(tree=>({...tree,kind:'tree' as const}))","t.trees.filter(tree=>tree.radius<0).map(tree=>({...tree,kind:'tree' as const}))"],
+    ['arbres_supprimes',"t.trees).map(tree=>({...tree,kind:'tree' as const}))","t.trees.filter(tree=>tree.radius<0)).map(tree=>({...tree,kind:'tree' as const}))"],
     ['caisses_invisibles','e.crates.filter(c=>c.cooldown===0)','e.crates.filter(c=>c.cooldown<0)'],
     ['flaques_supprimees',"e.puddles.map(c=>({...c,kind:'puddle' as const}))","e.puddles.slice(0,0).map(c=>({...c,kind:'puddle' as const}))"],
     ['portique_inaccessible','if(a && b) {','if(a && b && a.depth<0) {'],

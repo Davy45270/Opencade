@@ -19,7 +19,7 @@ export function aiInput(k: Kart, t: Track, level: number, noise: number, n = nea
         });
         if (gate) {
             // Stable per-kart error makes easier drivers occasionally miss a pole pair.
-            const offset = d.error * 24 * (k.id % 2 ? 1 : -1);
+            const offset = d.error * (t.historical ? 24 : 28) * (k.id % 2 ? 1 : -1);
             const target = { x: gate.x + gate.nx * offset, y: gate.y + gate.ny * offset };
             const error = wrap(Math.atan2(target.y - k.y, target.x - k.x) - k.angle);
             return { steer: Math.max(-1, Math.min(1, error * 2.8 + noise * d.error)), drift: false, bonus: k.item !== null };
@@ -68,7 +68,7 @@ function jumpApproach(t: Track, along: number): number | undefined {
  */
 export const RIVAL_TOP_SPEED = 23;
 export const PERSONALITIES = [
-    { pace: 1, lane: 0 }, { pace: 1.03, lane: -.3 }, { pace: .985, lane: .24 }, { pace: 1.015, lane: -.1 }, { pace: .97, lane: .34 }, { pace: 1, lane: 0 },
+    { pace: 1, lane: 0 }, { pace: 1.06, lane: -.3 }, { pace: .985, lane: .24 }, { pace: 1.015, lane: -.1 }, { pace: .94, lane: .34 }, { pace: 1, lane: 0 },
 ] as const;
 const personality = (id: number) => required(PERSONALITIES[id % PERSONALITIES.length]);
 /** Kart position in track coordinates: distance along the centre line and signed offset to its left. */
@@ -79,14 +79,14 @@ function ahead(t: Track, a: number, b: number): number { return ((b - a) % t.len
 const held = new WeakMap<Kart, number>();
 const watch = new WeakMap<Kart, { best: number; still: number; along: number; travelled: number }>();
 export interface RivalPlan { input: Input; speed: number; lane: number; blocked: boolean }
-export function rival(k: Kart, karts: readonly Kart[], t: Track, level: number, noise: number, ms: number, n = nearest(t, k)): RivalPlan {
+export function rival(k: Kart, karts: readonly Kart[], t: Track, level: number, noise: number, ms: number, n = nearest(t, k), sections?: readonly ReturnType<typeof nearest>[]): RivalPlan {
     const me = frame(t, k, n), half = required(t.widths[n.index]) / 2, room = Math.max(0, half - 2.2);
     const player = karts[0], p = personality(k.id);
     let lane = Math.max(-room, Math.min(room, p.lane * half)), blocked = false, follow = Infinity;
     let behindClose = false;
     for (const o of karts) {
         if (o === k || o.finishMs !== null) continue;
-        const other = frame(t, o), gap = ahead(t, me.along, other.along), side = other.lateral - me.lateral;
+        const other = frame(t, o, sections?.[o.id]), gap = ahead(t, me.along, other.along), side = other.lateral - me.lateral;
         if (gap > -12 && gap < -1 && Math.abs(side) < 4) behindClose = true;
         // Predictive avoidance: a kart up to 10 units ahead in our lane, or alongside and touching.
         if ((gap > 0 && gap < 10 && Math.abs(side) < 2.8) || (Math.abs(gap) <= 2.6 && Math.abs(side) < 2.5)) {
@@ -98,31 +98,36 @@ export function rival(k: Kart, karts: readonly Kart[], t: Track, level: number, 
             if (gap > 0) follow = Math.min(follow, Math.hypot(o.vx, o.vy) * .97);
         }
     }
+    // Leave room to straighten before the next compulsory crossing, especially while slipping.
+    const gateDistance = ahead(t, me.along, required(t.distances[required(t.gates[k.gate])]));
+    if (n.distance > half - 2 || k.slipMs > 0) lane = 0;
+    else if (gateDistance > 0 && gateDistance < 14) lane *= .8;
     const base = rivalBase(k, t, level, noise, n, lane);
-    // Catch-up, bounded: 3 % per gate behind the player beyond the first, up to 12 % (and never above
-    // RIVAL_TOP_SPEED, below the player's 24); easing off by up to 5 % when far ahead.
+    // Catch up within the speed limit set by
+    // RIVAL_TOP_SPEED, below 24, easing off by up to 5 % when far ahead.
     const gates = (player?.passed ?? k.passed) - k.passed;
-    const catchUp = gates > 1 ? Math.min(CATCH_UP_MAX, (gates - 1) * CATCH_UP_PER_GATE) : gates < -1 ? -Math.min(.05, (-gates - 1) * .01) : 0;
-    const speed = Math.min(RIVAL_TOP_SPEED, rivalSpeed(k, t, level, n) * p.pace * (1 + catchUp), follow);
+    // Keep the extra braking margin where gates, jumps or alternate lines
+    // make a one-gate lead a poor measure of the time gap.
+    const specialLine = t.slalom.length || t.circuit.jumps.length || t.circuit.shortcut || t.circuit.hazardWidthFraction;
+    // Give beginners the same one-gate head start throughout the opening cup.
+    const headStart = level < 4 || specialLine ? 1 : 0;
+    const catchUp = gates > headStart ? Math.min(CATCH_UP_MAX, (gates - headStart) * CATCH_UP_PER_GATE) : gates < -1 ? -Math.min(.05, (-gates - 1) * .01) : 0;
+    const speed = Math.min(k.slipMs > 0 ? 16 : RIVAL_TOP_SPEED, rivalSpeed(k, t, level, n) * p.pace * (1 + catchUp), follow);
     const bonus = useNow(k, t, level, n, behindClose, blocked, ms);
     return { input: { ...base, bonus }, speed, lane, blocked };
 }
-/**
- * Rival pace, tuned on 60 simulated races (30 levels x 2 seeds) against the human model of
- * scripts/derapage-human.js: rivals keep the straight-line speed of a good driver and take corners
- * with the grip the player has, so the human model no longer wins every race (44/60 instead of 58/60).
- */
-export const RIVAL_STRAIGHT = (_level: number): number => RIVAL_TOP_SPEED;
-export const RIVAL_CORNER = 30;
-export const CATCH_UP_MAX = .12;
-export const CATCH_UP_PER_GATE = .03;
+// The four pace factors average exactly one. Traffic and catch-up are applied separately.
+export const RIVAL_STRAIGHT = (level: number): number => difficulty(level).aiSpeed;
+export const RIVAL_CORNER = 24;
+export const CATCH_UP_MAX = .55;
+export const CATCH_UP_PER_GATE = .35;
 function rivalSpeed(k: Kart, t: Track, level: number, n: ReturnType<typeof nearest>): number {
     const d = difficulty(level);
     const look = n.along + Math.hypot(k.vx, k.vy) * (.65 - d.brakeDelay);
     const a = at(t, look), b = at(t, look + 5), c = at(t, look + 10);
     const curvature = Math.abs(wrap(Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x))) / 5;
     const straight = jumpApproach(t, n.along) === undefined ? RIVAL_STRAIGHT(level) : 18 + k.id * .25;
-    return Math.min(straight, Math.sqrt(RIVAL_CORNER / Math.max(.001, curvature)));
+    return Math.min(straight, Math.sqrt((t.slalom.length ? RIVAL_CORNER * .6 : RIVAL_CORNER) / Math.max(.001, curvature)));
 }
 /** Steering towards the racing line shifted by `lane` (special sections keep their own lines). */
 function rivalBase(k: Kart, t: Track, level: number, noise: number, n: ReturnType<typeof nearest>, lane: number): Input {
@@ -140,7 +145,14 @@ function useNow(k: Kart, t: Track, level: number, n: ReturnType<typeof nearest>,
     if (!k.item) { held.delete(k); return false; }
     const time = (held.get(k) ?? 0) + ms; held.set(k, time);
     const straight = aiSpeed(k, t, level, n) >= difficulty(level).aiSpeed;
-    const use = time >= 8000 || (k.item === 'turbo' && straight) || (k.item === 'flaque' && behindClose) || (k.item === 'bulle' && (behindClose || blocked)) || (k.item === 'ressort' && (blocked || (straight && time >= 3000)));
+    // A spring locks steering for 1.6 s. Wait for a clear landing instead of
+    // launching sideways into the next bend while trying to pass.
+    let landing = false;
+    if (k.item === 'ressort' && k.jumpMs <= 0) {
+        const end = nearest(t, { x:k.x+k.vx*1.6, y:k.y+k.vy*1.6 });
+        landing = end.distance < required(t.widths[end.index])/2 - 2 && ahead(t,n.along,end.along) > 10;
+    }
+    const use = time >= 8000 || (k.item === 'turbo' && straight) || (k.item === 'flaque' && behindClose) || (k.item === 'bulle' && (behindClose || blocked)) || landing;
     if (use) held.delete(k);
     return use;
 }
@@ -153,4 +165,14 @@ export function stalled(k: Kart, t: Track, ms: number, n = nearest(t, k)): boole
     watch.set(k, w);
     if (w.still < 1500) return false;
     w.still = 0; return true;
+}
+
+
+/** Missed the expected gate locally. Never award progress on a recovery. */
+export function missedCheckpoint(k: Kart, t: Track, section = nearest(t,k)): boolean {
+    if (k.finishMs !== null || k.jumpMs > 0 || k.bypassIndex !== undefined) return false;
+    const target = required(t.distances[required(t.gates[k.gate])]);
+    const past = ahead(t, target, section.along);
+    // Far from the road the closest segment may belong to another bend.
+    return section.distance < t.length / 24 && past > 2.4 && past < t.length / 12;
 }

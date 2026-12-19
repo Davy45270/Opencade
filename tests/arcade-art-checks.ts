@@ -139,8 +139,9 @@ export function ordinaryScenery(): void {
         if(a.circuit.theme.kart) {assert.equal(items.length,0);continue;}
         ordinary++;
         const physical=a.circuit.theme.urban ? [] : a.trees;
-        const trees=scenerySprites(a).filter(item=>item.kind==='tree');
-        assert.deepEqual(trees.map(({x,y,radius})=>({x,y,radius})),physical,'existing physical trees remain visible at exact collider coordinates');
+        const obstacle=level>=12 && level<=15 ? 'crystal' : 'tree';
+        const sprites=scenerySprites(a).filter(item=>item.kind===obstacle);
+        assert.deepEqual(sprites.map(({x,y,radius})=>({x,y,radius})),physical,'physical obstacles remain visible at exact collider coordinates');
 
         assert(items.length>=12,'populated roadside for every ordinary circuit');
         assert.strictEqual(roadside(a),items,'one geometry generation per track');
@@ -151,7 +152,9 @@ export function ordinaryScenery(): void {
         }
         // Three props per theme; the city adds David's works barrier, the technical cup has his direction signs in place
         // of its two yellow chevrons (Z47); the tight bends add his tyre walls (Z48), counted apart.
-        const kinds=new Set(items.map(item=>item.kind).filter(kind=>kind!=='tyres'));assert.equal(kinds.size,a.circuit.theme.urban ? 4 : sceneryTheme(a)===2 ? 2 : 3);
+        const kinds=new Set(items.map(item=>item.kind).filter(kind=>kind!=='tyres'));
+        if(a.circuit.family==='bmx') assert(kinds.delete('hay'),'BMX roadside includes hay bales');
+        assert.equal(kinds.size,a.circuit.theme.urban ? 4 : sceneryTheme(a)===2 ? 2 : 3);
         themes.set(sceneryTheme(a),kinds);
     }
     assert.equal(ordinary,27);assert.equal(themes.size,8);

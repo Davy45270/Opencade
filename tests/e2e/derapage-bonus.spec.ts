@@ -2,11 +2,11 @@ import { test, expect, mobilePlay } from './fixture';
 import type { Page } from '@playwright/test';
 import type {} from '../../src/games/derapage/scene';
 test.setTimeout(90_000);
-/** Screenshot of a square of the 360×640 canvas, in game pixels. */
+/** Screenshot of a square around the camera centre, in game pixels. */
 async function shot(page: Page, name: string, x: number, y: number, size: number): Promise<void> {
     const box = await page.locator('#game canvas').boundingBox(); expect(box).not.toBeNull();
-    const s = (box?.width ?? 360) / 360;
-    await page.screenshot({ path: `test-results/screenshots/derapage-bonus-${name}.png`, clip: { x: (box?.x ?? 0) + x * s, y: (box?.y ?? 0) + y * s, width: size * s, height: size * s } });
+    const s = (box?.height ?? 640) / 640;
+    await page.screenshot({ path: `test-results/screenshots/derapage-bonus-${name}.png`, clip: { x: (box?.x ?? 0) + (box?.width ?? 360)/2 + (x-180) * s, y: (box?.y ?? 0) + y * s, width: size * s, height: size * s } });
 }
 /** Puts the player on the ground `back` units behind a point, facing it (heading .35), and draws one frame. */
 async function behind(page: Page, q: { x: number; y: number }, back: number): Promise<void> {
@@ -38,7 +38,10 @@ test('Z43 bonus dessinés par David : capsule sur la piste, icône commune du bo
         if (!s.item) continue;
         expect(s.held).toBe(`icon_${s.item}`);
         expect(s.views).toContain(`icon_${s.item}`);
-        if (!seen.has(s.item)) { seen.add(s.item); await shot(page, `en-main-${s.item}`, 300, 96, 56); }
+        if (!seen.has(s.item)) { seen.add(s.item); const icon=await page.evaluate(()=>window.__DERAPAGE_TEST__?.bounds().bonus);
+            if(!icon) throw new Error('Emplacement du bonus absent');
+            expect(icon.y+icon.height).toBeLessThanOrEqual(96);
+            await shot(page, `en-main-${s.item}`,icon.x-6,icon.y-6,56); }
         if (s.item === 'flaque') {
             // Kept for the trap check below: dropped behind the kart, then seen from above.
             await page.keyboard.down('KeyX'); await page.evaluate(() => { window.__DERAPAGE_TEST__?.advance(17); }); await page.keyboard.up('KeyX');

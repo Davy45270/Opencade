@@ -97,3 +97,4 @@ export function kartSprite(id: CharacterId | undefined, view: KartView): KartSpr
     return id && DRAWN[id] ? `${id}_${view}` : undefined;
 }
 export const kartTexture = (key: string): string => `derapage-kart-${key}`;
+export const TOP_LENGTH = 42, TOP_FALLBACK = 46;

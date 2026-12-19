@@ -65,13 +65,13 @@ export const circuits: readonly Circuit[] = legacyCircuits.map((c, i) => {
         const easy = required(legacyCircuits[4]);
         return { ...easy, controls: easy.controls.map(([x, y]) => [x, y, 28] as const) };
     }
-    // Broad approaches leave room for a thumb command arriving several images late.
+    // Match the campaign width while keeping the distinct approaches.
     // Preserve the separate shortcut and all terrain mechanics.
-    if (i === 17) return { ...c, controls: [[-80,-60,26],[5,-65,27],[75,-35,26],[95,25,27],[45,65,26],[0,55,27],[-55,70,26],[-90,20,27],[-65,-15,26]], name: 'Bambou Express', theme: { ground: 0x164e38, border: 0xe7c48a, decor: 0x77bb36, urban: false, kart: 'bamboo', road: 0xb9864c }, shortcut: { from: 65, to: 79, width: 4 } };
-    if (i === 19) return { ...c, controls: [[-90,-50,26],[-10,-60,27],[45,-37.5,26],[95,-45,27],[105,20,26],[50,47.5,27],[10,30,26],[-20,67.5,27],[-85,50,26],[-72.5,0,27]], name: 'Feuilles Folles', theme: { ground: 0x6d382e, border: 0xffcf73, decor: 0xf0782c, urban: false, kart: 'autumn', road: 0xc8783e }, hazardWidthFraction: .2, leaves: [19,20,21,43,44,45,67,68], tunnel: [3] };
+    if (i === 17) return { ...c, controls: [[-80,-60,20],[5,-65,21],[75,-35,20],[95,25,21],[45,65,20],[0,55,21],[-55,70,20],[-90,20,21],[-65,-15,20]], name: 'Bambou Express', theme: { ground: 0x164e38, border: 0xe7c48a, decor: 0x77bb36, urban: false, kart: 'bamboo', road: 0xb9864c }, shortcut: { from: 65, to: 79, width: 4 } };
+    if (i === 19) return { ...c, controls: [[-90,-50,20],[-10,-60,21],[45,-37.5,20],[95,-45,21],[105,20,20],[50,47.5,21],[10,30,20],[-20,67.5,21],[-85,50,20],[-72.5,0,21]], name: 'Feuilles Folles', theme: { ground: 0x6d382e, border: 0xffcf73, decor: 0xf0782c, urban: false, kart: 'autumn', road: 0xc8783e }, hazardWidthFraction: .2, leaves: [19,20,21,43,44,45,67,68], tunnel: [3] };
     // Keep the launch on the straight after the broad right bend, with room
     // for a delayed thumb correction both before take-off and after landing.
-    if (i === 26) return { ...c, forwardRails: true, jumpLanes: true, bypassEntryInset: .15, controls: [[-100,-55,26],[60,-65,27],[110,-20,28],[95,35,28],[40,35,28],[10,65,26],[-45,75,26],[-100,35,26],[-115,-10,26]], name: 'Volcan Turbo', theme: { ground: 0x281f32, border: 0x9b7383, decor: 0x635064, urban: false, kart: 'volcano', road: 0x484252 }, hazardWidthFraction: .2, lava: [20,21,22,60,61], jumps: [48], gap: [49], gapEnd: .65 };
+    if (i === 26) return { ...c, forwardRails: true, jumpLanes: true, bypassEntryInset: .15, controls: [[-100,-55,20],[60,-65,21],[110,-20,22],[95,35,22],[40,35,22],[10,65,20],[-45,75,20],[-100,35,20],[-115,-10,20]], name: 'Volcan Turbo', theme: { ground: 0x281f32, border: 0x9b7383, decor: 0x635064, urban: false, kart: 'volcano', road: 0x484252 }, hazardWidthFraction: .2, lava: [20,21,22,60,61], jumps: [48], gap: [49], gapEnd: .65 };
     return i === 4 ? required(legacyCircuits[0]) : c;
 });
 export const circuitKey = (level: number): string => required(circuits[level]).name;

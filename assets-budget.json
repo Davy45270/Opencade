@@ -4,9 +4,10 @@
   "rules": [
     { "path": "docs/", "maxImage": 100000, "maxSide": 1700, "maxTotal": 1100000, "served": false },
     { "path": "public/", "maxImage": 8000, "maxSide": 512, "maxTotal": 30000 },
+    { "path": "src/games/derapage/terrain/", "maxImage": 68000, "maxSide": 384 },
     { "path": "src/games/derapage/horizons/", "maxImage": 70000, "maxSide": 1024 },
     { "path": "src/games/derapage/paris/", "maxImage": 20000, "maxSide": 256 },
-    { "path": "src/games/derapage/", "maxImage": 12000, "maxSide": 256, "maxTotal": 1150000 },
+    { "path": "src/games/derapage/", "maxImage": 12000, "maxSide": 256, "maxTotal": 1180000 },
     { "path": "src/games/petits-pompiers/site/icons/", "maxImage": 170000, "maxSide": 512 },
     { "path": "src/games/petits-pompiers/", "maxImage": 20000, "maxSide": 400, "maxTotal": 1000000 },
     { "path": "src/games/*/", "maxImage": 12000, "maxSide": 256, "maxTotal": 100000 },

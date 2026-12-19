@@ -31,7 +31,7 @@ function recordIdentity(level: number): void {
     assert.equal(readSave(storage,'derapage',30).circuitRecords?.[old],1234);
     assert.equal(readSave(storage,'derapage',30).circuitRecords?.[circuitKey(level)],2345);
 }
-export function kartMechanic(code: string, level: number, shortcutLap?: number): void {
+export function kartMechanic(code: string, level: number, shortcutFrames?: number): void {
     const e=new Engine(level),t=e.track;
     recordIdentity(level);
     if (code==='K01') {
@@ -44,14 +44,14 @@ export function kartMechanic(code: string, level: number, shortcutLap?: number):
         const k={...actor(e,route.from),...midpoint,angle:Math.atan2(b.y-a.y,b.x-a.x),vx:0,vy:0};
         k.vx=Math.cos(k.angle)*24; k.vy=Math.sin(k.angle)*24;
         physics(k,neutral,t,1/60,.43); assert(Math.hypot(k.vx,k.vy)>23,'branch is road, not grass');
-        // Compare the verified shortcut replay's opening lap with the same pilot
+        // Compare the verified complete shortcut replay with the same pilot
         // driving the ordinary route in a fresh five-kart engine.
         const normal=new Engine(level);
-        for (let frame=0;frame<3000 && required(normal.karts[0]).lap===0;frame++) {
+        for (let frame=0;frame<12000 && normal.status==='playing';frame++) {
             normal.input(kartPilot(normal,false)); normal.step(1000/60);
         }
-        assert.equal(normal.lapTimesMs.length,1);
-        assert(shortcutLap !== undefined && shortcutLap < required(normal.lapTimesMs[0]),'shortcut must reduce actual lap time');
+        assert.equal(normal.lapTimesMs.length,3);
+        assert(shortcutFrames !== undefined && shortcutFrames < normal.frames,'shortcut must save time over three laps');
         // The branch crosses gate 72. Omitting it never authorizes gate 80 or finish.
         const missed=actor(e,79); missed.gate=9; missed.lap=0;
         checkpoint(missed,required(t.points[78]),t,1000);
@@ -145,7 +145,7 @@ export function kartCatalogue(code: string, level: number, run: (name: string,ch
     assert(tapes.some(r=>r.mode==='joystick'));
     for(const tape of tapes) checkKartReplayBudget(tape);
     for(const tape of tapes) run(`${code} ${tape.mode}`,()=>{replayKart(tape);});
-    run(`${code} mécanique`,()=>{kartMechanic(code,level,tapes.find(t=>t.shortcut)?.laps[0]);});
+    run(`${code} mécanique`,()=>{kartMechanic(code,level,tapes.find(t=>t.shortcut)?.frames);});
 }
 
 /** Expected intervals and lateral coverage are independent of generated surface points. */

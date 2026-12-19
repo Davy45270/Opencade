@@ -13,7 +13,9 @@ for (const [index, id] of ids.entries()) {
         await page.locator('#resume').click();
         await page.evaluate(() => { window.__DERAPAGE_TEST__?.loadLevel(0, 28); });
         expect(await page.evaluate(() => window.__DERAPAGE_TEST__?.read().character.id)).toBe(id);
-        expect(await page.evaluate(() => window.__DERAPAGE_TEST__?.art())).toContain(`arcade-vector-75-kart-${id}-concentre`);
+        // The mascots drive David's drawn karts; the vector kart is only drawn until their chunk loads. The player's kart
+        // is drawn first (kart 0), so it must be the chosen mascot's drawn kart.
+        await expect.poll(() => page.evaluate(() => window.__DERAPAGE_TEST__?.read().kartViews[0])).toBe(`${id}_top`);
         await page.locator('#game canvas').screenshot({ path: info.outputPath(`habillage-derapage-${id}.png`) });
     });
     test(`habillage-bubble-${id}`, async ({ page }, info) => {

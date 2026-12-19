@@ -24,6 +24,7 @@ export function graphicsChecks(times=[0,713,713,713]) {
     for(const [level,colors] of [[17,[0x5ddaff]],[19,[0xeeb83b,0xa83821,0x19212d,0xd69d58]],[26,[0xb92f22,0xffb62e,0xdbaa55,0x211b2b]]]) {
         const scene=Object.create(DerapageScene.prototype),calls=[],baked=[];
         const graphics=new Proxy({}, {get:(_,method)=>(...args)=>{assert(calls.length<graphicsCallBudget,'Graphics call budget per image');calls.push([method,...args]);return graphics;}});
+        Object.assign(scene,{cadence:{fallback:false},game:{canvas:{width:360,height:640}},cameras:{main:{setZoom(){return this;},setScroll(){}}},hud3d:graphics});
         Object.assign(scene,{engine:new Engine(level),graphics,background:graphics,overviewMode:true,cameraFixed:true,sceneTime:0,traces:[],rivals:[],kartTextures:new Map(),emblemTextures:new Map()});
         const raster=new Proxy({}, {get:(_,method)=>(...args)=>{baked.push([method,...args]);return raster;}});
         const image=new Proxy({}, {get:()=>()=>image});
@@ -69,7 +70,16 @@ export function graphicsChecks(times=[0,713,713,713]) {
         for(const color of colors) {
             const styles=complete.map((c,i)=>c[0]==='fillStyle' && c[1]===color || c[0]==='lineStyle' && c[2]===color ? i : -1).filter(i=>i>=0);
             assert(styles.length>0,`visible Graphics style ${level}/${color}`);
-            assert(styles.some(i=>['fillEllipse','fillRect','lineBetween'].includes(complete[i+1]?.[0])),`style must produce geometry ${level}/${color}`);
+            assert(styles.some(i=>{
+                const [method,points,closed]=complete[i+1] ?? [];
+                if(method!=='fillPoints') return ['fillEllipse','fillRect','lineBetween'].includes(method);
+                if(!closed || points.length<3) return false;
+                const area2=points.reduce((sum,p,j)=>{
+                    const q=points[(j+1)%points.length];
+                    return sum+p.x*q.y-q.x*p.y;
+                },0);
+                return Number.isFinite(area2) && Math.abs(area2)>0;
+            }),`style must produce geometry ${level}/${color}`);
         }
         // Compare only animated surface geometry, with identical camera and engine state.
         const animated=(list,color)=>list.flatMap((c,i)=>c[0]==='fillStyle' && c[1]===color || c[0]==='lineStyle' && c[2]===color ? [list[i+1]] : []);

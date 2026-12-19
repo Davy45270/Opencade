@@ -40,28 +40,31 @@ export const mobileCases: { name: string; run(check: Check): void }[] = [
             check(Math.abs(distance(t.finishLine.a,t.finishLine.b)-required(t.widths[0]))<1e-9,'damier arrivée exactement aussi large que la chaussée');
         }
     } },
-    { name:'Z41 bandes : largeur entière, limites et dessin identiques', run(check) {
+    { name:'Z41 bandes évitables sur la chaussée', run(check) {
+        let count=0;
         for (let level=2;level<30;level++) {
-            const t=new Engine(level).track;
+            const e=new Engine(level), t=e.track;
+            check(t.boosts.length===1+Math.floor((level-2)/4),'nombre de bandes');
             for (const b of t.boosts) {
                 const strip=boostStrip(t,b);
-                for(const u of [.01,strip.length*.5,strip.length*.9]) for(const side of [-1,1]) for(const offset of [-.02,.02]) {
-                    const p=strip.point(u,side*(strip.half+offset)),n=nearest(t,p);
-                    check(onBoost(t,b,p)===(n.distance<=required(t.widths[n.index])/2),'la section physique nearest décide au bord, même en fin de bande');
+                // Sweep a kart past the entire disk, leaving room for its radius on both sides.
+                const route=[-1,1].some(side=>Array.from({length:101},(_,i)=>strip.point(strip.length/2-5+i/10,side*4.2)).every(p=>{
+                    const n=nearest(t,p);
+                    return n.distance+1.2<=required(t.widths[n.index])/2 && !onBoost(t,b,p);
+                }));
+                check(route,'passage latéral sans boost ni sortie de route');
+                check(b.radius===2.5 && strip.half===2.5 && strip.length===5,'diamètre dessiné');
+                for(let i=0;i<16;i++) for(const r of [3.69,3.71]) {
+                    const p={x:b.x+r*Math.cos(i*Math.PI/8),y:b.y+r*Math.sin(i*Math.PI/8)};
+                    check(onBoost(t,b,p)===(r<3.7),'contact circulaire des deux rayons');
                 }
-                for (const fraction of [-.999,-.5,0,.5,.999]) check(onBoost(t,b,strip.point(strip.length/2,strip.half*fraction)),'toute la largeur déclenche');
-                for (const side of [-1,1]) check(!onBoost(t,b,strip.point(strip.length/2,side*(strip.half+.001))),'rien en dehors des bords');
-                for (const u of [-.001,strip.length+.001]) check(!onBoost(t,b,strip.point(u,0)),'rien avant ou après la bande');
-                for(let index=0;index<t.points.length;index++) {
-                    const gap=(index-b.index+t.points.length)%t.points.length;
-                    if(gap>1 && gap<t.points.length-1) check(!onBoost(t,b,required(t.points[index])),'une autre portion de route ne déclenche pas la bande');
-                }
-                check(Math.abs(distance(required(strip.corners[0]),required(strip.corners[3]))-required(t.widths[b.index]))<1e-9,'largeur dessinée = chaussée');
-                const k={...required(new Engine(level).karts[0]),...strip.point(strip.length/2,strip.half*.9),angle:0,vx:20,vy:0};
+                const k={...required(e.karts[0]),x:b.x,y:b.y,angle:0,vx:20,vy:0};
                 physics(k,{steer:0,drift:false,bonus:false},t,1/60,.45);
-                check(k.stripActive===true && k.boostMs>800,'le vrai moteur déclenche au bord de la bande');
+                check(k.stripActive===true && k.boostMs>800,'passage central actif');
+                count++;
             }
         }
+        check(count===112,'112 bandes contrôlées');
     } },
     { name:'Z42 joystick relatif, zone morte, reprise et boutons', run(check) {
         check(analogSteer(6)===0 && analogSteer(23)===.5 && analogSteer(40)===1 && analogSteer(-40)===-1,'commande analogique : zone morte 6 px, pleine déflexion 40 px');

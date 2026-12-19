@@ -1,9 +1,12 @@
 # Véhicules et bords de piste
 
-Les cinq véhicules restent des dessins procéduraux. Leurs textures de dessus et
-arrière sont partagées entre les images d'une course. À la taille normale (46 px),
-la carrosserie occupe plus de 36 px dans sa longueur ; les roues et motifs ne
-reposent pas sur la seule couleur du pilote.
+Les cinq karts utilisent les dessins de David une fois chargés.
+En vue de dessus, un kart mesure 42 px à l’échelle de référence,
+soit 8,4 unités de longueur. La carrosserie la plus large occupe
+6,6 unités. À 390 × 844, la surface de jeu de 700 px de haut porte
+la longueur à 45,94 px CSS. Les couronnes gardent leur diamètre
+de 15,675 à 16,5 unités pour laisser la chaussée dégagée.
+Voir les [sources graphiques et crédits](derapage-dessins.md).
 
 ## Vérification sur téléphone
 
@@ -27,20 +30,20 @@ quand un objet passe de l'arrière-plan au premier plan.
 
 | Thème | Décor à regarder hors piste |
 | --- | --- |
-| Urbain | Immeubles à fenêtres, lampadaires, passages piétons de trottoir |
-| Prés rapides | Clôtures à deux traverses, fleurs, meules concentriques |
-| Technique | Rochers facettés, panneaux de virage, flèches peintes sur les abords |
-| Ovale | Tribunes en gradins, drapeaux, bannières |
-| Nature | Sapins étagés, souches avec cernes, étangs bleus |
-| Quais et pierre | Bornes, caisses à renfort diagonal, ancres de port |
-| Combe | Falaises, buissons, blocs de pierre |
-| Slalom et BMX | Fanions, bosses de terre, rubans |
+| Urbaine | Pavés en arcs, trottoirs, arbres, toits parisiens, lampadaires et colonnes Morris |
+| Rapide | Herbe, feuillus, pommiers, bottes, clôtures, fanions et fleurs |
+| Technique | Sable, palmiers, dunes, grès, pyramides et arches |
+| Ovales | Plaine violette, cratères, cristaux et dômes |
+| Nature | Sous-bois, sapins, feuillus, rochers, fougères et champignons |
+| Quais | Pelouse, planches, lac, bancs, lampadaires et kiosques |
+| Falaises | Lande, sable, pins, granite, maisons à volets bleus, phare et voiliers |
+| Slalom et BMX | Neige, sapins givrés, chalets et glace |
+| Bambou | Mousse, gravier, bambous, cerisiers, lanternes et ponts rouges |
+| Feuilles | Sol violet, érables, bois mort et ruines |
+| Volcan | Basalte, veines de lave, cristaux orange et fumerolles |
 
-Le grain du sol est discret : petits pavés en ville, touches courtes ailleurs.
-Vérifier qu'il suit le déplacement et la rotation de la caméra sans scintiller.
-Les arbres déjà présents dans le moteur restent visibles à leur position et
-rayon d'origine ; les nouveaux objets sont seulement décoratifs.
-Les trois circuits spéciaux conservent leur décor existant.
+Contrôler le raccord des motifs pendant le déplacement et la rotation
+de la caméra. Les ombres sont orientées au sud-est dans le monde.
 
 ## Géométrie et coût
 
@@ -51,7 +54,7 @@ sont jamais transmis au moteur. Le choix des objets ne dépend ni du temps ni de
 la graine de course.
 
 La vue de dessus incorpore grain du sol et objets dans la texture de route,
-remplacée au changement de circuit. La 3D réutilise 25 textures procédurales dans
+remplacée au changement de circuit. La 3D réutilise les textures de la scène dans
 le pool de sprites existant : projection, visibilité et profondeur sont communes
 aux autres objets. Aucun tracé Graphics du décor ordinaire n'est soumis dans une
 image courante.
@@ -60,10 +63,10 @@ Maximum d'appels Graphics sur les 96 positions centrales, dessus / 3D :
 
 | Circuit | Avant | Après |
 | --- | --- | --- |
-| 1 | 400 / 542 | 312 / 369 |
-| 2 | 350 / 427 | 330 / 379 |
-| 10 | 390 / 528 | 312 / 380 |
-| K03 | 376 / 445 | 376 / 445 |
+| 1 | 400 / 542 | 222 / 143 |
+| 2 | 350 / 427 | 240 / 131 |
+| 10 | 390 / 528 | 222 / 130 |
+| K03 | 376 / 445 | 284 / 226 |
 
 Les plafonds absolus restent 520 / 800 ; les trente circuits restent sous ces
 plafonds. Le rapport JSON conserve les maxima et leurs positions témoins.

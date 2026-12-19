@@ -102,11 +102,14 @@ export function startApp({ games, links = [], order = games.map(entry => entry.i
         setupGameMenu(sessionInputs, session);
         const scene = definition.createScene(session);
         bindSessionUpdate(scene, session);
+        // A full-screen game at the screen's resolution: a canvas of CSS size × DPR shown at zoom 1/DPR.
+        const native = definition.fill === true && definition.deviceResolution === true;
+        const ratio = (): number => native ? Math.max(1, Math.min(4, window.devicePixelRatio || 1)) : 1;
         game = new Phaser.Game({
             type: Phaser.AUTO, parent: 'game', width: 360, height: 640,
             backgroundColor: '#101827', scene: [scene],
             // A full-screen game draws at the play area's size; the others keep their 360×640 world scaled to fit.
-            scale: definition.fill ? { mode: Phaser.Scale.RESIZE } : { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+            scale: native ? { mode: Phaser.Scale.NONE, zoom: 1 / ratio() } : definition.fill ? { mode: Phaser.Scale.RESIZE } : { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
             // Phaser 4.2.1 drops parts of sprites when one WebGL batch mixes several textures (Dérapage karts, Briqueterie
             // flames). One texture per batch is what Phaser already does on iOS and Android (autoMobileTextures).
             render: { antialias: true, maxTextures: 1 }, input: { activePointers: 2 },
@@ -116,6 +119,13 @@ export function startApp({ games, links = [], order = games.map(entry => entry.i
         if (container) {
             // FIT and RESIZE must follow container changes even without a window resize.
             gameResizeObserver = new ResizeObserver(() => {
+                if (native) {
+                    // NONE mode: follow the container in physical pixels, the canvas style staying at its CSS size.
+                    const r = ratio(), width = Math.max(1, container.clientWidth), height = Math.max(1, container.clientHeight);
+                    if (activeGame.scale.zoom !== 1 / r) activeGame.scale.setZoom(1 / r);
+                    if (activeGame.scale.width !== Math.round(width * r) || activeGame.scale.height !== Math.round(height * r)) activeGame.scale.resize(Math.round(width * r), Math.round(height * r));
+                    return;
+                }
                 activeGame.scale.getParentBounds();
                 activeGame.scale.refresh();
             });

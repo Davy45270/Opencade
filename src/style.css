@@ -240,11 +240,12 @@ body.traverse #touch-controls { gap: 4px; justify-content: center; }
 body.traverse #touch-controls .touch-slot { flex: 0; gap: 4px; flex-direction: row; }
 body.traverse #touch-controls button { width: 56px; height: 56px; padding: 0; }
 
-body.derapage #touch-controls { gap: 4px; justify-content: center; }
+body.playing.derapage #touch-controls { height: 92px; min-height: 92px; flex-basis: 92px; gap: 8px; justify-content: flex-end; align-items: flex-end; padding-bottom: 2px; box-sizing: border-box; }
+body.playing.derapage #play #touch-controls #derapage-drift { width: 88px; height: 88px; min-width: 88px !important; min-height: 88px !important; max-width: 88px !important; font-size: 16px; }
 body.derapage #touch-controls .touch-slot { flex: 0; gap: 4px; flex-direction: row; }
 body.playing.derapage #touch-controls button { width: 64px; height: 64px; min-width: 64px !important; min-height: 64px !important; padding: 0; font-size: 16px; }
 
-body.derapage #touch-controls .touch-slot.right { flex-direction: column-reverse; align-items: flex-end; }
+body.derapage #touch-controls .touch-slot.right { flex-direction: row-reverse; align-items: center; }
 body.playing.derapage #touch-controls #derapage-bonus { width: 56px; height: 56px; min-width: 56px !important; min-height: 56px !important; }
 
 /* Original cast, home selection and opt-in review sheets. */
@@ -463,6 +464,7 @@ body.playing.side-controls #essaim-steer .steer-zone { width: 64px; height: 160p
   body.playing #hud .hud-item { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; }
   body.playing #hud .hud-icon { font-size: 13px; }
   body.playing #hud .hud-value { font-size: 20px; font-weight: 700; }
+  body.playing.derapage #hud .center .hud-value { font-size: 25px; }
   /* Gauge items (Alunir): a bar under the value, green within the limit, red past it. */
   body.playing #hud .hud-gauge { position: relative; padding-bottom: 6px; color: #9ff0c9; }
   body.playing #hud .hud-gauge::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; border-radius: 2px; width: calc(var(--gauge, 0) * 100%); background: currentColor; }
@@ -518,3 +520,63 @@ body.ferraille #play #touch-controls #ferraille-fire, body.ferraille #play #touc
 .replay-presets label:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; }
 #level-select:has(#replay-panel) { touch-action: pan-y; }
 #level-select:has(#replay-panel) #close-levels { min-width: 44px; min-height: 44px; }
+
+body.playing.derapage #game { max-width: none; position: absolute; inset: 52px 0 0; height: auto; }
+body.playing.derapage #touch-controls { align-items: center; background: #16263a; }
+body.derapage [data-derapage-hud] {
+  position: absolute; top: 0; left: 0; padding-left: max(6px, env(safe-area-inset-left));
+  pointer-events: none; color: #effaff; z-index: 1; text-align: left;
+  font-variant-numeric: tabular-nums; line-height: 1.05; white-space: pre;
+  display: flex; flex-direction: column; justify-content: center;
+}
+body.derapage [data-derapage-hud] > :first-child { color: #9ff0c9; font-weight: bold; }
+body.derapage [data-derapage-hud] > :nth-child(4) { color: #ffda84; font-weight: bold; }
+body.derapage [data-derapage-hud].wide { display: grid; grid-template-columns: auto auto auto; align-content: center; gap: 1px 14px; justify-content: space-around; }
+@media (pointer: fine) and (width >= 600px), (pointer: none) and (width >= 600px) {
+  body.playing.derapage { padding: 0; }
+  body.playing.derapage main { max-width: none; padding: 0; display: flex; flex-direction: column; height: 100dvh; }
+  body.playing.derapage #play { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body.playing.derapage #play-area { flex: 1; min-height: 0; overflow: hidden; }
+  body.playing.derapage #game { top: 0; }
+  body.playing.derapage #game-menu { display: flex; align-items: center; overflow-x: auto; gap: 6px; flex: 0 0 60px; }
+  body.playing.derapage #game-menu button { flex-shrink: 0; padding: 4px 10px; }
+  body.playing.derapage #game-help { display: flex; min-width: 550px; align-items: center; }
+  body.playing.derapage #status { display: none; }
+}
+body.derapage [data-derapage-hud].wide.touch { grid-template-columns: auto auto auto; }
+body.derapage [data-derapage-hud].wide:not(.touch) { grid-template-columns: repeat(4, auto); }
+body.derapage .race-portrait { position: absolute; width: 48px; height: 48px; top: 2px; left: 4px; pointer-events: none; }
+body.derapage #result h2 { padding-inline: 38px; }
+body.derapage.play-ready .race-portrait { display: none; }
+@media (pointer: coarse) and (orientation: landscape) and (width >= 740px) {
+  body.playing.derapage #play-area #game { top: 0; }
+  body.playing.derapage #hud { display: none; }
+  body.derapage [data-derapage-hud].wide.touch {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+    padding-inline: max(12px, env(safe-area-inset-left)) 6px;
+    max-width: calc(100vw - 244px - max(16px, env(safe-area-inset-right)));
+  }
+}
+
+body.derapage [data-derapage-hud].touch:not(.wide) {
+  justify-content: flex-start;
+  align-items: flex-start;
+  padding-top: 4px;
+  gap: 0;
+}
+body.derapage [data-derapage-hud].touch:not(.wide) span:not(:empty) {
+  background: #101827d9;
+  border-radius: 6px;
+  padding: 0 6px;
+}
+body.derapage [data-derapage-hud].touch:not(.wide) span:nth-child(5) { order: -1; }
+/* Short portrait bands: clocks and lap delta on the left, cup and notices on the right. */
+body.derapage [data-derapage-hud].touch.grid:not(.wide) { display: grid; grid-template-columns: auto auto; column-gap: 8px; align-content: start; justify-content: start; }
+body.derapage [data-derapage-hud].touch.grid:not(.wide) span:nth-child(2) { grid-area: 1 / 1; }
+body.derapage [data-derapage-hud].touch.grid:not(.wide) span:nth-child(7) { grid-area: 2 / 1; }
+body.derapage [data-derapage-hud].touch.grid:not(.wide) span:nth-child(3) { grid-area: 3 / 1; }
+body.derapage [data-derapage-hud].touch.grid:not(.wide) span:nth-child(5) { grid-area: 1 / 2; }
+body.derapage [data-derapage-hud].touch.grid:not(.wide) span:nth-child(6) { grid-area: 2 / 2; }
+body.derapage [data-derapage-hud].touch.grid:not(.wide) span:nth-child(4) { grid-area: 3 / 2; }
+body.derapage [data-derapage-hud].touch.grid:not(.wide) span:nth-child(8) { grid-area: 4 / 2; }

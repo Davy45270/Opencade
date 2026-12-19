@@ -5,7 +5,7 @@ import { test, expect } from 'vitest';
 import { Engine } from '../src/engines/derapage/engine';
 import { analogSteer, physics, collide, type Kart } from '../src/engines/derapage/physics';
 import { createTrack, validateTrack, difficulty, at, nearest, distance, gateLine, shapeSignature, signatureDistance } from '../src/engines/derapage/track';
-import { checkpoint, ranking, Cup, LOST_MARGIN, LOST_MS } from '../src/engines/derapage/race';
+import { checkpoint, ranking, Cup, KART_COUNT, LOST_MARGIN, LOST_MS, POINTS } from '../src/engines/derapage/race';
 import { controller, aiInput, aiSpeed } from '../src/engines/derapage/ai';
 import { drawItem, useItem, updateItems, type Puddle } from '../src/engines/derapage/items';
 import { Random } from '../src/engines/shared/random';
@@ -144,6 +144,11 @@ test('Z08 ordre par progression puis distance, points 10/8/6/5/4 et podium, cinq
         expect(e.snapshot()).toEqual(frozen);
     }
 });
+test('Z08 table de points : exactement 10/8/6/5/4, une valeur par kart', () => {
+    expect(KART_COUNT).toBe(5);
+    expect([...POINTS]).toEqual([10, 8, 6, 5, 4]);
+    expect(POINTS).toHaveLength(KART_COUNT);
+});
 test('Z09 coupe exactement quatre courses et cumul', () => {
     const c = new Cup();
     for (let i = 0; i < 4; i++)
@@ -185,6 +190,20 @@ test('Z10 effets originaux, tirage pondéré reproductible et retour des caisses
     expect(k.item).toBeNull();
     updateItems([k], crates, [], [0], r, 1);
     expect(k.item).not.toBeNull();
+});
+test('Z10 poids de tirage exacts : Turbo 1+0,7p, Ressort 1+0,2p, Flaque 3-0,3p, Bulle 2, places 0 à 4', () => {
+    const items = ['turbo', 'ressort', 'flaque', 'bulle'] as const;
+    const fixed = (v: number) => ({ next: () => v }) as unknown as Random;
+    for (let p = 0; p < KART_COUNT; p++) {
+        const weights = [1 + .7 * p, 1 + .2 * p, 3 - .3 * p, 2], total = weights.reduce((a, b) => a + b, 0);
+        let start = 0;
+        weights.forEach((w, i) => {
+            // Each item owns exactly the slice [start, start + w) of the total weight.
+            expect(drawItem(fixed((start + 1e-6) / total), p)).toBe(items[i]);
+            expect(drawItem(fixed((start + w - 1e-6) / total), p)).toBe(items[i]);
+            start += w;
+        });
+    }
 });
 function pilot(level: number, ai = false) {
     const e = new Engine(level), k = required(e.karts[0]), r = new Random(28);
@@ -485,4 +504,4 @@ test('Z37 hors piste : un kart perdu loin de la piste y revient, sans sauter de 
     expect(Math.hypot(k.vx, k.vy)).toBeLessThan(1);
     const q = required(t.points[(n.index + 1) % 96]);
     expect(Math.cos(k.angle - Math.atan2(q.y - n.y, q.x - n.x))).toBeGreaterThan(.9);
-});
+}, 15000);

@@ -1,13 +1,10 @@
+import { demo } from '../shared/demo';
 import { required } from './access';
 import { Engine } from './engine';
 import { controller } from './ai';
-/** A full ordinary race, restarted only after its result. */
+
 export function createDemo(seed = 28) {
-    const engine = new Engine(0, seed);
-    let restarts = 0;
-    return { engine, get restarts() { return restarts; }, step() {
-        if (engine.status !== 'playing') { engine.loadLevel(0, seed); restarts++; }
-        engine.input(controller(required(engine.karts[0]), engine.track));
-        engine.step(1000 / 15);
-    } };
+    return demo(new Engine(2, seed), seed,
+        e => { e.input(controller(required(e.karts[0]), e.track)); },
+        e => { e.step(1000 / 15); });
 }

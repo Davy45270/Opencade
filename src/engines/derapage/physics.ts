@@ -68,6 +68,11 @@ export function assistedHeading(k: Kart, t: Track, heading: number): number {
     const error = wrap(Math.atan2(target.y - k.y, target.x - k.x) - heading);
     return heading + Math.max(-.3, Math.min(.3, error * .25));
 }
+export function absorb(k: Kart): boolean {
+    if (!k.shield) return false;
+    k.shield = false;
+    return true;
+}
 export const jumpDuration = (speed: number): number => 220 + speed * 6;
 export function physics(k: Kart, input: Input, t: Track, dt: number, grassGrip: number, targetSpeed = 24, n = nearest(t, k)): void {
     k.railHitMs = Math.max(0, (k.railHitMs ?? 0) - dt * 1000);
@@ -79,19 +84,23 @@ export function physics(k: Kart, input: Input, t: Track, dt: number, grassGrip: 
         : t.circuit.jumps.includes(n.index);
     const speed = Math.hypot(k.vx, k.vy), steer = Math.max(-1, Math.min(1, input.steer));
     const airborne = k.jumpMs > 0;
-    const drifting = !airborne && input.drift && Math.abs(steer) > .15 && speed > 9;
+    let turn = 0;
+    if (input.mode === 'joystick' && input.heading !== undefined && Number.isFinite(input.heading) && !airborne) {
+        const heading = input.assist ? assistedHeading(k, t, input.heading) : input.heading;
+        turn = wrap(heading - k.angle) * 5;
+    }
+    const demand = input.mode === 'joystick' && !t.historical ? turn / 3.2 : steer;
+    const drifting = !airborne && input.drift && Math.abs(demand) > .15 && speed > 9;
     if (drifting)
         k.driftMs += dt * 1000;
     else if (k.driftMs > 0) {
         if (k.driftMs >= 600)
-            k.boostMs = k.driftMs >= 1400 ? 1400 : 700;
+            k.boostMs = Math.max(t.historical ? 0 : k.boostMs, k.driftMs >= 1400 ? 1400 : 700);
         k.driftMs = 0;
     }
-    if (input.mode === 'joystick' && input.heading !== undefined && Number.isFinite(input.heading) && !airborne) {
-        const heading = input.assist ? assistedHeading(k, t, input.heading) : input.heading;
-        const error = wrap(heading - k.angle);
-        k.angle += Math.max(-3.2, Math.min(3.2, error * 5)) * dt;
-    }
+    const entryAngle = k.angle;
+    if (input.mode === 'joystick')
+        k.angle += Math.max(-3.2, Math.min(3.2, turn * (drifting && !t.historical ? 1.22 : 1))) * dt;
     k.angle += (input.mode === 'joystick' ? 0 : airborne ? 0 : steer) * 2.4 * Math.min(1, speed / 10) * (drifting ? 1.22 : 1) * dt;
     const c = Math.cos(k.angle), s = Math.sin(k.angle), forward = k.vx * c + k.vy * s, lateral = -k.vx * s + k.vy * c;
     const enteringBump = bump && !k.bumpActive;
@@ -119,7 +128,7 @@ export function physics(k: Kart, input: Input, t: Track, dt: number, grassGrip: 
     const slope = t.circuit.family === 'slalom' || t.circuit.family === 'bmx'
         ? (required(t.heights[n.index]) - required(t.heights[(n.index + 1) % 96])) / Math.max(1, required(t.distances[n.index + 1]) - required(t.distances[n.index])) : 0;
     const gravity = slope * 9.8;
-    const strip = t.boosts.some(b => onBoost(t, b, k, n));
+    const strip = t.boosts.some(b => onBoost(t, b, k));
     if (strip && !k.stripActive) {
         k.boostMs = Math.max(k.boostMs, 900);
         k.vx = c * 32;
@@ -130,7 +139,10 @@ export function physics(k: Kart, input: Input, t: Track, dt: number, grassGrip: 
     const impulse = (k.specialMs ?? 0) > 0 ? 4 : 0;
     if (lava) { k.boostMs = 0; k.specialMs = 0; k.driftMs = 0; k.item = null; }
     const max = lava ? targetSpeed * .22 : gap ? 7 : (grass ? targetSpeed * (snow ? .28 : Math.min(.5, grassGrip)) : k.boostMs > 0 ? 32 : targetSpeed + (slope > 0 ? 3 : 0) + (bermGrip - 1) * 3) + (grass ? 0 : impulse);
-    const f = Math.max(0, Math.min(max, (strip && k.boostMs > 0 ? 32 : forward) + (12 + impulse * 2 + gravity - forward * .12) * dt));
+    // High-speed tyre scrub rewards smooth steering or a deliberate drift.
+    const scrub = t.historical || shortcut || drifting || airborne || k.boostMs > 0 ? 0
+        : (snow ? 6 : 10) * Math.max(0, speed - (snow ? 14 : 12)) * Math.max(0, Math.abs(k.angle - entryAngle) - .9 * dt);
+    const f = Math.max(0, Math.min(max, (strip && k.boostMs > 0 ? 32 : forward) + (12 + impulse * 2 + gravity - forward * .12) * dt - scrub));
     const grip = (leaves ? .12 : snow ? .6 : 1) * bermGrip;
     const l = lateral * Math.exp(-(drifting || k.slipMs > 0 ? 1.4 : 10) * grip * dt);
     k.vx = c * f - s * l;
@@ -149,7 +161,7 @@ export function physics(k: Kart, input: Input, t: Track, dt: number, grassGrip: 
                     y:hole.a.y+hole.nx*inset+hole.ny*required(t.widths[n.index])*.43*k.bypassSide};
         }
     }
-    if (grass || lava || gap) {
+    if (!t.historical || grass || lava || gap) {
         const magnitude = Math.hypot(k.vx, k.vy);
         if (magnitude > max) { k.vx *= max / magnitude; k.vy *= max / magnitude; }
     }
@@ -187,11 +199,19 @@ export function physics(k: Kart, input: Input, t: Track, dt: number, grassGrip: 
         const nx = length > 0 ? (k.x - tree.x) / length : 1, ny = length > 0 ? (k.y - tree.y) / length : 0;
         k.x = tree.x + nx * (tree.radius + 1.201);
         k.y = tree.y + ny * (tree.radius + 1.201);
-        const v = Math.min(0, k.vx * nx + k.vy * ny);
-        k.vx = (k.vx - 1.6 * v * nx) * .55;
-        k.vy = (k.vy - 1.6 * v * ny) * .55;
-        k.hits++;
-        k.treeHits = (k.treeHits ?? 0) + 1;
+        if (t.historical || !absorb(k)) {
+            const v = Math.min(0, k.vx * nx + k.vy * ny);
+            k.vx = (k.vx - 1.6 * v * nx) * .55;
+            k.vy = (k.vy - 1.6 * v * ny) * .55;
+            k.hits++;
+            k.treeHits = (k.treeHits ?? 0) + 1;
+        } else {
+            const side = nx * k.vy - ny * k.vx < 0 ? -1 : 1;
+            const speed = Math.hypot(k.vx, k.vy);
+            k.vx = -ny * side * speed;
+            k.vy = nx * side * speed;
+            k.angle = Math.atan2(nx * side, -ny * side);
+        }
     }
     // Distance to the road is 1-Lipschitz: this bound proves the moved kart
     // is still inside every local road width, avoiding a redundant full scan.
@@ -219,8 +239,10 @@ export function physics(k: Kart, input: Input, t: Track, dt: number, grassGrip: 
     }
     const remainingImpulse = (k.specialMs ?? 0) - dt * 1000;
     k.specialMs = remainingImpulse < 0.00000001 ? 0 : remainingImpulse;
-    for (const key of ['boostMs', 'jumpMs', 'slipMs'] as const)
-        k[key] = Math.max(0, k[key] - dt * 1000);
+    for (const key of ['boostMs', 'jumpMs', 'slipMs'] as const) {
+        const remaining = k[key] - dt * 1000;
+        k[key] = !t.historical && remaining < 1e-8 ? 0 : Math.max(0, remaining);
+    }
     if (airborne && k.jumpMs === 0) k.landingMs = 280;
     k.jumpHeight = k.jumpMs > 0 ? 3 * Math.sin(Math.PI * k.jumpMs / (k.jumpDurationMs ?? 1600)) : 0;
 }
@@ -235,44 +257,75 @@ export function resolveRail(k: Kart, t: Track): void {
     const half = required(t.widths[edge.index]) / 2 - 1.2;
     k.x = edge.x + nx * half;
     k.y = edge.y + ny * half;
+    const shielded = !t.historical && absorb(k);
     const tx = edge.ny, ty = -edge.nx;
     // The one-way jump approach must never rebound towards the missing deck.
     const direction = t.circuit.forwardRails || Math.cos(k.angle) * tx + Math.sin(k.angle) * ty >= 0 ? 1 : -1;
-    const speed = Math.max(8, Math.min(20, Math.hypot(k.vx, k.vy) * .7));
+    const incoming = Math.hypot(k.vx, k.vy);
+    const speed = shielded ? incoming : Math.max(8, Math.min(20, incoming * .7));
     const angle = Math.atan2(ty * direction - ny * .3, tx * direction - nx * .3);
     k.angle = angle;
     k.vx = Math.cos(angle) * speed;
     k.vy = Math.sin(angle) * speed;
+    if (shielded) return;
     k.railHitMs = 180;
-    if (k.shield) k.shield = false;
-    else {
+    if (!absorb(k)) {
         k.hits++;
         const counts = collisionCounts.get(k);
         if (counts) counts.rail++;
     }
 }
-export function collide(a: Kart, b: Kart): void {
+export function collide(a: Kart, b: Kart, positionsOnly = false): boolean {
     // The managed narrow deck must not deadlock when several missed jumps queue.
-    if (a.bypassIndex !== undefined || b.bypassIndex !== undefined) return;
+    if (a.bypassIndex !== undefined || b.bypassIndex !== undefined) return false;
     const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
-    if (dist >= 2.4)
-        return;
+    if (dist >= 2.4 - (positionsOnly ? 1e-8 : 0))
+        return false;
     const nx = dist > 0 ? dx / dist : 1, ny = dist > 0 ? dy / dist : 0, overlap = (2.4 - dist) / 2;
     a.x -= nx * overlap;
     a.y -= ny * overlap;
     b.x += nx * overlap;
     b.y += ny * overlap;
+    if (positionsOnly) return true;
     const impulse = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
     if (impulse > 0) {
         for (const [k, sign] of [[a, -1], [b, 1]] as const) {
-            if (k.shield)
-                k.shield = false;
-            else {
+            if (!absorb(k)) {
                 k.vx += sign * impulse * nx * .85;
                 k.vy += sign * impulse * ny * .85;
                 k.hits++;
                 const counts = collisionCounts.get(k);
                 if (counts) counts.kart++;
+            }
+        }
+    }
+    return true;
+}
+
+/** One impulse pass. Reproject only displaced karts until contacts agree. */
+export function resolveContacts(karts: Kart[], t: Track): void {
+    const moved = new Set<Kart>();
+    for (let pass = 0; pass < 192; pass++) {
+        moved.clear();
+        for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) {
+            const a = required(karts[i]), b = required(karts[j]);
+            if (collide(a, b, pass > 0)) { moved.add(a); moved.add(b); }
+        }
+        if (t.historical) {
+            if (t.circuit.theme.urban) for (const k of karts) resolveRail(k, t);
+            return;
+        }
+        if (!moved.size) return;
+        for (const k of moved) {
+            resolveRail(k, t);
+            if (t.circuit.theme.urban) continue;
+            for (const tree of t.trees) {
+                const dx = k.x - tree.x, dy = k.y - tree.y, radius = tree.radius + 1.2;
+                if (Math.abs(dx) >= radius || Math.abs(dy) >= radius) continue;
+                const d = Math.hypot(dx, dy);
+                if (d >= radius) continue;
+                k.x = tree.x + (d ? dx / d : 1) * (radius + .001);
+                k.y = tree.y + (d ? dy / d : 0) * (radius + .001);
             }
         }
     }

@@ -35,6 +35,7 @@ test('Y06 cadence mobile bridée ou repli automatique',async({page},info)=>{
     await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
     try {
         await toggle(page);
+        await page.evaluate(()=>window.__DERAPAGE_TEST__?.startMeasure());
         const measured=await page.evaluate(()=>new Promise<{fps:number;elapsed:number}>(resolve=>{
             const stamps:number[]=[];
             const sample=(time:number):void=>{
@@ -54,7 +55,8 @@ test('Y06 cadence mobile bridée ou repli automatique',async({page},info)=>{
         expect(view).toBeDefined();
         expect(measured.fps>=30 || (view?.fallback && view.active==='top')).toBe(true);
         expect(view?.preferred).toBe('3d');
-        await info.attach('cadence-3d',{body:JSON.stringify({view,presentations:measured},null,2),contentType:'application/json'});
+        const report=await page.evaluate(()=>window.__DERAPAGE_TEST__?.stopMeasure());
+        await info.attach('cadence-3d',{body:JSON.stringify({view,report,presentations:measured},null,2),contentType:'application/json'});
     } finally { await cdp.send('Emulation.setCPUThrottlingRate',{rate:1}); await cdp.detach(); }
 });
 test('Y07 arrivée pilotée et panneau commun aux deux vues',async({page})=>{
@@ -67,7 +69,7 @@ test('Y07 arrivée pilotée et panneau commun aux deux vues',async({page})=>{
         const box=await page.locator('#game canvas').boundingBox();
         if(!box) throw new Error('Canevas absent');
         const cdp=await page.context().newCDPSession(page);
-        const x=box.x+box.width*.5,y=box.y+box.height*.75,radius=box.width/360*50;
+        const x=box.x+box.width*.5,y=box.y+box.height*.75,radius=50;
         const initial=await page.evaluate(()=>window.__DERAPAGE_TEST__?.read().karts[0]?.angle);
         if(initial===undefined) throw new Error('Pilote absent');
         const worldHeading=initial+1.45;
@@ -76,7 +78,7 @@ test('Y07 arrivée pilotée et panneau commun aux deux vues',async({page})=>{
             for(let frame=0;frame<180;frame++) {
                 const state=await page.evaluate(()=>window.__DERAPAGE_TEST__?.read());
                 if(!state || state.status!=='playing') break;
-                const angle=state.karts[0]?.angle ?? initial;
+                const angle=await page.evaluate(()=>window.__DERAPAGE_TEST__?.view().heading) ?? initial;
                 const heading=view==='3d' ? worldHeading-angle-Math.PI/2 : worldHeading;
                 await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+Math.cos(heading)*radius,y:y+Math.sin(heading)*radius,id:1}]});
                 await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(1000/60));
@@ -111,6 +113,7 @@ test('Y08 captures perspective et HUD réservé',async({page},info)=>{
         const bounds=await page.evaluate(()=>window.__DERAPAGE_TEST__?.bounds());
         expect(bounds).toBeDefined();
         expect((bounds?.hud.y ?? 0)+(bounds?.hud.height ?? 0)).toBeLessThanOrEqual(96);
+        if (await mobilePlay(page)) await expect(page.locator('#hud .center')).toContainText(/\d+:\d+/);
         await expect(page.locator('[data-derapage-hud]')).toContainText('MEILLEUR');
         await page.screenshot({path:`test-results/screenshots/${name}-${info.project.name}.png`});
     }
@@ -140,7 +143,9 @@ test('commandes 3D mobiles : pouce vers le haut conserve le cap',async({page},in
 test('Z42 en poursuite 3D, le kart du joueur montre ses vues ¾ arrière en virage, du côté du virage',async({page},info)=>{
     test.skip(info.project.name!=='desktop-chromium');
     await open(page);
-    await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(0));
+    // La Côte des Ardennes: a road under 16 units, so the player opens the grid and no rival is ahead of him.
+    // On wide roads he starts third and runs into the pack during the straight, which is a contact, not a turn.
+    await page.evaluate(()=>{ window.__DERAPAGE_TEST__?.loadLevel(16,28); window.__DERAPAGE_TEST__?.advance(0); });
     await toggle(page);
     await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().active==='3d');
     // The drawn karts arrive in their own chunk: wait until the player's kart is a drawing.

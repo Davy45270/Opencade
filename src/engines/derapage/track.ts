@@ -6,12 +6,14 @@ export interface Vec {
     y: number;
 }
 export interface Track {
+    /** Frozen six-kart rules, only enabled by the historical replay engines. */
+    historical?: true;
     circuit: Circuit;
     slalom: (Vec & { nx: number; ny: number; half: number; index: number })[];
     heights: number[];
     bermEdges: { a: Vec; b: Vec }[];
     finishLine: { a: Vec; b: Vec };
-    boosts: (Vec & { radius: number; index: number; length?: number })[];
+    boosts: (Vec & { radius: number; index: number })[];
     trees: (Vec & { radius: number })[];
     points: Vec[];
     racingLine: Vec[];
@@ -59,7 +61,16 @@ export function createTrack(level: number, seed = 28, source?: Circuit, legacyTr
     }
     const distances = [0];
     for (let i = 0; i < 96; i++) distances.push(required(distances[i]) + distance(required(points[i]), required(points[(i+1)%96])));
+    // Two 6.6-unit footprints of the widest kart, plus clearance through the final bend.
+    if (!legacyTrees) for (let i = 95; i >= 0 && required(distances[96]) - required(distances[i]) < 60; i--)
+        widths[i] = Math.max(required(widths[i]), 14.6);
     const track: Track = { circuit, slalom: [], bermEdges: [], heights: points.map((_, i) => (circuit.elevation[Math.floor(i * circuit.elevation.length / 96)] ?? 0) * (1 - (i * circuit.elevation.length / 96) % 1) + (circuit.elevation[(Math.floor(i * circuit.elevation.length / 96) + 1) % circuit.elevation.length] ?? 0) * ((i * circuit.elevation.length / 96) % 1)), finishLine: { a: { x: 0, y: 0 }, b: { x: 0, y: 0 } }, boosts: [], trees: [], points, racingLine: points.map(p => ({ ...p })), widths, gates: Array.from({ length: 12 }, (_, i) => i*8), walls: points.map((_, i) => circuit.theme.urban || i%24 < Math.round(d.wallFraction*24)), length: required(distances[96]), distances };
+    if (legacyTrees) track.historical = true;
+    else {
+        const cx = points.reduce((sum,p) => sum + p.x, 0) / points.length;
+        const cy = points.reduce((sum,p) => sum + p.y, 0) / points.length;
+        track.racingLine = points.map(p => ({ x: cx + (p.x-cx)*.99, y: cy + (p.y-cy)*.99 }));
+    }
     for (const [j, index] of circuit.gates.entries()) {
         const p = required(points[index]), n = nearest(track, p), offset = j % 2 ? 1.5 : -1.5;
         const gate = { x: p.x + n.nx * offset, y: p.y + n.ny * offset, nx: n.nx, ny: n.ny, half: 3.1, index };
@@ -79,8 +90,12 @@ export function createTrack(level: number, seed = 28, source?: Circuit, legacyTr
     const candidates = points.map((_, i) => i).filter(i => bendAt(track, i) <= .09);
     const count = level < 2 ? 0 : 1 + Math.floor((level - 2) / 4);
     for (let j = 0; j < count; j++) {
-        const index = required(candidates[Math.floor((j + .5) * candidates.length / count)]);
-        track.boosts.push({ ...required(points[index]), radius: 2.5, index, length: Math.min(5, distance(required(points[index]), required(points[(index + 1) % 96]))) });
+        const candidate = required(candidates[Math.floor((j + .5) * candidates.length / count)]);
+        // Keep the pad accessible on either route, before the fork.
+        const fork = !legacyTrees && circuit.shortcut;
+        const index = fork && candidate > fork.from && candidate < fork.to
+            ? required(candidates.filter(i => i < fork.from).at(-1)) : candidate;
+        track.boosts.push({ ...required(points[index]), radius: 2.5, index });
     }
     for (let i = 0; i < 96; i += circuit.family === 'nature' ? 1 : 2 + level % 3) {
         const p = required(points[i]), n = nearest(track, p), radius = 1.5 + r.next();
@@ -138,29 +153,45 @@ export function at(t: Track, along: number, ideal = false): Vec {
     return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
 }
 export function validateTrack(t: Track): boolean {
-    const cross = (a: Vec, b: Vec, c: Vec) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-    if (t.points.length !== 96 || t.widths.some(w => w < 12) || t.gates.some((g, i) => g !== i * 8))
-        return false;
-    for (let i = 0; i < 96; i++)
-        for (let j = i + 2; j < 96; j++) {
-            if (i === 0 && j === 95)
-                continue;
-            const a = required(t.points[i]), b = required(t.points[(i + 1) % 96]), c = required(t.points[j]), d = required(t.points[(j + 1) % 96]);
-            if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0)
-                return false;
-        }
+    if (t.points.length !== 96 || t.widths.length !== 96 || t.distances.length !== 97 ||
+        t.gates.length !== 12 || t.distances[0] !== 0 || t.distances[96] !== t.length) return false;
+    for (let i = 0; i < 96; i++) {
+        const p = t.points[i], width = t.widths[i];
+        if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || width === undefined ||
+            !Number.isFinite(width) || width < 12 || !Number.isFinite(t.distances[i])) return false;
+        if (i % 8 === 0 && t.gates[i/8] !== i) return false;
+    }
+    if (!Number.isFinite(t.length)) return false;
+    for (let i = 0; i < 96; i++) {
+        const len = distance(required(t.points[i]), required(t.points[(i+1)%96]));
+        if (len <= 1e-9 || Math.abs(required(t.distances[i+1])-required(t.distances[i])-len) > 1e-8 ||
+            distance(required(t.points[(i+95)%96]),required(t.points[(i+1)%96])) <= 1e-9) return false;
+    }
     const edges: Vec[][] = [-1,1].map(side => t.points.map((p,i) => {
         const before = required(t.points[(i+95)%96]), after = required(t.points[(i+1)%96]);
         const len = distance(before,after), half = required(t.widths[i])/2;
         return { x:p.x-side*(after.y-before.y)/len*half, y:p.y+side*(after.x-before.x)/len*half };
     }));
-    for (let side = 0; side < 2; side++) for (let other = side; other < 2; other++)
-        for (let i = 0; i < 96; i++) for (let j = 0; j < 96; j++) {
-            if (side===other && (Math.abs(i-j)<=1 || Math.abs(i-j)===95)) continue;
-            const edge = required(edges[side]), opposite = required(edges[other]);
-            const a = required(edge[i]), b = required(edge[(i+1)%96]), c = required(opposite[j]), d = required(opposite[(j+1)%96]);
-            if (cross(a,b,c)*cross(a,b,d)<0 && cross(c,d,a)*cross(c,d,b)<0) return false;
+    const sign = (a: Vec, b: Vec, c: Vec) => {
+        const cross = (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+        return Math.abs(cross) < 1e-9 ? 0 : Math.sign(cross);
+    };
+    const lines = [t.points, ...edges];
+    for (const [index,line] of lines.entries()) for (let i = 0; i < 96; i++) {
+        const a = required(line[i]), b = required(line[(i+1)%96]);
+        const length = distance(a,b);
+        if (!Number.isFinite(length) || length <= 1e-9) return false;
+        for (let other = index; other < lines.length; other++) {
+            const opposite = required(lines[other]);
+            for (let j = other === index ? i+2 : 0; j < 96; j++) {
+                if (index === other && i === 0 && j === 95) continue;
+                const c = required(opposite[j]), d = required(opposite[(j+1)%96]);
+                if (Math.max(a.x,b.x)<Math.min(c.x,d.x) || Math.max(c.x,d.x)<Math.min(a.x,b.x) ||
+                    Math.max(a.y,b.y)<Math.min(c.y,d.y) || Math.max(c.y,d.y)<Math.min(a.y,b.y)) continue;
+                if (sign(a,b,c)*sign(a,b,d)<=0 && sign(c,d,a)*sign(c,d,b)<=0) return false;
+            }
         }
+    }
     return distance(required(t.points[95]), required(t.points[0])) < 8;
 }
 
@@ -241,26 +272,17 @@ export function inKartHole(t: Track, p: Vec): boolean {
     return (t.circuit.gap ?? []).some(i=>kartFootprint(t,i,'gap').contains(p));
 }
 
-/** Strip occupies one straight road segment, with the same lateral limits as grass. */
+/** Local frame of the pad's bounding square, centred on the track vertex. */
 export function boostStrip(t: Track, b: Track['boosts'][number]) {
-    const a = required(t.points[b.index]), next = required(t.points[(b.index + 1) % t.points.length]);
-    const len = distance(a, next), tx = (next.x-a.x)/len, ty = (next.y-a.y)/len;
-    const half = required(t.widths[b.index])/2, length = b.length ?? 5;
-    const point = (u: number, v: number): Vec => ({ x:a.x+tx*u-ty*v, y:a.y+ty*u+tx*v });
+    const next = required(t.points[(b.index + 1) % t.points.length]);
+    const len = distance(b, next), tx = (next.x-b.x)/len, ty = (next.y-b.y)/len;
+    const half = b.radius, length = 2*half;
+    const point = (u: number, v: number): Vec => ({ x:b.x+tx*(u-half)-ty*v, y:b.y+ty*(u-half)+tx*v });
     return { half, length, point, corners: [point(0,-half),point(length,-half),point(length,half),point(0,half)],
-        contains(p: Vec): boolean { const x=p.x-a.x,y=p.y-a.y, u=x*tx+y*ty; return u>=0 && u<=length && onBoost(t,b,p); } };
+        contains(p: Vec): boolean { return onBoost(t,b,p,0); } };
 }
 
-/** Hot-path equivalent of the rendered strip, without allocating its polygon. */
-export function onBoost(t: Track, b: Track['boosts'][number], p: Vec, section?: ReturnType<typeof nearest>): boolean {
-    if (b.length === undefined) return Math.hypot(p.x-b.x,p.y-b.y)<=b.radius+1.2;
-    const a=required(t.points[b.index]), next=required(t.points[(b.index+1)%t.points.length]);
-    const dx=next.x-a.x,dy=next.y-a.y,len=Math.hypot(dx,dy),x=p.x-a.x,y=p.y-a.y;
-    const u=(x*dx+y*dy)/len;
-    if(u<0 || u>b.length) return false;
-    const n=section ?? nearest(t,p);
-    // The slab belongs to this part of the road, never another distant bend
-    // that happens to share its longitudinal projection.
-    const sections=(n.index-b.index+t.points.length)%t.points.length;
-    return (sections<=1 || sections===t.points.length-1) && n.distance<=required(t.widths[n.index])/2;
+/** The kart touches the disk when the two radii overlap. Ground samples are points. */
+export function onBoost(_t: Track, b: Track['boosts'][number], p: Vec, radius = 1.2): boolean {
+    return (p.x-b.x)**2 + (p.y-b.y)**2 <= (b.radius+radius)**2;
 }

@@ -1,3 +1,4 @@
+import { racingHeading } from './character-policy-2';
 import { test, expect } from './fixture';
 import { ANALOG_DEAD_ZONE, FULL_DEFLECTION } from '../../src/engines/derapage/physics';
 test('Z08 Z09 podium, défaite, progression, commandes réelles et HUD séparé', async ({ page }, info) => {
@@ -21,7 +22,12 @@ test('Z08 Z09 podium, défaite, progression, commandes réelles et HUD séparé'
     await activate('#resume'); await page.evaluate(() => window.__DERAPAGE_TEST__?.advance(0));
     const bounds = await page.evaluate(() => window.__DERAPAGE_TEST__?.bounds()); if (!bounds) throw new Error('Boîtes absentes');
     expect(bounds.hud.height).toBeGreaterThan(40);
-    expect(bounds.hud.y + bounds.hud.height).toBeLessThanOrEqual(bounds.forward.y);
+    if (info.project.name === 'mobile-chromium') {
+        expect(bounds.forward.y).toBe(96);
+        expect(bounds.hud.y + bounds.hud.height).toBeLessThanOrEqual(bounds.forward.y);
+        expect(bounds.hud.x + bounds.hud.width).toBeLessThanOrEqual(bounds.map.x);
+        await expect(page.locator('[data-derapage-hud] span').filter({ hasText: 'COUPE 1/4' })).toBeVisible();
+    } else expect(bounds.hud.y + bounds.hud.height).toBeLessThanOrEqual(bounds.forward.y);
     const canvas = await page.locator('#game canvas').boundingBox(); if (!canvas) throw new Error('Canevas absent');
     for (const button of await page.locator('#touch-controls button').all()) {
         const b = await button.boundingBox(); if (b) { expect(b.width).toBeGreaterThanOrEqual(56); expect(b.height).toBeGreaterThanOrEqual(56); expect(b.y >= canvas.y + canvas.height || b.y + b.height <= canvas.y).toBe(true); }
@@ -48,16 +54,23 @@ test('Z02 Z03 maintien tactile ou clavier et absence de crochet en production', 
     await page.addInitScript(() => { localStorage.setItem('arcade-lab:derapage:controls:v1', JSON.stringify({ camera: 'rotating', assist: true })); });
     await page.goto('/?test=1#/derapage');
     if (info.project.name === 'mobile-chromium') await page.locator('#resume').tap(); else await page.locator('#resume').click();
-    await page.evaluate(() => window.__DERAPAGE_TEST__?.advance(2000));
+    // Start the hold at exactly 2 s, independent of the frames between resume and the test clock.
+    await page.evaluate(() => {
+        const game = window.__DERAPAGE_TEST__;
+        game?.loadLevel(0, 28);
+        game?.advance(2000);
+    });
+    expect(await page.evaluate(() => window.__DERAPAGE_TEST__?.read().frames)).toBe(120);
     const before = await page.evaluate(() => window.__DERAPAGE_TEST__?.read().karts[0]?.angle);
     if (info.project.name === 'mobile-chromium') {
-        // One thumb, no button: a strong turn held drifts.
         const field = await page.locator('#game canvas').boundingBox(); if (!field) throw new Error('Canevas absent');
-        await expect(page.locator('#derapage-drift')).toHaveCount(0);
+        const drift = await page.locator('#derapage-drift').boundingBox();
+        if (!drift) throw new Error('Dérapage absent');
         const cdp = await page.context().newCDPSession(page);
         const x = field.x + field.width * .3, y = field.y + field.height * .6;
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + FULL_DEFLECTION + 4, y, id: 1 }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + FULL_DEFLECTION + 4, y, id: 1 }, { x: drift.x + 44, y: drift.y + 44, id: 2 }] });
         await page.evaluate(() => window.__DERAPAGE_TEST__?.advance(700));
         expect(await page.evaluate(() => window.__DERAPAGE_TEST__?.read().controls.steer)).toBeGreaterThan(0);
         expect(await page.evaluate(() => window.__DERAPAGE_TEST__?.read().karts[0]?.driftMs)).toBeGreaterThan(0);
@@ -76,12 +89,20 @@ test('Z25 commandes analogiques mobiles, tailles et captures', async ({ page }, 
     await page.goto('/?test=1#/derapage'); await page.locator('#resume').tap();
     await page.evaluate(() => { window.__DERAPAGE_TEST__?.loadLevel(14, 28); window.__DERAPAGE_TEST__?.advance(2000); });
     const canvas = await page.locator('#game canvas').boundingBox(); if (!canvas) throw new Error('Canevas absent');
-    // Two icons only (Élan, Bonus), no written instruction under the thumbs.
+    expect(canvas.y).toBeLessThanOrEqual(64);
+    await expect(page.locator('#hud .center .hud-value')).toHaveText('00:02.00');
+    await expect(page.locator('[data-derapage-hud] span').filter({ hasText: 'COUPE 1/4' })).toBeVisible();
+    // The lap clock is only in the top bar; the band carries the race time (equal at the first lap) and the best lap.
+    await expect(page.locator('[data-derapage-hud]')).not.toContainText(/TOUR \d/);
+    await expect(page.locator('[data-derapage-hud]')).toContainText('COURSE 00:02.00');
+    const drift = await page.locator('#derapage-drift').boundingBox();
+    expect(drift).toMatchObject({ width: 88, height: 88 });
+    if (!drift) throw new Error('Dérapage absent');
     const special = await page.locator('#derapage-special').boundingBox(), bonus = await page.locator('#derapage-bonus').boundingBox();
     if (!special || !bonus) throw new Error('Commandes absentes');
-    for (const box of [special, bonus]) { expect(box.width).toBeGreaterThanOrEqual(56); expect(box.height).toBeGreaterThanOrEqual(56); }
-    for (const box of [special, bonus]) expect(box.x + box.width <= canvas.x || box.x >= canvas.x + canvas.width || box.y >= canvas.y + canvas.height).toBe(true);
-    expect(await page.evaluate(() => [...document.querySelectorAll('#touch-controls button, #touch-controls output')].filter(e => e.getClientRects().length > 0).map(e => e.id).sort())).toEqual(['derapage-bonus', 'derapage-special']);
+    for (const box of [special, bonus, drift]) { expect(box.width).toBeGreaterThanOrEqual(56); expect(box.height).toBeGreaterThanOrEqual(56); }
+    for (const box of [special, bonus, drift]) expect(box.x + box.width <= canvas.x || box.x >= canvas.x + canvas.width || box.y >= canvas.y + canvas.height).toBe(true);
+    expect(await page.evaluate(() => [...document.querySelectorAll('#touch-controls button, #touch-controls output')].filter(e => e.getClientRects().length > 0).map(e => e.id).sort())).toEqual(['derapage-bonus', 'derapage-drift', 'derapage-special']);
     await expect(page.locator('#derapage-left, #derapage-right')).toHaveCount(0);
     const cdp = await page.context().newCDPSession(page);
     const x = canvas.x + canvas.width * .25, y = canvas.y + canvas.height * .6;
@@ -112,7 +133,23 @@ test('Z26 Z27 vues entières et arrivée visible', async ({ page }, info) => {
         await page.evaluate(i => { const hook=window.__DERAPAGE_TEST__; hook?.loadLevel(i,28); hook?.overview(true); },level);
         const track=await page.evaluate(()=>window.__DERAPAGE_TEST__?.read().track);
         expect(track?.finishLine).toBeDefined();
-        await page.screenshot({ path:`test-results/screenshots/derapage-${name}-${info.project.name}.png` });
+        const png=await page.screenshot({ path:`test-results/screenshots/derapage-${name}-${info.project.name}.png`,scale:'css' });
+        const matches=await page.evaluate(async data=>{
+            const flag=window.__DERAPAGE_TEST__?.checker(),box=document.querySelector('#game canvas')?.getBoundingClientRect();
+            if(!flag || !box) return 0;
+            const image=new Image(); image.src='data:image/png;base64,'+data; await image.decode();
+            const canvas=document.createElement('canvas'); canvas.width=image.width; canvas.height=image.height;
+            const ctx=canvas.getContext('2d'); if(!ctx) return 0;
+            ctx.drawImage(image,0,0);
+            let count=0;
+            for(let y=0;y<2;y++) for(let x=0;x<12;x++) {
+                const px=box.x+flag.x+(x+.5)*5*box.height/640, py=box.y+flag.y+(y+.5)*5*box.height/640;
+                const red=ctx.getImageData(Math.floor(px),Math.floor(py),1,1).data[0] ?? 100;
+                if((x+y)%2 ? red>210 : red<45) count++;
+            }
+            return count;
+        },png.toString('base64'));
+        expect(matches,name).toBeGreaterThanOrEqual(22);
     }
 });
 
@@ -123,13 +160,19 @@ test('Z28 Z29 chronos mobiles réservés, franchissement piloté et record persi
     await page.evaluate(() => { window.__DERAPAGE_TEST__?.loadLevel(0, 28); window.__DERAPAGE_TEST__?.advance(1000); });
     const hud = page.locator('[data-derapage-hud]');
     await expect(hud).toBeVisible();
-    // Touch play: the race time moved to the DOM HUD row; the lap chronos stay on the canvas.
+    // Touch play: the lap clock is in the header only; the reserved band shows race time and best lap (mm:ss.cc).
     await expect(page.locator('#hud .hud-slot.center')).toContainText('00:01.00');
-    await expect(hud).toContainText('TOUR 00:01.00');
+    await expect(hud).not.toContainText(/TOUR \d/);
+    await expect(hud).toContainText('COURSE 00:01.00');
     await expect(hud).toContainText('MEILLEUR');
     const bounds = await page.evaluate(() => window.__DERAPAGE_TEST__?.bounds());
     if (!bounds) throw new Error('Boîtes absentes');
-    expect(bounds.hud.y + bounds.hud.height).toBeLessThanOrEqual(bounds.forward.y);
+    if (info.project.name === 'mobile-chromium') {
+        expect(bounds.forward.y).toBe(96);
+        expect(bounds.hud.y + bounds.hud.height).toBeLessThanOrEqual(bounds.forward.y);
+        expect(bounds.hud.x + bounds.hud.width).toBeLessThanOrEqual(bounds.map.x);
+        await expect(page.locator('[data-derapage-hud] span').filter({ hasText: 'COUPE 1/4' })).toBeVisible();
+    } else expect(bounds.hud.y + bounds.hud.height).toBeLessThanOrEqual(bounds.forward.y);
     await page.evaluate(() => window.__DERAPAGE_TEST__?.scenario('lap'));
     const canvas = await page.locator('#game canvas').boundingBox(); if (!canvas) throw new Error('Canevas absent');
     const cdp = await page.context().newCDPSession(page);
@@ -209,12 +252,16 @@ test('Z37 mobile : joystick nord en haut, indicateurs et préférence caméra', 
 
 test('Z37 clavier : directions absolues et diagonales en caméra fixe', async ({ page }) => {
     await page.goto('/?test=1#/derapage'); await page.locator('#resume').click();
+    // Keys pressed while the menu is still closing are dropped by design (paused or selecting clears them):
+    // wait for the race to run before the first key.
+    await page.waitForFunction(() => { const s = window.__DERAPAGE_TEST__?.read(); return s?.status === 'playing' && !s.fingerInput.paused; });
     for (const [keys, target] of [
         [['ArrowUp'], -Math.PI / 2], [['ArrowLeft'], Math.PI], [['ArrowRight'], 0], [['ArrowDown'], Math.PI / 2], [['ArrowUp', 'ArrowRight'], -Math.PI / 4],
     ] as const) {
         for (const key of keys) await page.keyboard.down(key);
         await page.evaluate(() => window.__DERAPAGE_TEST__?.advance(0));
-        expect(await page.evaluate(() => window.__DERAPAGE_TEST__?.read().controls.heading)).toBe(target);
+        const state = await page.evaluate(() => { const s = window.__DERAPAGE_TEST__?.read(); return { heading: s?.controls.heading, paused: s?.fingerInput.paused, status: s?.status, body: document.body.className }; });
+        expect(state.heading, `${keys.join('+')} : ${JSON.stringify(state)}`).toBe(target);
         for (const key of keys) await page.keyboard.up(key);
     }
 });
@@ -240,3 +287,57 @@ test('Z39 Élan : le mini turbo se fait entendre, une fois par tour', async ({ p
     await page.waitForTimeout(300);
     expect(await heard()).toBe(before + 1);
 });
+
+test('Trois tours depuis la grille, au pouce sans scénario',async({page},info)=>{
+    test.skip(info.project.name!=='mobile-chromium');
+    test.setTimeout(180000);
+    await page.goto('/?test=1#/derapage');
+    await page.locator('#resume').tap();
+    await page.evaluate(()=>{ const h=window.__DERAPAGE_TEST__; h?.loadLevel(0,28); h?.advance(0); });
+    const box=await page.locator('#game canvas').boundingBox();
+    if(!box) throw new Error('Piste absente');
+    const x=box.x+box.width/2,y=box.y+box.height*.7;
+    const cdp=await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+    try {
+        for(let i=0;i<600;i++) {
+            const state=await page.evaluate(()=>window.__DERAPAGE_TEST__?.read());
+            if(!state || state.status!=='playing') break;
+            const a=racingHeading(state);
+            await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+60*Math.cos(a),y:y+60*Math.sin(a),id:1}]});
+            await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(250));
+        }
+    } finally { await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); await cdp.detach(); }
+    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.read().timing.lapTimesMs.length)).toBe(3);
+    await expect(page.locator('#result .pistouille-ranking')).toBeVisible();
+});
+
+for (const [width,height] of [[390,844],[360,740],[844,390],[1280,800]] as const) {
+    test(`Piste et HUD plein écran ${String(width)}×${String(height)}`,async({page})=>{
+        await page.setViewportSize({width,height});
+        await page.goto('/?test=1#/derapage');
+        await page.locator('#resume').click();
+        await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(0));
+        await expect.poll(()=>page.evaluate(()=>{
+            const rect=(selector:string)=>document.querySelector(selector)?.getBoundingClientRect();
+            const canvas=rect('#game canvas'), bar=rect('#topbar'), row=rect('#touch-controls'), hud=rect('#hud'), menu=rect('#game-menu');
+            if(!canvas || !bar || !row || !hud || !menu) return false;
+            const header=row.height ? hud.height : bar.height, footer=row.height || menu.height;
+            const occupied=canvas.width*(canvas.height+header+footer)/(innerWidth*innerHeight);
+            if (row.height && innerWidth===390 && canvas.top>64) return false;
+            const end=canvas.top+canvas.height*96/640;
+            const buttons=[...document.querySelectorAll('#touch-controls button')].map(e=>e.getBoundingClientRect());
+            const clear=[...document.querySelectorAll('[data-derapage-hud] span')].every(e=>{
+                const r=e.getBoundingClientRect();
+                if (innerWidth===844 && row.height && r.height) {
+                    const right=r.left+Math.max(r.width,e.scrollWidth);
+                    return r.top>=canvas.bottom && r.bottom<=row.bottom && parseFloat(getComputedStyle(e).fontSize)>=14
+                        && buttons.every(b=>right<=b.left || r.bottom<=b.top || r.top>=b.bottom);
+                }
+                return !r.height || (r.bottom<=end+.5 && r.top>=canvas.top-.5) || r.top>=canvas.bottom;
+            });
+            if (innerWidth===844 && row.height && canvas.height<260) return false;
+            return occupied>=.95 && clear && Math.abs(canvas.top-header)<1 && Math.abs(innerHeight-canvas.bottom-footer)<1;
+        })).toBe(true);
+    });
+}

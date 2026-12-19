@@ -10,7 +10,7 @@ const cases=[
     ['feuilles_sans_effet_pendant_derapage','src/engines/derapage/physics.ts',grip,'const grip = (leaves && !drifting ? .12 : snow ? .6 : 1) * bermGrip;','K02'],
     ['tas_de_feuilles_invisibles','src/games/derapage/kart-art.ts','if (t.circuit.leaves?.includes(i)) {','if (t.circuit.leaves?.includes(i) && i < 0) {','art'],
     ['plaques_de_lave_invisibles','src/games/derapage/kart-art.ts','if (t.circuit.lava?.includes(i)) {','if (t.circuit.lava?.includes(i) && i < 0) {','art'],
-    ['animations_de_piste_figees','src/games/derapage/scene.ts','kartRoadArt(g,t,project,scale,artTime);','kartRoadArt(g,t,project,scale,0);','art'],
+    ['animations_de_piste_figees','src/games/derapage/scene.ts','kartRoadArt(g,t,project,scale,artTime,false,left);','kartRoadArt(g,t,project,scale,0,false,left);','art'],
     ['tunnel_automne_non_dessine','src/games/derapage/scene.ts','for (const section of t.circuit.tunnel) {',"for (const section of t.circuit.tunnel.filter(() => t.circuit.theme.kart !== 'autumn')) {",'art'],
     ['generateur_joystick_avance_de_150ms','scripts/record-level-catalogue-kart.js','heading:human.events[Math.floor(frame/9)]','heading:human.events[Math.min(Math.floor(frame/9)+1,human.events.length-1)]','art'],
     ['controle_suppression_adherence_reduite','src/engines/derapage/physics.ts',grip,'const grip = (leaves ? 1 : snow ? .6 : 1) * bermGrip;','K02'],
