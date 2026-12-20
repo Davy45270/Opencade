@@ -2,8 +2,9 @@ import { test, expect, mobilePlay } from './fixture';
 import type { Page } from '@playwright/test';
 import type {} from '../../src/games/derapage/scene';
 test.setTimeout(90_000);
-async function open(page: Page): Promise<void> {
-    await page.goto('/?test=1#/derapage');
+/** `repli=0` keeps the cadence measured but never falls back: the view chosen stays the view drawn on a slow machine. */
+async function open(page: Page, query = ''): Promise<void> {
+    await page.goto(`/?test=1${query}#/derapage`);
     await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
     await page.locator('#resume').click();
 }
@@ -18,7 +19,7 @@ async function toggle(page: Page): Promise<void> {
     if(mobile) await menu.click();
 }
 test('Y05 choix de vue persistant après rechargement',async({page})=>{
-    await open(page); await toggle(page);
+    await open(page,'&repli=0'); await toggle(page);
     await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().active==='3d');
     await page.reload(); await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
     expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view().preferred)).toBe('3d');
@@ -27,6 +28,31 @@ test('Y05 choix de vue persistant après rechargement',async({page})=>{
     await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().active==='top');
     await page.reload(); await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
     expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view().preferred)).toBe('top');
+});
+test('Y09 repli automatique : vue de dessus signalée, choix 3D conservé, nouveau choix relance la 3D',async({page})=>{
+    await open(page,'&repli=0');
+    // Without the automatic fallback, three seconds at 10 frames per second never leave the 3D view.
+    await toggle(page);
+    await page.evaluate(()=>window.__DERAPAGE_TEST__?.cadence(Array.from({length:60},()=>100)));
+    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({active:'3d',preferred:'3d',fallback:false});
+    await page.goto('/?test=1#/derapage'); await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
+    await page.locator('#resume').click();
+    await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().preferred==='3d');
+    // Two seconds of window then three seconds under 30 frames per second: the automatic fallback.
+    await page.evaluate(()=>window.__DERAPAGE_TEST__?.cadence(Array.from({length:60},()=>100)));
+    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({active:'top',preferred:'3d',fallback:true});
+    const mobile=await mobilePlay(page);
+    if(mobile) await page.locator('#pause').click();
+    await expect(page.locator('#derapage-view')).toHaveText('Vue : dessus · repli automatique');
+    if(mobile) await page.locator('#pause').click();
+    await page.reload(); await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
+    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({preferred:'3d',fallback:false});
+    await page.locator('#resume').click();
+    await page.evaluate(()=>window.__DERAPAGE_TEST__?.cadence(Array.from({length:60},()=>100)));
+    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({active:'top',fallback:true});
+    // A new choice ends the fallback and asks for the 3D view again.
+    await toggle(page);
+    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({active:'3d',preferred:'3d',fallback:false});
 });
 test('Y06 cadence mobile bridée ou repli automatique',async({page},info)=>{
     test.skip(info.project.name!=='mobile-chromium');
@@ -60,8 +86,9 @@ test('Y06 cadence mobile bridée ou repli automatique',async({page},info)=>{
     } finally { await cdp.send('Emulation.setCPUThrottlingRate',{rate:1}); await cdp.detach(); }
 });
 test('Y07 arrivée pilotée et panneau commun aux deux vues',async({page})=>{
+    test.setTimeout(180_000); // Up to 2 × 180 steered frames, each a page round trip.
     await page.addInitScript(()=>{ localStorage.setItem('arcade-lab:derapage:controls:v1',JSON.stringify({camera:'fixed',assist:true})); });
-    await open(page);
+    await open(page,'&repli=0');
     const results=[];
     for(const view of ['top','3d']) {
         await page.evaluate(()=>window.__DERAPAGE_TEST__?.scenario('finish'));
@@ -76,9 +103,10 @@ test('Y07 arrivée pilotée et panneau commun aux deux vues',async({page})=>{
         try {
             await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
             for(let frame=0;frame<180;frame++) {
-                const state=await page.evaluate(()=>window.__DERAPAGE_TEST__?.read());
+                // One round trip per frame, returning only what steers: the full snapshot made slow machines time out.
+                const state=await page.evaluate(()=>{ const hook=window.__DERAPAGE_TEST__; return hook && { status:hook.read().status, heading:hook.view().heading }; });
                 if(!state || state.status!=='playing') break;
-                const angle=await page.evaluate(()=>window.__DERAPAGE_TEST__?.view().heading) ?? initial;
+                const angle=state.heading;
                 const heading=view==='3d' ? worldHeading-angle-Math.PI/2 : worldHeading;
                 await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+Math.cos(heading)*radius,y:y+Math.sin(heading)*radius,id:1}]});
                 await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(1000/60));

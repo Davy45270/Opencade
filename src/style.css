@@ -598,3 +598,19 @@ body.derapage [data-derapage-hud].touch.grid:not(.wide) span:nth-child(5) { grid
 body.derapage [data-derapage-hud].touch.grid:not(.wide) span:nth-child(6) { grid-area: 2 / 2; }
 body.derapage [data-derapage-hud].touch.grid:not(.wide) span:nth-child(4) { grid-area: 3 / 2; }
 body.derapage [data-derapage-hud].touch.grid:not(.wide) span:nth-child(8) { grid-area: 4 / 2; }
+/* Caisses draws at the play area's size: in landscape the canvas runs under the side control bands (the scene keeps the
+   HUD and the board clear of them) and, on a desktop, the game takes the whole page like Dérapage. */
+@media (pointer: coarse), (width < 600px) {
+  body.playing.side-controls.caisses #game, body.playing.side-controls.touch.caisses #game { left: 0; right: 0; }
+}
+@media (pointer: fine) and (width >= 600px), (pointer: none) and (width >= 600px) {
+  body.playing.caisses { padding: 0; }
+  body.playing.caisses #topbar { padding: 0 12px; box-sizing: border-box; }
+  body.playing.caisses main { max-width: none; padding: 0; display: flex; flex-direction: column; height: 100dvh; }
+  body.playing.caisses #play { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body.playing.caisses #play-area { flex: 1; min-height: 0; overflow: hidden; position: relative; }
+  body.playing.caisses #game { position: absolute; inset: 0; width: 100%; height: 100%; }
+  body.playing.caisses #game-menu { display: flex; align-items: center; justify-content: center; gap: 6px; flex: 0 0 auto; }
+  /* The HUD in the canvas shows it; screen readers still hear it. */
+  body.playing.caisses #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

@@ -13,7 +13,9 @@ vi.mock('../src/shell/panels', () => ({ renderPanels: vi.fn() }));
 // Calibrated branches of the campaign policy. Each case replays one fixed policy
 // at seed 456 so the test measures the result without searching for a winning run.
 const variations: Readonly<Record<number, number>> = { 7: 2, 9: 13, 13: 28, 17: 2, 22: 3, 28: 2 };
-const strata = STRATA.map((rules, level) => ({ number: level + 1, level, rules }));
+// The stratum families declare their cardinal literally, so that every instance can be counted;
+// the guard below ties that count to STRATA.
+const strata = Array.from({ length: 30 }, (_, level) => ({ number: level + 1, level, rules: stratum(level) }));
 
 function play(level: number, rules: Stratum, variation: number, seed = 456): Engine {
     const engine = new Engine();
@@ -36,6 +38,10 @@ function play(level: number, rules: Stratum, variation: number, seed = 456): Eng
     }
     return engine;
 }
+
+test('the stratum families cover exactly the strata of the campaign', () => {
+    expect(STRATA).toHaveLength(strata.length);
+});
 
 test('R06 Normal preserves all 30 strata and their initial snapshots', () => {
     STRATA.forEach((rules, level) => {

@@ -112,6 +112,19 @@ export function roadBounds(t: Track, padding = 32): { left: number; top: number;
     const height = Math.ceil((Math.max(...t.points.map(p => p.y)) + margin - top) * 5);
     return { left, top, width, height };
 }
+/** Play area of the top view, in scene units: from x `left` to 360 - left and from y `top` to 640, at `scale`. */
+export interface PlayView { left: number; top: number; scale: number }
+/**
+ * World padding of the static road layer: its own (80 textured, 32 procedural), or more when the play area reaches
+ * farther from the camera. The camera sits on the player at (180, 368), or at (180, 466) turning with the kart, when it
+ * can show the farthest corner in any direction. Both cases are covered, so switching the camera reuses the layer.
+ * Outside the layer only the flat ground colour is drawn, which read as an empty band on the wide desktop view.
+ */
+export function layerPadding(view: PlayView, textured: boolean): number {
+    const across = 180 - view.left;
+    const fixed = Math.max(across, 368 - view.top, 640 - 368), turning = Math.hypot(across, Math.max(466 - view.top, 640 - 466));
+    return Math.max(textured ? 80 : 32, Math.ceil(Math.max(fixed, turning) / view.scale) + 1);
+}
 /** The static road layer at the top-view scale 5, world (left, top) at the origin: ground texture,
  * landscape, road, rails, road art, trees and roadside props. Shared by the scene and the thumbnail.
  * `drawnTrees`: David's trees are drawn by the scene from above, so their vector trees are left out.
@@ -152,7 +165,9 @@ export class RoadLayer {
     private top = 0;
     private readonly key = 'derapage-road';
     constructor(private readonly scene: Phaser.Scene, private readonly refresh: () => void) {}
-    draw(t: Track, project: (x: number, y: number) => Vec, scale: number, rotation: number, drawnTrees = false, drawnDecor = false, drawnParis = false): void {
+    private padding = 0;
+    private view?: PlayView;
+    draw(t: Track, project: (x: number, y: number) => Vec, scale: number, rotation: number, drawnTrees = false, drawnDecor = false, drawnParis = false, view?: PlayView): void {
         const theme = groundOf(t);
         if (this.theme !== theme && typeof Image !== 'undefined') {
             this.theme = theme;
@@ -161,11 +176,15 @@ export class RoadLayer {
                 if (this.theme === theme && this.track) { this.loaded = images; this.refresh(); }
             }).catch(() => { /* Keep the procedural surface offline on a cache miss. */ });
         }
-        if (this.loaded !== this.baked || this.track !== t || this.drawnTrees !== drawnTrees || this.drawnDecor !== drawnDecor || this.drawnParis !== drawnParis) {
+        // The overview passes no play area: the layer keeps the one of the race view, so it is not baked again.
+        this.view = view ?? this.view;
+        const padding = this.view ? layerPadding(this.view, Boolean(this.loaded)) : this.loaded ? 80 : 32;
+        if (this.loaded !== this.baked || this.track !== t || this.drawnTrees !== drawnTrees || this.drawnDecor !== drawnDecor || this.drawnParis !== drawnParis || this.padding !== padding) {
             this.destroy();
             this.drawnTrees = drawnTrees; this.drawnDecor = drawnDecor; this.drawnParis = drawnParis;
             this.baked = this.loaded;
-            const box = roadBounds(t, this.baked ? 80 : 32);
+            this.padding = padding;
+            const box = roadBounds(t, padding);
             this.left = box.left; this.top = box.top;
             const g = this.scene.make.graphics({ x: 0, y: 0 });
             // Keep at least one source pixel for two physical pixels at phone

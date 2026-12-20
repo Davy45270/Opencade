@@ -46,7 +46,9 @@ async function renderBudget() {
             assert.deepEqual(image.placements.setScale,[1]);
             assert.deepEqual(image.placements.setRotation,[0]);
             assert.deepEqual(image.placements.setVisible,[true]);
-            const margin=Math.max(32,Math.max(...h.engine.track.widths)/2+20);
+            // The layer reaches every corner of the play area (x 0 to 360, y 96 to 640, scale 5) for both cameras, the
+            // turning one at 466 reaching farthest: 84 world units.
+            const margin=Math.max(Math.ceil(Math.hypot(180,466-96)/5)+1,Math.max(...h.engine.track.widths)/2+20);
             const left=Math.min(...h.engine.track.points.map(p=>p.x))-margin;
             const top=Math.min(...h.engine.track.points.map(p=>p.y))-margin;
             const player=h.engine.karts[0];

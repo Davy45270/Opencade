@@ -176,3 +176,76 @@ test('R03 ciel 3D : le dessin d\'horizon occupe la bande sous le HUD, à ses pro
     expect(wide.top).toBeGreaterThanOrEqual(wide.text - .5);
     expect(wide.width / wide.height).toBeCloseTo(1024 / 128, 6);
 });
+
+/**
+ * Median luminance (0–255) of the frame the shader draws with the player posed on point `index` of circuit `level`,
+ * heading along the road: the road just ahead of the kart, and the ground on both sides of the screen. The screenshot is
+ * taken in CSS pixels: the medians do not need the three physical pixels, and the CI decodes it nine times faster.
+ */
+async function groundTones(page: Page, level: number, index: number): Promise<{ road: number; ground: number; samples: number }> {
+    await page.evaluate(({ level, index }) => {
+        const hook = window.__DERAPAGE_TEST__;
+        if (!hook) throw new Error('crochet');
+        hook.loadLevel(level, 28); hook.advance(0);
+        const t = hook.read().track, a = t.points[index], b = t.points[(index + 1) % t.points.length];
+        if (!a || !b) throw new Error('piste');
+        hook.pose(0, a.x, a.y, Math.atan2(b.y - a.y, b.x - a.x));
+    }, { level, index });
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => { window.__DERAPAGE_TEST__?.advance(0); });
+    await page.waitForTimeout(200);
+    const box = await page.locator('#game canvas').boundingBox(); expect(box).not.toBeNull();
+    const shot = await page.screenshot({ clip: { x: box?.x ?? 0, y: box?.y ?? 0, width: box?.width ?? 360, height: box?.height ?? 640 }, scale: 'css' });
+    return page.evaluate(async (png: string) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+        const work = document.createElement('canvas'); work.width = image.width; work.height = image.height;
+        const ctx = work.getContext('2d', { willReadFrequently: true }); if (!ctx) throw new Error('2d');
+        ctx.drawImage(image, 0, 0);
+        const { data, width, height } = ctx.getImageData(0, 0, work.width, work.height);
+        const unit = height / 640, centre = Math.round(width / 2);
+        const lum = (x: number, y: number): number => { const i = (y * width + x) * 4; return .299 * (data[i] ?? 0) + .587 * (data[i + 1] ?? 0) + .114 * (data[i + 2] ?? 0); };
+        // Asphalt, lit or in a tunnel: a dark grey; grass, earth and kerbs are not.
+        const road = (x: number, y: number): boolean => {
+            const i = (y * width + x) * 4, r = data[i] ?? 0, g = data[i + 1] ?? 0, b = data[i + 2] ?? 0;
+            return Math.max(r, g, b) - Math.min(r, g, b) < 40 && .299 * r + .587 * g + .114 * b < 120;
+        };
+        const median = (list: number[]): number => { const sorted = list.slice().sort((p, q) => p - q); return sorted[Math.floor(sorted.length / 2)] ?? -1; };
+        const roads: number[] = [], grounds: number[] = [];
+        // The road just ahead of the kart (its top is about 500 game units down), where it is widest.
+        for (let y = Math.round(430 * unit); y <= Math.round(480 * unit); y++)
+            for (let x = centre - Math.round(8 * unit); x <= centre + Math.round(8 * unit); x++) roads.push(lum(x, y));
+        // The ground: the outer sixth of each side, farther ahead, below the roadside trees; road and kerbs left out.
+        const side = Math.round(width / 6);
+        for (let y = Math.round(300 * unit); y <= Math.round(370 * unit); y++) for (const x0 of [0, width - side]) for (let x = x0; x < x0 + side; x++) {
+            const i = (y * width + x) * 4, r = data[i] ?? 0, g = data[i + 1] ?? 0, b = data[i + 2] ?? 0;
+            if (road(x, y) || r > g + 60 || Math.min(r, g, b) > 170) continue;
+            grounds.push(lum(x, y));
+        }
+        return { road: median(roads), ground: median(grounds), samples: grounds.length };
+    }, shot.toString('base64'));
+}
+
+test('R04 sol du shader : chaussée sombre dans un tunnel, sol éclairci sur les hauteurs de la forêt', async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile-chromium');
+    // Four poses, each waiting for its materials, on the CI's software WebGL.
+    test.setTimeout(180_000);
+    await open3d(page);
+    // Circuit 5: its tunnel starts at the second control point and runs seven segments (tests/derapage-ground3d.test.ts).
+    const tunnel = await page.evaluate(() => { window.__DERAPAGE_TEST__?.loadLevel(4, 28); return Math.floor(96 / (window.__DERAPAGE_TEST__?.read().track.circuit.controls.length ?? 1)); });
+    const inside = await groundTones(page, 4, tunnel + 1), outside = await groundTones(page, 4, (tunnel + 40) % 96);
+    // Circuit 17, in the forest: its highest and its lowest point.
+    const [high, low] = await page.evaluate(() => {
+        window.__DERAPAGE_TEST__?.loadLevel(16, 28);
+        const t = window.__DERAPAGE_TEST__?.read().track; if (!t) throw new Error('piste');
+        const h = t.points.map((_, i) => t.heights[i] ?? 0);
+        return [h.indexOf(Math.max(...h)), h.indexOf(Math.min(...h))];
+    });
+    const heights = await groundTones(page, 16, high), hollows = await groundTones(page, 16, low);
+    await info.attach('tons-du-sol', { body: JSON.stringify({ inside, outside, heights, hollows }, null, 2), contentType: 'application/json' });
+    // The tunnel road is dark asphalt (TUNNEL_ROAD at 85 %), well under the open road of the same circuit.
+    expect(inside.road).toBeLessThan(outside.road * .7);
+    // Enough ground on screen for a median: grass on both sides of the road, under the trees.
+    expect(Math.min(heights.samples, hollows.samples)).toBeGreaterThan(1000);
+    // Relief (±18 %): the ground on the heights is lighter than in the hollows, never the other way round.
+    expect(heights.ground).toBeGreaterThan(hollows.ground * 1.1);
+});

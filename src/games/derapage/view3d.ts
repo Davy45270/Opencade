@@ -52,6 +52,8 @@ export function screenHeading(heading: number | undefined, angle: number): numbe
 }
 /** Raw frame intervals supplied by the scene; independent of simulation steps. */
 export class Cadence {
+    /** `automatic` false measures the cadence without ever falling back (test pages only: `?test=1&repli=0`). */
+    constructor(readonly automatic = true) {}
     private samples: number[] = [];
     private sum = 0;
     private low = 0;
@@ -68,7 +70,7 @@ export class Cadence {
         if (below && this.wasLow) this.low+=delta;
         else this.low=0;
         this.wasLow=below;
-        this.fallback=this.low>=3000;
+        this.fallback=this.automatic && this.low>=3000;
     }
 }
 export interface RenderCost { lines: number; samples: number; segmentChecks: number; boostChecks: number; sprites: number }

@@ -52,6 +52,8 @@ export const derapageButtons: readonly TouchButton[] = [
 ];
 export interface DerapageHook {
     view(): { heading: number; preferred: string; active: string; fallback: boolean; fps: number; elapsed: number; cost: RenderCost };
+    /** Feeds raw frame intervals to the cadence, as `update` does in 3D; the automatic fallback reacts as in a race. */
+    cadence(intervals: number[]): void;
     startMeasure(): void;
     stopMeasure(): ReturnType<typeof frameReport> & { touches:number; inputP95:number | null; heapDelta:number | null; fallback:boolean };
     performance(): { frames: number; gameMs: number };
@@ -472,6 +474,10 @@ export class DerapageScene extends Phaser.Scene {
         this.selecting = false;
         this.panels();
     }
+    private measureCadence(intervals: number[]): void {
+        for (const interval of intervals) this.cadence.add(interval);
+        if (this.cadence.fallback) { this.thumb = null; this.heading = undefined; this.pointer = 0; }
+    }
     create(): void {
         this.previousFrame = undefined;
         this.inputs.on(window,'resize',()=>{ this.canvasRect=undefined; this.frozen=false; });
@@ -483,13 +489,15 @@ export class DerapageScene extends Phaser.Scene {
         const receipts = fingerReceipts(this.inputs);
         document.body.classList.add('derapage');
         this.view3d = this.progress.save.view === '3d';
+        const query = new URLSearchParams(location.search);
+        this.cadence = new Cadence(!(query.get('test') === '1' && query.get('repli') === '0'));
         const view = document.createElement('button');
         view.id = 'derapage-view'; view.style.minHeight = view.style.minWidth = '44px';
         const refreshView = (): void => { view.textContent = `Vue : ${this.view3d ? '3D' : 'dessus'}`; };
         refreshView(); document.querySelector('#game-menu')?.append(view);
         this.inputs.on(view, 'click', event => {
             if((event as MouseEvent).detail>0) view.blur();
-            this.chase=undefined; this.view3d = this.cadence.fallback || !this.view3d; this.cadence = new Cadence();
+            this.chase=undefined; this.view3d = this.cadence.fallback || !this.view3d; this.cadence = new Cadence(this.cadence.automatic);
             this.progress.save.view = this.view3d ? '3d' : 'top';
             writeSave(browserStorage(), this.progress.save, 'derapage');
             this.thumb = null; this.heading = undefined; this.pointer = 0; refreshView(); this.draw();
@@ -652,6 +660,7 @@ export class DerapageScene extends Phaser.Scene {
             window.__DERAPAGE_TEST__ = {
             ...fingerProof,
                 view: () => ({ heading:this.chase ?? this.engine.karts[0]?.angle ?? 0, preferred: this.view3d ? '3d' : 'top', active: this.active3d ? '3d' : 'top', fallback: this.cadence.fallback, fps: this.cadence.fps, elapsed: this.cadence.elapsed, cost: this.renderCost, renderer: this.groundDrawn ? 'shader' : 'graphics', groundMemory: this.ground3d?.memory() ?? 0 }),
+                cadence: intervals => { this.measureCadence(intervals); this.draw(); },
                 art: () => this.paint?.keys() ?? [],
                 checker:()=>this.checker,
                 overview: enabled => { this.overviewMode = enabled; this.manual = true; this.chase=undefined; this.draw(); },
@@ -778,8 +787,7 @@ export class DerapageScene extends Phaser.Scene {
         const delta = Math.min(250, elapsed);
         this.sceneTime = time;
         if (this.active3d && !this.manual && !this.selecting && this.engine.status === 'playing') {
-            this.cadence.add(elapsed);
-            if (this.cadence.fallback) { this.thumb = null; this.heading = undefined; this.pointer = 0; }
+            this.measureCadence([elapsed]);
         }
         this.tick(this.manual ? 0 : delta);
         // Opt-in raw scene intervals and touch receipt to first submitted frame (not display latency).
@@ -993,7 +1001,8 @@ export class DerapageScene extends Phaser.Scene {
         }
         const artTime = reduced ? 0 : this.sceneTime;
         kartLandscape(background,t,project,scale,artTime,false,left);
-        this.road?.draw(t,project,scale,this.overviewMode ? 0 : angle,treesReady,decorReady,parisReady);
+        this.road?.draw(t,project,scale,this.overviewMode ? 0 : angle,treesReady,decorReady,parisReady,
+            this.overviewMode ? undefined : { left, top: this.hudTop, scale });
         // David's trees seen from above, turning with the map; the road layer is then baked without its vector trees.
         if (treesReady) for (const tree of drawnTrees(t)) {
             const key = treeTop(tree.essence);

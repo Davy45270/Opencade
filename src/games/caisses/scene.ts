@@ -13,8 +13,8 @@ import { browserStorage, readSave, writeSave } from '../../shell/storage';
 import { renderPanels } from '../../shell/panels';
 import { renderLevels } from '../../shell/levels';
 import { sound } from '../../shell/services';
-import { crate, hudVeil, worldOf, SceneryLayer } from '../universal/art';
-import { CRATE_TEXTURE, DRAWN_CRATE, boxPaint, cellMarks, crateTone, paintCrate, workshopLayout, workshopScenery, type CrateTone } from './art';
+import { crate, hudVeil, worldOf } from '../universal/art';
+import { CRATE_TEXTURE, DRAWN_CRATE, WORLD_BOARD, WorkshopLayer, boxPaint, cellMarks, crateTone, paintCrate, workshopLayout, workshopScenery, type Area, type CrateTone } from './art';
 export const caissesButtons: readonly TouchButton[] = [
     // Moves are swipes on the board; Annuler always shows, Tirer only next to a pullable crate.
     { id: 'caisses-undo', label: '↶', ariaLabel: 'Annuler', size: 56, placement: 'left', mode: 'tap' },
@@ -32,7 +32,11 @@ export interface CaissesHook {
     scenario(name: 'finish' | 'corner'): void;
     /** Tone and drawing of every crate on screen: `wood|red|home/drawn` once David's crate is loaded, `/vector` before. */
     crateViews(): string[];
+    /** Where the scene draws, in canvas pixels: the 360×640 world (portrait), the HUD column and the board, the HUD text size. */
+    frame?(): CaissesFrame;
 }
+export interface CaissesFrame { zoom: number; world: Box; hud: Box; board: Box; cell: number; hudFontPx: number }
+type Box = { x: number; y: number; width: number; height: number };
 declare global { interface Window { __CAISSES_TEST__?: CaissesHook } }
 export class CaissesScene extends Phaser.Scene {
     private engine = new Engine();
@@ -52,8 +56,13 @@ export class CaissesScene extends Phaser.Scene {
     private drawnCrate = false;
     private crateViews: string[] = [];
     /** Static scenery layer, repainted only when its key changes (level, board): software rendering stays fast. */
-    private scenery?: SceneryLayer;
+    private scenery?: WorkshopLayer;
     private hud?: Phaser.GameObjects.Text;
+    /** Scenery key: a new object whenever the board or the canvas size changes. */
+    private sceneryKey: { board?: unknown; size: string } = { size: '' };
+    /** HUD text style applied: 'world' is the one it is created with (14 px at 12, 20). */
+    private hudStyle = 'world';
+    private framed: CaissesFrame = { zoom: 1, world: { x: 0, y: 0, width: 360, height: 640 }, hud: { x: 0, y: 0, width: 0, height: 0 }, board: { x: 0, y: 0, width: 0, height: 0 }, cell: 0, hudFontPx: 14 };
     constructor(private session = new PlaySession(false)) { super('caisses'); }
     private panels(): void { renderPanels(this.engine.status, this.progress.state, this.engine.level, this.engine.state.score, this.progress.total, this.selecting); }
     private start(index: number, seed?: number, fresh = false): void {
@@ -64,7 +73,7 @@ export class CaissesScene extends Phaser.Scene {
         document.body.classList.add('caisses');
         const cleanup = (): void => { this.inputs.dispose(); document.body.classList.remove('caisses'); delete window.__CAISSES_TEST__; sound.stop(); };
         this.events.once('shutdown', cleanup); this.events.once('destroy', cleanup);
-        this.scenery = new SceneryLayer(this, 'caisses');
+        this.scenery = new WorkshopLayer(this);
         this.graphics = this.add.graphics();
         this.top = this.add.graphics().setDepth(2);
         this.hud = this.add.text(12, 20, '', { fontFamily: 'system-ui', fontSize: '14px', color: '#e5f3ff', lineSpacing: 6 }).setDepth(3);
@@ -139,7 +148,14 @@ export class CaissesScene extends Phaser.Scene {
             fingerReceipts: receipts,
             read: () => ({ fingerInput: { paused: this.session.paused, pulling: this.pulling, down: this.down }, ...this.engine.snapshot(), character: this.hero.snapshot(), cumulativeScore: this.progress.total, progression: this.progress.state }),
             loadLevel: (index, seed) => { this.start(index, seed, true); },
-            hudText: () => this.hud?.text ?? '', crateViews: () => [...this.crateViews], usefulArea: () => ({ x: 0, y: 0, width: 360, height: 640 }),
+            hudText: () => this.hud?.text ?? '', crateViews: () => [...this.crateViews], usefulArea: () => {
+                // Canvas pixels (RESIZE): the 360×640 world in portrait; the HUD column and the board in landscape.
+                const { world, hud, board } = this.framed;
+                if (this.framed.zoom !== 1 || hud.width === 0) return { ...world };
+                const x = Math.min(hud.x, board.x), y = Math.min(hud.y, board.y);
+                return { x, y, width: Math.max(hud.x + hud.width, board.x + board.width) - x, height: Math.max(hud.y + hud.height, board.y + board.height) - y };
+            },
+            frame: () => structuredClone(this.framed),
             scenario: name => {
                 this.start(0, 28, true);
                 // Ordinary legal moves only; level one is already one approach step from its push.
@@ -188,19 +204,68 @@ export class CaissesScene extends Phaser.Scene {
         if (image.texture.key !== key) image.setTexture(key);
         image.setPosition(x, y).setDisplaySize(size, size * DRAWN_CRATE.h / DRAWN_CRATE.w).setVisible(true);
     }
+    /**
+     * Portrait: the 360×640 world scaled to fit and centred, as the former FIT canvas did. Landscape and desktop: the
+     * canvas is the whole play area; the HUD is a column on the left (16 px or more), the board fills the rest and the
+     * scenery runs across the whole width. Side control bands (landscape touch) stay clear of both.
+     */
+    private layout(): { wide: boolean; zoom: number; width: number; height: number; sides: number; hud: Area; board: Area; font: number } {
+        // A scene without a sized canvas (node checks) keeps the 360×640 world.
+        const scale = this.scale as Phaser.Scale.ScaleManager | undefined;
+        const width = scale && Number.isFinite(scale.width) ? scale.width : 360, height = scale && Number.isFinite(scale.height) ? scale.height : 640;
+        if (width <= height * 1.1) {
+            const zoom = Math.min(width / 360, height / 640);
+            return { wide: false, zoom, width, height, sides: 0, hud: { x: 6, y: 12, width: 348, height: 116 }, board: WORLD_BOARD, font: 14 };
+        }
+        const body = document.body;
+        const sides = body.classList.contains('side-controls') ? parseFloat(getComputedStyle(body).getPropertyValue('--side-band')) || 0 : 0;
+        const margin = 12, font = Math.max(16, Math.min(22, Math.round(height / 24)));
+        const hudWidth = Math.min(360, Math.max(220, (width - 2 * sides) * .28));
+        const hud = { x: sides + margin, y: margin, width: hudWidth, height: height - 2 * margin };
+        // The board's rim and ground slab stand out of its cells: as much room on the right as between HUD and board.
+        const left = hud.x + hud.width + margin * 2, right = width - sides - margin * 2;
+        // The ground slab under the board keeps the bottom eighth.
+        return { wide: true, zoom: 1, width, height, sides, hud, board: { x: left, y: margin, width: Math.max(1, right - left), height: (height - 2 * margin) * .87 }, font };
+    }
     private draw(): void {
         const g = this.graphics; if (!g) return;
+        const view = this.layout();
+        const camera = (this.cameras as Phaser.Cameras.Scene2D.CameraManager | undefined)?.main;
+        if (camera) {
+            if (camera.zoom !== view.zoom) camera.setZoom(view.zoom);
+            if (view.wide) camera.centerOn(view.width / 2, view.height / 2); else camera.centerOn(180, 320);
+        }
         this.hero.advance(0, this.session.paused || this.selecting, this.engine.status, this.engine.specialMs > 0);
         const b = this.engine.board, s = this.engine.state;
         const world = worldOf(this.engine.level), time = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : this.time.now / 1000;
         g.clear(); this.top?.clear();
-        const { unit, ox, oy } = workshopLayout(b);
+        // Landscape: the stone rim (0.3 cell) stands out of the cells; the area is inset so the rim stays on screen.
+        const inset = (a: Area): Area => { const u = Math.min(a.width / (b.width + .6), a.height / (b.height + .6)), r = Math.max(6, u * .3); return { x: a.x + r, y: a.y + r, width: a.width - 2 * r, height: a.height - 2 * r }; };
+        const area = view.wide ? inset(view.board) : view.board;
+        const { unit, ox, oy } = workshopLayout(b, area);
         let shown = 0; this.crateViews = [];
         const layer = this.scenery, sg = layer?.g;
-        if (layer && sg && layer.stale(b)) {
-            workshopScenery(sg, world, b); hudVeil(sg, world, 6, 12, 348, 116);
-            layer.commit();
+        const size = view.wide ? `${String(view.width)}x${String(view.height)}|${String(view.sides)}` : 'world';
+        if (this.sceneryKey.board !== b || this.sceneryKey.size !== size) this.sceneryKey = { board: b, size };
+        if (layer && sg && layer.stale(this.sceneryKey)) {
+            const h = view.hud;
+            if (view.wide) workshopScenery(sg, world, b, area, view.width, view.height); else workshopScenery(sg, world, b);
+            hudVeil(sg, world, h.x, h.y, h.width, h.height);
+            if (view.wide) layer.commit(view.width, view.height); else layer.commit(360, 640);
         }
+        const hud = this.hud, style = view.wide ? `${String(view.font)}|${String(view.hud.x)}|${String(view.hud.width)}` : 'world';
+        if (hud && this.hudStyle !== style) {
+            this.hudStyle = style;
+            if (view.wide) hud.setFontSize(view.font).setPosition(view.hud.x + 10, view.hud.y + 10).setWordWrapWidth(view.hud.width - 20);
+            else hud.setFontSize(14).setPosition(12, 20).setWordWrapWidth(null);
+        }
+        // Test hook: where the scene draws, in canvas pixels.
+        const z = view.zoom, wx = view.wide ? 0 : (view.width - 360 * z) / 2, wy = view.wide ? 0 : (view.height - 640 * z) / 2;
+        const toCanvas = (r: Area): Area => ({ x: wx + r.x * z, y: wy + r.y * z, width: r.width * z, height: r.height * z });
+        this.framed = {
+            zoom: z, world: view.wide ? { x: 0, y: 0, width: view.width, height: view.height } : { x: wx, y: wy, width: 360 * z, height: 640 * z },
+            hud: toCanvas(view.hud), board: toCanvas({ x: ox, y: oy, width: b.width * unit, height: b.height * unit }), cell: unit * z, hudFontPx: (view.wide ? view.font : 14) * z,
+        };
         const open = doorOpen(b, { player: s.player, boxes: s.boxes, colors: s.colors, filled: s.filled, broken: s.broken });
         for (let p=0; p<b.width*b.height; p++) {
             const x=ox+p%b.width*unit, y=oy+Math.floor(p/b.width)*unit, cx = x+unit/2;

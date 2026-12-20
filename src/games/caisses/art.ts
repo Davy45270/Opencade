@@ -3,15 +3,19 @@ import type { Board, Position } from '../../engines/caisses/rules';
 import { backdrop, floorTile, groundTile, iceTile, stoneBlock, type World } from '../universal/art';
 type G = Phaser.GameObjects.Graphics;
 /** Drawing shared by the scene and the catalogue thumbnail (one source, no drift). */
-export function workshopLayout(b: Board): { unit: number; ox: number; oy: number } {
-    // Full world width: the outer ring is walls, so its ground rim may run off the edge.
-    const unit = Math.min(360 / b.width, 470 / b.height);
-    return { unit, ox: (360 - b.width * unit) / 2, oy: 140 + (470 - b.height * unit) / 2 };
+export type Area = { x: number; y: number; width: number; height: number };
+/** Board area of the 360×640 world (portrait and thumbnail): under the 140 px HUD band, 470 px high, full width. */
+export const WORLD_BOARD: Area = { x: 0, y: 140, width: 360, height: 470 };
+export function workshopLayout(b: Board, area: Area = WORLD_BOARD): { unit: number; ox: number; oy: number } {
+    // Full area width: the outer ring is walls, so its ground rim may run off the edge.
+    const unit = Math.min(area.width / b.width, area.height / b.height);
+    return { unit, ox: area.x + (area.width - b.width * unit) / 2, oy: area.y + (area.height - b.height * unit) / 2 };
 }
 /** Sky, ground slab, walls, ice and floor: they never move within a workshop. */
-export function workshopScenery(g: G, world: World, b: Board): void {
-    const { unit, ox, oy } = workshopLayout(b);
-    backdrop(g, world, 360, 640);
+export function workshopScenery(g: G, world: World, b: Board, area: Area = WORLD_BOARD, width = 360, height = 640): void {
+    const { unit, ox, oy } = workshopLayout(b, area);
+    // Wider than the world (landscape): the 360 px backdrop side by side, each copy overlapping the hills of the last.
+    for (let t = 0; t < width; t += 360) { g.save(); g.translateCanvas(t, 0); backdrop(g, world, 360, height); g.restore(); }
     // The workshop stands on a ground slab: grass frame, soil underneath; walls, ice and floor never move.
     const rim = Math.max(6, unit * .3);
     for (let i = 0; i < b.width + 1; i++) groundTile(g, world, ox - rim + i * (b.width * unit + rim * 2) / (b.width + 1), oy + b.height * unit, (b.width * unit + rim * 2) / (b.width + 1), i);
@@ -63,4 +67,26 @@ export function paintCrate(ctx: CanvasRenderingContext2D, source: CanvasImageSou
     ctx.fillStyle = tone === 'red' ? 'rgba(210,40,32,.6)' : 'rgba(60,200,96,.55)';
     ctx.fillRect(0, 0, DRAWN_CRATE.w, DRAWN_CRATE.h);
     ctx.globalCompositeOperation = 'source-over';
+}
+/** Static scenery of the board, repainted only when its key changes, baked at the canvas size (360×640 in portrait). */
+export class WorkshopLayer {
+    readonly g: G;
+    private image: Phaser.GameObjects.Image;
+    private key: unknown = null;
+    constructor(private scene: Phaser.Scene) {
+        this.image = scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setDepth(-1);
+        this.g = scene.make.graphics({}, false);
+        scene.events.once('shutdown', () => { this.g.destroy(); });
+    }
+    /** True (and the brush cleared) when the scenery must be repainted for `key`. */
+    stale(key: unknown): boolean {
+        if (this.key === key) return false;
+        this.key = key; this.g.clear(); return true;
+    }
+    commit(width: number, height: number): void {
+        const texture = 'caisses-scenery';
+        this.image.setTexture('__DEFAULT');
+        if (this.scene.textures.exists(texture)) this.scene.textures.remove(texture);
+        this.g.generateTexture(texture, Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height))); this.image.setTexture(texture);
+    }
 }

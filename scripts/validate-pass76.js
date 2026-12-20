@@ -55,12 +55,18 @@ function matches(part, node) {
     if ([...part.matchAll(/\[([\w-]+)="([^"]+)"\]/g)].some(m => node[m[1]] !== m[2])) return false;
     return true;
 }
-function style(path, width) {
+// Every viewport of this check is a touch screen. A query matches only when ALL its conditions hold: the
+// landscape column of Dérapage (orientation: landscape, width >= 740px) must not leak into portrait layouts.
+function style(path, width, height = width * 2) {
     const result = {}, priority = {};
     css.walkRules(rule => {
         for (let parent = rule.parent; parent; parent = parent.parent) {
             if (parent.type !== 'atrule' || parent.name !== 'media') continue;
             const enabled = parent.params.split(',').some(query => {
+                if (query.includes('orientation: landscape') && !(width > height)) return false;
+                if (query.includes('orientation: portrait') && width > height) return false;
+                const atLeast = query.match(/width >= (\d+)px/);
+                if (atLeast && width < Number(atLeast[1])) return false;
                 if (query.includes('pointer: coarse')) return true;
                 const limit = query.match(/(?:width < |max-width:\s*)(\d+)px/);
                 if (limit) return query.includes('width <') ? width < Number(limit[1]) : width <= Number(limit[1]);
@@ -100,12 +106,12 @@ for (const [width, height] of [[360, 640], [390, 844], [390, 600]]) for (const g
         menu: (spec.includes('compactMenu: true') && width < compactBreakpoint) || spec.includes('setting: true'),
     }));
     const path = [node('body', '', ['playing', 'touch', game]), node('main'), node('section', 'play'), node('div', 'touch-controls')];
-    const row = style(path, width), gap = parseFloat(row.gap);
+    const row = style(path, width, height), gap = parseFloat(row.gap);
     const slots = ['left', 'center', 'right'].map(placement => {
         const slotPath = [...path, node('div', '', ['touch-slot', placement])];
-        const slot = style(slotPath, width), sizes = buttons.filter(b => b.placement === placement && !b.menu).map(b => {
+        const slot = style(slotPath, width, height), sizes = buttons.filter(b => b.placement === placement && !b.menu).map(b => {
             const button = node('button', b.id); button['aria-label'] = b.label;
-            const s = style([...slotPath, button], width);
+            const s = style([...slotPath, button], width, height);
             const w = Math.max(parseFloat(s.width), parseFloat(s['min-width'] ?? b.size));
             const h = Math.max(parseFloat(s.height), parseFloat(s['min-height'] ?? b.size));
             assert.ok(w >= 56 && h >= 56, `${b.id}: target ${w}x${h}`);
@@ -126,6 +132,33 @@ for (const [width, height] of [[360, 640], [390, 844], [390, 600]]) for (const g
     assert.ok(rowHeight <= (game === 'derapage' ? 156 : 64), `${game}: row too tall`);
     assert.ok(height - 44 - rowHeight > 0);
     console.log(`${game} ${width}x${height}: controls ${used}/${width - 32}px, row ${rowHeight}px, menu: ${buttons.filter(b => b.menu).map(b => b.id).join(',') || '—'}`);
+}
+// Dérapage on a landscape phone: the row becomes a 92 px column on the right, under the pause button. Every
+// control keeps its target, the column holds them side by side within its width, and the stack fits between the
+// 56 px reserved for the pause button and the bottom padding.
+for (const [width, height] of [[844, 390], [740, 360]]) {
+    const path = [node('body', '', ['playing', 'touch', 'derapage']), node('main'), node('section', 'play'), node('div', 'touch-controls')];
+    const column = style(path, width, height);
+    assert.equal(column['flex-direction'], 'column', `derapage ${width}x${height}: controls in a column`);
+    const columnWidth = parseFloat(column.width), top = parseFloat(column.padding.split(/\s+/)[0]);
+    const source = readFileSync('src/games/derapage/scene.ts', 'utf8');
+    const declaration = source.match(/export const derapageButtons[^=]*= \[([\s\S]*?)\n\];/)[1];
+    const specs = [...declaration.matchAll(/\{([^}]+)\}/g)].map(([, spec]) => spec).filter(spec => !spec.includes('setting: true'));
+    const slots = ['left', 'center', 'right'].map(placement => {
+        const slotPath = [...path, node('div', '', ['touch-slot', placement])], slot = style(slotPath, width, height);
+        assert.ok(slot['flex-direction'].startsWith('column'), `derapage ${width}x${height}: ${placement} slot stacks vertically`);
+        const sizes = specs.filter(spec => spec.includes(`placement: '${placement}'`)).map(spec => {
+            const button = node('button', spec.match(/id: '([^']+)'/)[1]), b = style([...slotPath, button], width, height);
+            const w = Math.max(parseFloat(b.width), parseFloat(b['min-width'])), h = Math.max(parseFloat(b.height), parseFloat(b['min-height']));
+            assert.ok(w >= 56 && h >= 56, `${button.id} ${width}x${height}: target ${w}x${h}`);
+            return [w, h];
+        });
+        return sizes.length ? [Math.max(...sizes.map(z => z[0])), sizes.reduce((n, z) => n + z[1], 0) + (sizes.length - 1) * parseFloat(slot.gap)] : [0, 0];
+    });
+    const stack = slots.reduce((n, z) => n + z[1], 0) + (slots.length - 1) * parseFloat(column.gap);
+    assert.ok(Math.max(...slots.map(z => z[0])) <= columnWidth, `derapage ${width}x${height}: horizontal overflow of the column`);
+    assert.ok(stack <= height - top - 4, `derapage ${width}x${height}: vertical overflow, ${stack} > ${height - top - 4}`);
+    console.log(`derapage ${width}x${height}: column ${columnWidth}px, controls ${stack}/${height - top - 4}px`);
 }
 console.log('CDP sequencing and 18 declared mobile layouts passed (no browser; text metrics/safe areas are not simulated).');
 

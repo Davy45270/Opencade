@@ -803,14 +803,28 @@ chevauchement du canevas.
 
 **Exception Dérapage :** une zone de commandes de **156 px** au plus, sous le canevas : gros bouton Dérapage (≥ 88 px) et bouton Bonus (≥ 56 px) au-dessus, à droite ; joystick absolu 360° au pouce sur toute la zone de jeu, anneau et cap visé visibles. Les commandes ne recouvrent jamais la piste devant le kart (M02).
 
-**Hauteur logique :** FIT 360×640 centré conservé. Les scènes positionnent
+**Hauteur logique :** en portrait, FIT 360×640 centré conservé. Les scènes positionnent
 terrain, HUD et zones de glisser dans ce repère ; adapter la hauteur demanderait
 de reprendre ces conventions propres aux jeux. Aucun moteur n'est modifié.
 Essaim et Orbite arrondissent les coordonnées tactiles au pixel logique pour
 absorber la perte de précision des événements navigateur avec le FIT fractionnaire
 (écart maximal de 0,5 pixel logique). Les coordonnées souris restent continues.
-Le bureau conserve ses contrôles et sa mise en page ; seul le socle mobile
+Le bureau conserve ses contrôles ; seul le socle mobile
 masque les informations secondaires derrière le menu.
+
+**Tout l'écran en paysage et au bureau (décision du 19/12) :** en paysage comme
+sur ordinateur, chaque jeu occupe tout l'écran : aucune bande vide de part et
+d'autre du jeu, zone de jeu ≥ 85 % de la hauteur en paysage, textes ≥ 16 px CSS,
+cibles ≥ 44 px. Le portrait ne change pas. Les jeux passent un à un :
+
+- **Caisses** (`resize: true`) : canevas Phaser RESIZE dans la mise en page
+  ordinaire. En portrait, la scène cadre son monde 360×640 exactement comme le
+  FIT (zoom de caméra, monde centré). En paysage tactile, le canevas passe sous
+  les bandes latérales de commandes et le décor court sur toute la largeur ; le
+  HUD est une colonne à gauche (16 à 22 px), le plateau occupe le reste, hors des
+  bandes. Au bureau, le jeu prend toute la page comme Dérapage : barre du haut,
+  canevas, puis Niveaux/Recommencer et l'aide clavier ; le statut n'est plus
+  affiché que dans le HUD (il reste lu par les lecteurs d'écran).
 
 Les crochets des huit scènes exposent `usefulArea()` en coordonnées logiques
 (boîte conservative : tout le canevas), et `hudText()` pour contrôler la

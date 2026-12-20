@@ -32,6 +32,9 @@ export interface GameDefinition {
     /** With `fill`: the canvas holds the screen's physical pixels (CSS size × devicePixelRatio, zoom 1/DPR); the scene
      * reads the ratio from `scale.zoom`. Without it a full-screen canvas has the CSS size and the browser stretches it. */
     deviceResolution?: boolean;
+    /** Without `fill`: a canvas at the play area's size (Phaser RESIZE) inside the ordinary layout (gutters, side
+     * bands, desktop page); the scene frames its own 360×640 world in portrait and uses the whole width otherwise. */
+    resize?: boolean;
 }
 /** Catalogue card of a game served by its own site (`href`, relative to the catalogue), without its scene. */
 export interface CatalogueLink {

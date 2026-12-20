@@ -189,6 +189,8 @@ return [
         assert.equal(brief.fallback,false);
         const healthy=new Cadence(); for(let i=0;i<600;i++) healthy.add(1000/60);
         assert.equal(healthy.fallback,false);
+        const pinned=new Cadence(false); for(let i=0;i<20;i++) pinned.add(250);
+        assert.equal(pinned.fallback,false,'test pages may pin the chosen view'); assert.ok(pinned.fps<30 && pinned.elapsed===5000);
     }},
     { name:'commandes écran : haut garde le cap, droite relative, zone morte et intensité', run() {
         for(const angle of [-2,0,1,Math.PI]) {

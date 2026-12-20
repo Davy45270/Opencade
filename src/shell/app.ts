@@ -109,7 +109,7 @@ export function startApp({ games, links = [], order = games.map(entry => entry.i
             type: Phaser.AUTO, parent: 'game', width: 360, height: 640,
             backgroundColor: '#101827', scene: [scene],
             // A full-screen game draws at the play area's size; the others keep their 360×640 world scaled to fit.
-            scale: native ? { mode: Phaser.Scale.NONE, zoom: 1 / ratio() } : definition.fill ? { mode: Phaser.Scale.RESIZE } : { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+            scale: native ? { mode: Phaser.Scale.NONE, zoom: 1 / ratio() } : definition.fill || definition.resize ? { mode: Phaser.Scale.RESIZE } : { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
             // Phaser 4.2.1 drops parts of sprites when one WebGL batch mixes several textures (Dérapage karts, Briqueterie
             // flames). One texture per batch is what Phaser already does on iOS and Android (autoMobileTextures).
             render: { antialias: true, maxTextures: 1 }, input: { activePointers: 2 },
