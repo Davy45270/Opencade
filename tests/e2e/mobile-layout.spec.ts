@@ -11,7 +11,10 @@ for (const viewport of windows) for (const id of ids) {
         if (id === 'ferraille') await readyArt(page);
         if (id === 'petits-pompiers') { await page.locator('#level-list button').first().tap(); await page.locator('#pompiers-detente').tap(); }
         if (id !== 'bubble' && id !== 'caisses' && id !== 'devisso' && id !== 'demineur' && id !== 'busfolie') await page.locator('#resume').tap();
-        await expect.poll(() => page.evaluate(id => window.__ARCADE_TEST__?.games[id]?.hudText(), id)).toMatch(/SCORE|pts/);
+        if (id === 'derapage') {
+            await expect(page.locator('.meadow-hud')).toBeVisible();
+            await expect(page.locator('.meadow-hud')).toHaveText(/^[1-5](er|e)Tour [1-3]\/3\d\d:\d\d\.\d\d$/);
+        } else await expect.poll(() => page.evaluate(id => window.__ARCADE_TEST__?.games[id]?.hudText(), id)).toMatch(/SCORE|pts/);
         const measure = () => page.evaluate(id => {
             const box = (element: Element) => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
             const required = (selector: string) => { const e = document.querySelector(selector); if (!e) throw new Error(selector); return e; };
@@ -38,7 +41,10 @@ for (const viewport of windows) for (const id of ids) {
         }, id);
         const before = await measure();
         // M04: two HUD items (or a HUD item and a bar button) side by side keep at least 6 px between them.
-        const hud = await page.evaluate(() => Array.from(document.querySelectorAll('#hud .hud-item, #topbar button')).filter(e => e.getBoundingClientRect().width > 0).map(e => { const r = e.getBoundingClientRect(); return { text: e.textContent, left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }));
+        const hud = await page.evaluate(() => Array.from(document.querySelectorAll('#hud .hud-item, .meadow-hud span, #topbar button')).filter(e => e.getBoundingClientRect().width > 0).map(e => {
+            const r = e.getBoundingClientRect();
+            return { text: e.textContent, left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+        }));
         const overlaps = hud.flatMap((a, i) => hud.slice(i + 1).filter(b => a.left < b.right + 6 && b.left < a.right + 6 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5).map(b => `${a.text} × ${b.text}`));
         expect(overlaps, `${id} HUD`).toEqual([]);
         await page.touchscreen.tap(before.canvas.x + before.canvas.width / 2, before.canvas.y + 80);
@@ -65,14 +71,23 @@ for (const viewport of windows) for (const id of ids) {
                 expect(button.scrollWidth, `M02b ${button.id} largeur`).toBeLessThanOrEqual(button.clientWidth);
                 expect(button.scrollHeight, `M02b ${button.id} hauteur`).toBeLessThanOrEqual(button.clientHeight);
             }
-            if (m.buttons.length) expect([...new Set(m.buttons.map(button => button.fontSize))], 'M02b police commune').toEqual(['16px']);
+            if (m.buttons.length) expect([...new Set(m.buttons.map(button => button.fontSize))], 'M02b police commune').toEqual([id === 'derapage' ? '14px' : '16px']);
             for (const target of m.targets) { expect(target.width).toBeGreaterThanOrEqual(44); expect(target.height).toBeGreaterThanOrEqual(44); }
             for (const c of m.controls) {
                 expect(c.receivesPointer, c.id).toBe(true);
                 expect(c.width, c.id).toBeGreaterThanOrEqual(c.id === 'joystick' ? 120 : 56);
                 expect(c.height, c.id).toBeGreaterThanOrEqual(c.id === 'joystick' ? 120 : 56);
-                expect(c.x).toBeGreaterThanOrEqual(16); expect(c.x + c.width).toBeLessThanOrEqual(viewport.width - 16 + 1);
-                expect(c.y >= m.useful.y + m.useful.height || c.y + c.height <= m.useful.y || c.x >= m.useful.x + m.useful.width || c.x + c.width <= m.useful.x, c.id).toBe(true);
+                if (id === 'derapage') {
+                    const size = c.id === 'derapage-drift' ? 88 : 56;
+                    expect([c.width, c.height]).toEqual([size, size]);
+                    expect(c.x).toBeGreaterThanOrEqual(m.canvas.x + m.canvas.width / 2);
+                    expect(c.x + c.width).toBeLessThanOrEqual(viewport.width - 6);
+                    expect(c.y).toBeGreaterThanOrEqual(m.canvas.y + m.canvas.height - 156);
+                    expect(c.y + c.height).toBeLessThanOrEqual(viewport.height - 6);
+                } else {
+                    expect(c.x).toBeGreaterThanOrEqual(16); expect(c.x + c.width).toBeLessThanOrEqual(viewport.width - 16 + 1);
+                    expect(c.y >= m.useful.y + m.useful.height || c.y + c.height <= m.useful.y || c.x >= m.useful.x + m.useful.width || c.x + c.width <= m.useful.x, c.id).toBe(true);
+                }
             }
             expect(m.scroll).toBeLessThanOrEqual(viewport.height + 1);
         }
@@ -98,6 +113,10 @@ for (const viewport of windows) for (const id of ids) {
         await expect(page.locator('#restart')).toBeVisible();
         await expect(page.locator('#game-help')).toBeVisible();
         await expect(page.locator('#status')).toBeVisible();
+        if (id === 'derapage') {
+            await expect(page.locator('#status')).toContainText(/Score \d+/);
+            await expect(page.locator('#game-menu .meadow-summary')).toBeVisible();
+        }
         if (id === 'bubble') {
             const canvas = await page.locator('#game canvas').boundingBox();
             if (!canvas) throw new Error('Canevas absent');

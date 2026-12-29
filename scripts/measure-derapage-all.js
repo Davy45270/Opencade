@@ -29,7 +29,7 @@ export async function measureAll() {
         useSceneModule(await import(startingModule('src/games/derapage/scene.ts')));
     }
     for(let level=0;level<30;level++) {
-        const h=await mount('derapage','dragon',false);h.session.send('start');h.engine.loadLevel(level,28);h.frame();
+        const h=await mount('derapage','dragon',false);h.session.send('start');h.scene.view3d=false;h.engine.loadLevel(level,28);h.frame();
         const row={level:level+1,name:h.engine.track.circuit.name,top:0,view3d:0,topMean:0,view3dMean:0,topIndex:0,view3dIndex:0};
         for(const [key,value] of [['top',false],['view3d',true]]) {
             h.scene.view3d=value;

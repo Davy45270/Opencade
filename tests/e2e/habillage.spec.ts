@@ -1,3 +1,4 @@
+import { preferTop } from './derapage-view';
 import { test, expect } from './fixture';
 import type {} from '../../src/games/derapage/scene';
 import { ids } from '../../src/characters/model';
@@ -9,6 +10,7 @@ for (const [index, id] of ids.entries()) {
             localStorage.setItem('arcade-lab:character:v1', id);
             localStorage.setItem('arcade-lab:sound:v1', 'off');
         }, id);
+        await preferTop(page);
         await page.goto('/?test=1#/derapage');
         await page.locator('#resume').click();
         await page.evaluate(() => { window.__DERAPAGE_TEST__?.loadLevel(0, 28); });

@@ -30,6 +30,7 @@ class Element extends EventTarget {
     get textContent() { return this._text; }
     set textContent(value) { this.textWrites++; this._text = value; }
     getContext() { return null; }
+    after(sibling) { this.nextElementSibling = sibling; }
     setAttribute(k, v) { this.attrs[k] = String(v); } getAttribute(k) { return this.attrs[k] ?? null; } removeAttribute(k) { Reflect.deleteProperty(this.attrs, k); } setPointerCapture() {} remove() {} closest() { return null; }
     getBoundingClientRect() {
         const font=Number.parseFloat(this.style.fontSize);
@@ -135,6 +136,8 @@ const mobileFrameBudget=3251;
 export async function sceneFingerRun(level, mode='play', period=150, initialSeed=72, frameLimit=mobileFrameBudget, graphicsCalls=graphicsProfile.after[level].top, presentationFps, collisionProbe=false) {
     assert(Number.isInteger(frameLimit) && frameLimit>0 && frameLimit<=mobileFrameBudget,'mobile replay frame budget: 1 to 3251');
     const h=await mount('derapage','dragon',false),{scene,engine}=h;
+    // This replay sends absolute world headings and uses the top-view Graphics budget.
+    scene.view3d=false;
     engine.loadLevel(level,28);h.session.send('start');scene.draw=()=>{};
     const diagnostics=[];
     for(const k of engine.karts) collisionCounts.set(k,{kart:0,rail:0});
@@ -280,11 +283,14 @@ export async function mobileSceneChecks() {
     }
     return bambooMs;
 }
+export function checkVolcanoTime(result,bambooMs) {
+    assert(result.raceMs<1.5*bambooMs,'volcano under 1.5 times reference bamboo');
+}
 export async function volcanoCollisionChecks(bambooMs) {
     for(const [fps,probe] of [[12,false],[20,false],[12,true]]) {
         const result=await sceneFingerRun(26,'play',150,72,mobileFrameBudget,400,fps,probe);
         assert.equal(result.laps,3,'volcano completes at adverse presentation cadence');
-        assert(result.raceMs<1.5*bambooMs,'volcano under 1.5 times reference bamboo');
+        checkVolcanoTime(result,bambooMs);
         if(!probe) assert(result.hits<=150,'volcano at most 150 collisions');
         assert(result.off<.15,'volcano off road below 15 percent');
         assert(result.maxStopMs<500,'volcano no half-second stop');
@@ -296,6 +302,29 @@ export async function volcanoCollisionChecks(bambooMs) {
         }
         console.log('Volcano collision oracle',JSON.stringify(result));
     }
+}
+// Same start, thumb offsets and manual time slices as the rear-view mobile race.
+async function rearRace() {
+    const h=await mount('derapage','dragon',false);
+    try {
+        h.session.send('start');
+        const hook=globalThis.window.__DERAPAGE_TEST__;
+        hook.loadLevel(0,28);
+        hook.advance(0);
+        const area=elements.get('#game'), canvas=h.scene.game.canvas;
+        const touch=(type,x,y)=>emit(area,type,{target:canvas,pointerType:'touch',pointerId:1,clientX:x,clientY:y});
+        touch('pointerdown',180,448);
+        for(let i=0;i<600 && h.engine.status==='playing';i++) {
+            const camera=hook.view();
+            assert.equal(camera.active,'3d');
+            const angle=racingHeading(hook.read())-camera.heading-Math.PI/2;
+            touch('pointermove',180+60*Math.cos(angle),448+60*Math.sin(angle));
+            h.calls.length=0;
+            hook.advance(250);
+        }
+        touch('pointerup',180,448);
+        assert.equal(hook.read().timing.lapTimesMs.length,3,'three laps from the grid by thumb in rear view');
+    } finally { h.cleanup(); }
 }
 async function renderingChecks() {
     const h=await mount('derapage','dragon'),{scene,engine}=h;
@@ -309,6 +338,13 @@ async function renderingChecks() {
         assert.equal(preview.read().frames,32);
         assert.notEqual(preview.read().karts[0].x,initial.karts[0].x,'mouvement en moins de 600 ms');
         engine.loadLevel(14,28);
+        h.frame();
+        assert(scene.active3d, 'rear view by default');
+        const rear=h.images.find(i=>i.placements.setVisible?.[0] && i.texture.key.includes('-rear-dragon-'));
+        const [x,y]=rear.placements.setPosition;
+        assert.equal(x,180);
+        assert(Math.abs(y+rear.placements.setDisplaySize[1]/2-(212+7*220/6))<1e-6,'rear kart rests on projected ground');
+        scene.view3d=false;
         for(const [fixed,y] of [[false,466],[true,368]]) {
             scene.cameraFixed=fixed; h.frame();
             assert(h.calls.some(([op,x,cy])=>op==='translateCanvas' && x===180 && cy===y),
@@ -423,7 +459,9 @@ async function renderingChecks() {
         engine.step(1000/60); render(2000);
         assert(!notice(),'annonce terminée après 2000 ms');
         engine.loadLevel(14,28);scene.recordedLaps=0;
+        scene.previousFrame=9750;
         scene.update(10000,1234);
+        assert.equal(engine.frames,15);
         const { formatTime }=await import('../src/games/derapage/scene.ts');
         assert.equal(scene.hud.children[0].textContent,`TOUR ${formatTime(engine.snapshot(false).timing.currentLapMs)}`,'large clock advances with real simulation');
         const k=engine.karts[0],p=engine.track.points[10];
@@ -442,6 +480,7 @@ async function renderingChecks() {
 }
 if(!process.argv.includes('--harness-only') && !process.argv.includes('--measure-only')) {
     await renderingChecks();
+    await rearRace();
     const h=await mount('derapage','dragon',false);
     try {
         h.session.send('start');

@@ -200,8 +200,9 @@ void test('stepped finger regressions without a browser', async t => {
                 assert.ok(typeof proof.fingerReceived === 'function');
                 assert.equal(proof.fingerReceived(selector, before, accepted, target), true, selector);
                 assert.equal(proof.fingerReceived(selector, before, rejected, target), false, selector);
-                assert.equal(proof.fingerReceived('#example-special', { specialUses: 0 }, { specialUses: 1 }), true);
-                assert.equal(proof.fingerReceived('#example-special', { specialUses: 0 }, { specialUses: 0 }), false);
+                const special = (count: number) => proof === derapageProof ? { fingerInput: { special: count } } : { specialUses: count };
+                assert.equal(proof.fingerReceived('#example-special', special(1), special(2)), true);
+                assert.equal(proof.fingerReceived('#example-special', special(1), special(1)), false);
             }
             assert.equal(caissesProof.fingerReceived('#caisses-special', {}, { fingerInput: { pulling: true } }), true);
             // Caisses: the swipe's landing is received once, then only a move proves the gesture.

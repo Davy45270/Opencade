@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, openSync, closeSync } from 'node:fs';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { Engine } from '../src/engines/derapage/engine';
 import { nearest } from '../src/engines/derapage/track';
-import { clipNear, decodeDistance, encodeDistance, GROUND_FRAGMENT, groundField, SDF_RANGE } from '../src/games/derapage/ground3d';
+import { clipNear, decodeDistance, encodeDistance, GROUND_FRAGMENT, groundField, meadowMaterials, SDF_RANGE } from '../src/games/derapage/ground3d';
 import { BEHIND, groundPolygon, projectPoint, setCameraHeight, CAMERA_HEIGHT } from '../src/games/derapage/view3d';
 
 describe('sol 3D par champ de distance', () => {
@@ -77,4 +81,400 @@ describe('sol 3D : tunnel et relief transmis au shader', () => {
         // The relief is applied before the road is laid: the asphalt keeps its own tint.
         expect(GROUND_FRAGMENT.indexOf('ground *= 1.')).toBeLessThan(GROUND_FRAGMENT.indexOf('vec3 road ='));
     });
+});
+
+const hasConvert=spawnSync('convert',['-version'],{stdio:'ignore'}).status===0;
+if(!hasConvert) process.stderr.write('Saut des deux tests de pixels WebP — convert indisponible.\n');
+it.skipIf(!hasConvert)('échantillonne les couleurs peintes après le retournement vertical de Phaser', () => {
+    const file = 'public/derapage/lot1/piste';
+    const { frames, meta } = JSON.parse(readFileSync(file + '.json', 'utf8')) as {
+        frames: Record<string, { frame: { x:number; y:number; w:number; h:number } }>;
+        meta: { size: { w:number; h:number } };
+    };
+    const { w:width, h:height } = meta.size;
+    const rgba = execFileSync('convert', [file + '.webp', '-depth', '8', 'rgba:-'],
+        { maxBuffer: width * height * 5, stdio: ['ignore','pipe','pipe'] });
+    expect(rgba.length).toBe(width * height * 4);
+    const materials = meadowMaterials(name => {
+        const cut = frames[name]?.frame;
+        if (!cut) throw new Error(name);
+        return { cutX:cut.x, cutY:cut.y, cutWidth:cut.w, cutHeight:cut.h, source:{width,height} };
+    });
+    // At either end of a repeat, the painted asphalt must still read as violet.
+    const [u,v,du,dv]=materials.uAsphalt;
+    const x0=Math.round(u*width-.5),x1=Math.round((u+du)*width-.5);
+    const y0=Math.round((1-v)*height-.5),y1=Math.round((1-v-dv)*height-.5);
+    let minBlue=255;
+    for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) {
+        if(x!==x0 && x!==x1 && y!==y0 && y!==y1) continue;
+        const i=(y*width+x)*4;
+        minBlue=Math.min(minBlue,rgba.readUInt8(i+2)-rgba.readUInt8(i+1));
+    }
+    expect(minBlue).toBeGreaterThan(25);
+    // Mirror atlas() and the linear filter, spanning negative and positive repeats.
+    const fract = (x:number) => x - Math.floor(x);
+    const mean = ([u,v,du,dv]: typeof materials.uGrass) => {
+        const w = Math.round(Math.abs(du)*width)+1, h = Math.round(Math.abs(dv)*height)+1;
+        const sums = new Float64Array(4);
+        for (let j=0;j<h;j++) for (let i=0;i<w;i++) {
+            const x = (u + fract(-1+(i+.5)/w)*du)*width - .5;
+            const y = (1 - (v + fract(2+(j+.5)/h)*dv))*height - .5;
+            for (let dy=0;dy<2;dy++) for (let dx=0;dx<2;dx++) {
+                const weight = (dx ? fract(x) : 1-fract(x)) * (dy ? fract(y) : 1-fract(y));
+                const offset = ((Math.floor(y)+dy)*width+Math.floor(x)+dx)*4;
+                const alpha = rgba.readUInt8(offset+3);
+                for (let c=0;c<3;c++)
+                    sums[c] = (sums[c] ?? 0) + weight * rgba.readUInt8(offset+c) * alpha/255;
+                sums[3] = (sums[3] ?? 0) + weight * alpha;
+            }
+        }
+        return Array.from(sums, sum => Math.round(sum/(w*h)));
+    };
+    expect([mean(materials.uAsphalt),mean(materials.uGrass),mean(materials.uStripe)])
+        .toEqual([[68,62,115,255],[99,159,14,255],[241,146,146,255]]);
+});
+
+it('R02 rejects black ground, even with no stair steps',async()=>{
+    const {measureGround}=await import('./derapage-pixels');
+    const width=1170,height=2532;
+    const data=new Uint8ClampedArray(width*height*4);
+    for(let i=3;i<data.length;i+=4) data[i]=255;
+    const m=await measureGround({width,height,data,canvas:{width,height,cssWidth:390,cssHeight:844}});
+    expect(m).toMatchObject({rows:0,edges:0,roadDeviation:0,lowerFilled:0});
+});
+
+it('every shipped page has a verified digest',async()=>{
+    const {hashes}=await import('../src/games/derapage/painting-hashes');
+    const {createHash}=await import('node:crypto');
+    for(const [file,expected] of Object.entries(hashes))
+        expect(createHash('sha256').update(readFileSync('public/derapage/'+file)).digest('hex'),file).toBe(expected);
+});
+
+it.skipIf(!hasConvert)('actual road and verge pixels contrast by at least 70 luma levels in each kit',async()=>{
+    const {kits,MeadowAtlas}=await import('../src/games/derapage/meadow-atlas');
+    const {contrastLift}=await import('../src/games/derapage/ground3d');
+    for(const kit of new Set(kits)) {
+        const path='public/derapage/'+kit+'/';
+        const palette=kit==='lot1' ? new MeadowAtlas({} as never,'panda').palette :
+            (JSON.parse(readFileSync(path+'ancres.json','utf8')) as {moyennes:import('../src/games/derapage/meadow-atlas').Palette}).moyennes;
+        const {frames,meta}=JSON.parse(readFileSync(path+'piste.json','utf8')) as {
+            frames:Record<string,{frame:{x:number;y:number;w:number;h:number}}>;meta:{size:{w:number;h:number}};
+        };
+        const {w,h}=meta.size;
+        const pixels=execFileSync('convert',[path+'piste.webp','-depth','8','rgb:-'],{maxBuffer:w*h*4,stdio:['ignore','pipe','pipe']});
+        const lift=contrastLift(palette);
+        function luma(name:keyof typeof palette,offset=0):number {
+            const rect=frames[name]?.frame;
+            if(!rect) throw new Error(name);
+            const sums=[0,0,0];
+            let brightness=0;
+            for(let y=rect.y;y<rect.y+rect.h;y++) for(let x=rect.x;x<rect.x+rect.w;x++) {
+                const index=3*(y*w+x);
+                for(let c=0;c<3;c++) {
+                    const value=pixels.readUInt8(index+c);
+                    sums[c]=(sums[c] ?? 0)+value;
+                    brightness+=Math.min(255,value+255*offset)*([.2126,.7152,.0722][c] ?? 0);
+                }
+            }
+            const n=rect.w*rect.h;
+            for(const [c,sum] of sums.entries()) expect(Math.abs(sum/n-(palette[name][c] ?? 0)),kit+name).toBeLessThan(1);
+            return brightness/n;
+        }
+        const road=luma('bitume',lift[0]),ground=luma('herbe',lift[1]);
+        expect(Math.abs(road-ground),kit).toBeGreaterThanOrEqual(70);
+        const stripe=luma('vibreur');
+        expect(stripe+(255-stripe)*(lift[2] ?? 0)-road,kit).toBeGreaterThan(30);
+    }
+},20000);
+
+it('all painted boost disks point along their own track and use the physical radius',async()=>{
+    const {padUniforms}=await import('../src/games/derapage/ground3d');
+    for(let level=0;level<30;level++) {
+        const t=new Engine(level).track, pads=padUniforms(t);
+        for(const [i,b] of t.boosts.entries()) {
+            const [x,y,tx=0,ty=0]=pads['uPad'+String(i)] ?? [];
+            expect([x,y]).toEqual([b.x,b.y]);
+            expect(Math.hypot(tx,ty)*b.radius).toBeCloseTo(1);
+            const next=t.points[(b.index+1)%96];
+            if(!next) throw new Error('point');
+            expect(Math.atan2(ty,tx)).toBeCloseTo(Math.atan2(next.y-b.y,next.x-b.x));
+            expect(GROUND_FRAGMENT).toContain('padColor(color,w,uPad'+String(i)+')');
+        }
+    }
+});
+
+it('painted hazards, bridges, slalom, berms and quays keep world coordinates',async()=>{
+    const {draw3d}=await import('../src/games/derapage/view3d');
+    const {kartFootprint}=await import('../src/engines/derapage/track');
+    const {harbours}=await import('../src/games/derapage/landscape');
+    const {required}=await import('../src/engines/derapage/access');
+    type Point={x:number;y:number};
+    function check(e:Engine,target:Point,ink:number) {
+        const snapshot=e.snapshot(),camera=required(snapshot.karts[0]);
+        Object.assign(camera,{x:target.x-24,y:target.y,angle:0});
+        const expected=required(projectPoint(target,camera) ?? undefined);
+        const vertices:Point[]=[];
+        let color=0;
+        const graphics=new Proxy({}, {get:(_,key)=>(...args:unknown[])=>{
+            if(key==='fillStyle' || key==='lineStyle') color=Number(args[key==='fillStyle' ? 0 : 1]);
+            if(color!==ink) return;
+            if(key==='fillPoints') vertices.push(...args[0] as Point[]);
+            if(key==='lineBetween') vertices.push({x:Number(args[0]),y:Number(args[1])});
+        }});
+        draw3d(graphics as never,snapshot,()=>{},undefined,undefined,undefined,undefined,true,undefined,360,0,0,true,true);
+        expect(vertices.some(v=>Math.hypot(v.x-expected.x,v.y-expected.y)<1e-5),e.track.circuit.name+' '+ink.toString(16)).toBe(true);
+    }
+    for(const level of [4,17,19,26,28,29]) {
+        const e=new Engine(level),t=e.track;
+        for(const [kind,color] of [['ramp',level===26 ? 0x482733 : 0x73371e],['gap',0x211b2b]] as const) {
+            for(const i of kind==='ramp' ? t.circuit.jumps : t.circuit[kind] ?? []) {
+                const f=kartFootprint(t,i,kind);
+                check(e,{x:f.a.x+f.nx*f.half,y:f.a.y+f.ny*f.half},color);
+            }
+        }
+        for(const gate of t.slalom) check(e,{x:gate.x-gate.nx*gate.half,y:gate.y-gate.ny*gate.half},t.slalom.indexOf(gate)%2 ? 0x3285e8 : 0xe64049);
+        for(const {a,b} of t.bermEdges) {
+            const len=Math.hypot(b.x-a.x,b.y-a.y);
+            check(e,{x:a.x+(b.y-a.y)/len,y:a.y-(b.x-a.x)/len},0xffe6a1);
+        }
+        for(const p of harbours(t)) check(e,{x:p.x-6.5,y:p.y-4.5},0x218abb);
+        if(level===17 || level===19 || level===26) {
+            const f=kartFootprint(t,level===17 ? 27 : level===19 ? 78 : 49,'ramp');
+            check(e,{x:f.a.x-f.nx*f.half,y:f.a.y-f.ny*f.half},0x845934);
+        }
+        if(level===17) {
+            const a=required(t.points[65]),b=required(t.points[79]),angle=Math.atan2(b.y-a.y,b.x-a.x);
+            check(e,{x:a.x-2*Math.sin(angle),y:a.y+2*Math.cos(angle)},0xd0a267);
+        }
+    }
+});
+
+it('painted mark texture preserves tunnel entrances and elevation',()=>{
+    for(const level of [4,16,19,28,29]) {
+        const t=new Engine(level).track,field=groundField(t,512,true),size=field.markSize;
+        const channel=(i:number,c:number)=>{
+            const p=t.points[i];
+            if(!p) throw new Error('point');
+            const x=Math.floor((p.x-field.x)*size/field.extent),y=Math.floor((p.y-field.y)*size/field.extent);
+            return field.mark[(y*size+x)*4+c] ?? -1;
+        };
+        for(const section of t.circuit.tunnel) {
+            const start=Math.floor(section*96/t.circuit.controls.length);
+            expect(channel(start+3,0)).toBe(255);
+            expect(channel(start+40,0)).toBe(0);
+        }
+        expect(channel(25,2)).toBe(0);
+        if(t.circuit.elevation.length) expect(channel(t.heights.indexOf(Math.max(...t.heights)),1)-
+            channel(t.heights.indexOf(Math.min(...t.heights)),1)).toBeGreaterThan(150);
+    }
+    const painted=GROUND_FRAGMENT.split('if (uFinish.z')[1]?.split('return;')[0] ?? '';
+    expect(painted).toContain('TUNNEL');
+    expect(painted).toContain('mark.g');
+    expect(painted).not.toContain('mark.b');
+    expect(painted).toContain('uSurface');
+    expect(painted).toContain('uChecks');
+});
+
+it('R02 distinguishes a continuous painted kerb from a stepped one',async()=>{
+    const {measureGround}=await import('./derapage-pixels');
+    const width=1080,height=1920,canvas={width,height,cssWidth:360,cssHeight:640};
+    const data=new Uint8ClampedArray(width*height*4);
+    for(const broken of [false,true]) {
+        for(let y=0;y<height;y++) {
+            const half=105+(y-750)*.5+(broken && y>=950 ? 80 : 0);
+            for(let x=0;x<width;x++) {
+                const d=Math.abs(x-width/2)-half,i=4*(y*width+x);
+                const grain=(x*17+y*13)%21-10;
+                const rgb=d<0 ? [68+grain,62+grain,115+grain] : d<9 ?
+                    (y%24<12 ? [255,250,242] : [232,45,34]) : [99,159,14];
+                data.set(rgb,i);
+                data[i+3]=255;
+            }
+        }
+        const m=await measureGround({width,height,canvas,data});
+        // At DPR 3 the probe covers 436 rows, all with both kerbs in view.
+        expect(m.edges).toBe(436);
+        expect(m.roadDeviation).toBeGreaterThanOrEqual(3.8);
+        if(broken) expect(m.edgeStep).toBeGreaterThan(2);
+        else expect(m.edgeStep).toBeLessThanOrEqual(2);
+    }
+});
+
+it('leaf and lava ink covers exactly the nearest active footprint',async()=>{
+    const {paintSurface}=await import('../src/games/derapage/track-art');
+    const {kartFootprint}=await import('../src/engines/derapage/track');
+    type Point={x:number;y:number};
+    function inside(poly:Point[],q:Point) {
+        let odd=false;
+        for(const [j,a] of poly.entries()) {
+            const b=poly[(j+1)%poly.length];
+            if(b && (a.y>q.y)!==(b.y>q.y) && q.x<a.x+(b.x-a.x)*(q.y-a.y)/(b.y-a.y)) odd=!odd;
+        }
+        return odd;
+    }
+    for(const [level,kind,x,y] of [[19,'leaves',-25.01613,51.62407],[26,'lava',-9.446789,62.376659]] as const) {
+        const t=new Engine(level).track;
+        const ink:Point[][]=[];
+        for(const i of t.circuit[kind] ?? []) {
+            const f=kartFootprint(t,i,kind);
+            const polygons:Point[][]=[];
+            paintSurface(t,i,kind,p=>{polygons.push(p);});
+            ink.push(...polygons);
+            const mismatches:Point[]=[];
+            for(let u=-.015;u<1.02;u+=.01) for(let v=-1.05;v<1.1;v+=.1) {
+                const q={x:f.a.x+u*(f.b.x-f.a.x)+v*f.nx*f.half,y:f.a.y+u*(f.b.y-f.a.y)+v*f.ny*f.half};
+                if(polygons.some(p=>inside(p,q))!==(f.contains(q) && nearest(t,q).index===i)) mismatches.push(q);
+            }
+            expect(mismatches).toEqual([]);
+        }
+        expect(ink.some(p=>inside(p,{x,y}))).toBe(false);
+    }
+});
+
+it('raised rails follow the collidable sides and cast a wider shadow',async()=>{
+    const {railSections}=await import('../src/games/derapage/track-art');
+    const {required}=await import('../src/engines/derapage/access');
+    for(const level of [1,16,19,21,25,26,29]) {
+        const t=new Engine(level).track,rails=railSections(t);
+        expect(rails.length).toBe(t.walls.filter(Boolean).length*2);
+        const [start,end]=required(rails[0]).inside;
+        const a=required(start),b=required(end),p=required(t.points[0]),q=required(t.points[1]);
+        const offset=(v:typeof p)=>Math.abs((v.x-p.x)*(q.y-p.y)-(v.y-p.y)*(q.x-p.x))/Math.hypot(q.x-p.x,q.y-p.y);
+        expect(offset(a)).toBeCloseTo(required(t.widths[0])/2+(t.circuit.theme.urban ? 1.8 : 3));
+        expect(offset(b)).toBeGreaterThan(0);
+        expect(offset(required(rails[0]?.outside[0]))-offset(a)).toBeCloseTo(.42);
+        expect(offset(required(rails[0]?.shadow[0]))).toBeLessThan(offset(a));
+    }
+});
+
+it('slalom pennants point into the opening even on passed gates',async()=>{
+    const {paintedPole}=await import('../src/games/derapage/track-art');
+    for(const direction of [-1,1]) {
+        const flags:{x:number}[][]=[],colors:number[]=[];
+        const g={fillStyle:()=>{},fillPoints:(p:{x:number}[])=>flags.push(p),lineStyle:(_:number,c:number)=>colors.push(c),lineBetween:()=>{}};
+        paintedPole(g as never,{x:40,y:100,scale:6},0x49e087,direction);
+        expect(new Set(colors).size).toBeGreaterThan(3);
+        expect(flags).toHaveLength(2);
+        expect(flags.every(p=>p.length===3 && p.every(v=>(v.x-40)*direction>=0) && p.some(v=>(v.x-40)*direction>8))).toBe(true);
+    }
+});
+
+it('timber and dirt jumps have grain and a bright lip at takeoff',async()=>{
+    const {paintSurface}=await import('../src/games/derapage/track-art');
+    const {kartFootprint}=await import('../src/engines/derapage/track');
+    for(const level of [26,29]) {
+        const t=new Engine(level).track;
+        for(const i of t.circuit.jumps) {
+            const f=kartFootprint(t,i,'ramp');
+            const colors:number[]=[],edges:number[]=[];
+            paintSurface(t,i,'ramp',(points,color)=>{
+                colors.push(color);
+                if(color===0xfffcde) for(const p of points)
+                    edges.push(((p.x-f.a.x)*f.ny-(p.y-f.a.y)*f.nx)/Math.hypot(f.b.x-f.a.x,f.b.y-f.a.y));
+            });
+            expect(colors.filter(c=>c===(level===26 ? 0x854020 : 0xa45533)).length).toBeGreaterThan(40);
+            expect(Math.min(...edges)).toBeCloseTo(level===26 ? .8 : 0);
+        }
+    }
+});
+
+// Optional workstation probe. CI also checks the actual atlas in the canvas screenshot.
+describe('offscreen GLES pixels',()=>{
+    let samples:number[][]=[];
+    function probePixels() {
+        const dir=mkdtempSync(join(tmpdir(),'derapage-gl-'));
+        try {
+            const probe=join(dir,'pixels');
+            const flags=['-o',probe,'-lEGL','-lGLESv2'];
+            const source=join(dir,'check.c');
+            writeFileSync(source,'#include <EGL/egl.h>\n#include <GLES2/gl2.h>\nint main(void){return 0;}');
+            const check=spawnSync('cc',[source,...flags],{stdio:['ignore','pipe','pipe']});
+            if(check.error && 'code' in check.error && check.error.code==='ENOENT') return 'cc indisponible';
+            if(check.error) throw check.error;
+            if(check.status!==0) return 'compilation EGL/GLES impossible — '+check.stderr.toString();
+            execFileSync('cc',['tests/derapage-ground.c',...flags],{stdio:['ignore','pipe','pipe']});
+            const shader=join(dir,'ground.frag');
+            writeFileSync(shader,GROUND_FRAGMENT);
+            const fd=openSync(shader,'r');
+            const result=spawnSync(probe,{stdio:[fd,'pipe','pipe'],encoding:'utf8',
+                env:{...process.env,EGL_PLATFORM:'surfaceless',LIBGL_ALWAYS_SOFTWARE:'1'}});
+            closeSync(fd);
+            if(result.status===4 || result.status===5) return 'contexte EGL hors écran indisponible';
+            if(result.error) throw result.error;
+            if(result.status!==0) throw new Error('GLES probe failed '+String(result.status)+result.stderr);
+            samples=result.stdout.trim().split('\n').map(line=>line.split(' ').map(Number));
+        } finally { rmSync(dir,{recursive:true}); }
+    }
+    let reason:string|undefined;
+    beforeEach(ctx=>{
+        if(!samples.length && !reason) {
+            reason=probePixels();
+            if(reason) process.stderr.write('Saut des tests GLES — '+reason+'\n');
+        }
+        if(reason) ctx.skip(reason);
+    });
+    it('replaces blue asphalt with orange inside an active disk',()=>{
+        expect(samples.slice(0,2)).toEqual([[240,125,22],[32,48,96]]);
+    });
+    it('leaves the lower left clear after pad two on course 30 at 7.4 s',()=>{
+        expect(samples[2]).toEqual(samples[3]);
+        expect(samples[2]).toEqual([32,48,96]);
+    });
+    it('blends painted checks into two alternating wide rows',()=>{
+        const [dark,light,farDark,farLight]=samples.slice(4,8);
+        expect(dark).toEqual([0,0,0]);
+        expect(light).toEqual([255,255,255]);
+        expect(farDark).toEqual(farLight);
+        const [a,b,c,d]=samples.slice(8,12).map(rgb=>rgb[0] ?? -1);
+        expect(a).toBeLessThan(50);
+        expect(b).toBeGreaterThan(230);
+        expect(c).toEqual(b);
+        expect(d).toEqual(a);
+        const sweep=samples.slice(12,29).map(rgb=>rgb[0] ?? -1);
+        expect(sweep[0]).toEqual(b);
+        expect(sweep.at(-1)).toBe(0);
+        for(const [i,value] of sweep.slice(1).entries()) {
+            const delta=(sweep[i] ?? -1)-value;
+            expect(delta).toBeGreaterThanOrEqual(0);
+            expect(delta).toBeLessThan(40);
+        }
+    });
+    it('resolves a smooth single kerb edge across a packed byte carry',()=>{
+        const red=samples.slice(29).map(rgb=>rgb[0] ?? -1);
+        expect(red).toHaveLength(13);
+        expect(red[0]).toBe(255);
+        expect(red.at(-1)).toBe(0);
+        for(const [i,c] of red.slice(1).entries()) {
+            expect((red[i] ?? 0)-c).toBeGreaterThanOrEqual(0);
+            expect((red[i] ?? 0)-c).toBeLessThan(38);
+        }
+    });
+});
+
+it('projects the kit rail cap above its shadow only on walled sections',async()=>{
+    const {draw3d}=await import('../src/games/derapage/view3d');
+    const {railSections}=await import('../src/games/derapage/track-art');
+    const {required}=await import('../src/engines/derapage/access');
+    const snap=new Engine(19).snapshot(),camera=required(snap.karts[0]);
+    const foot=required(railSections(snap.track)[0]?.inside[0]);
+    Object.assign(camera,{x:foot.x-22,y:foot.y,angle:0});
+    const ground=required(projectPoint(foot,camera) ?? undefined);
+    const paint=new Map<number,{x:number;y:number}[]>();
+    let ink=0;
+    const g=new Proxy({},{get:(_,key)=>(...args:unknown[])=>{
+        if(key==='fillStyle') ink=Number(args[0]);
+        if(key==='fillPoints') paint.set(ink,[...paint.get(ink) ?? [],...args[0] as {x:number;y:number}[]]);
+    }});
+    const draw=()=>{
+        paint.clear();
+        draw3d(g as never,snap,()=>{},undefined,undefined,undefined,undefined,true,undefined,360,0,0,true,true,
+            {vibreur:[212,124,92],bitume:[95,75,60],herbe:[72,57,38]});
+    };
+    draw();
+    expect(paint.get(0xd47c5c)?.some(p=>Math.hypot(p.x-ground.x,p.y-ground.y+.98*ground.scale)<1e-5)).toBe(true);
+    expect(paint.has(0x23162e)).toBe(true);
+    snap.track={...snap.track,walls:snap.track.walls.map(()=>false)};
+    draw();
+    expect(paint.has(0xd47c5c)).toBe(false);
+    expect(paint.has(0x23162e)).toBe(false);
 });

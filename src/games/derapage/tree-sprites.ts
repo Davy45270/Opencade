@@ -1,3 +1,4 @@
+import type { Kit } from './meadow-atlas';
 import type { Track, Vec } from '../../engines/derapage/track';
 export { TREE_CLEARANCE } from '../../engines/derapage/track';
 import { sceneryTheme, scenerySprites } from './scenery';
@@ -28,10 +29,22 @@ const AMBIANCES: readonly (readonly Essence[])[] = [
     ['sapin'],              // 7 slalom and BMX, the frozen mountains
 ];
 /** Essences of a circuit; the three kart circuits have their own ambiance (the volcano's spires are rocks, not trees). */
-export function ambiance(t: Track): readonly Essence[] {
+export function ambiance(t: Pick<Track,"circuit">): readonly Essence[] {
     const kart = t.circuit.theme.kart;
     if (kart) return kart === 'autumn' ? ['erable'] : kart === 'bamboo' ? ['bambou'] : [];
     return AMBIANCES[sceneryTheme(t)] ?? [];
+}
+export const paintedTrees: Record<Kit,readonly Essence[]> = {
+    lot1:['feuillu','cerisier'], 'ville-jour':['feuillu'], 'ville-nuit':['feuillu'],
+    campagne:['pommier','feuillu'], anneaux:['feuillu'],
+    bambou:['bambou','bambou','bambou','bambou','bambou','bambou','cerisier'],
+    automne:['erable'], relief:['sapin'], neige:['sapin'], terre:['palmier'], volcan:[],
+};
+function choose(list:readonly Essence[],q:Vec) {
+    return list[Math.abs(Math.round(q.x * 10) * 31 + Math.round(q.y * 10) * 17) % list.length];
+}
+export function paintedTree(kit:Kit,q:Vec):Essence|'rocher' {
+    return choose(paintedTrees[kit],q) ?? 'rocher';
 }
 export interface DrawnTree extends Vec { radius: number; essence: Essence; kart: boolean;
     /** From above, a crown whose centre lies under an earlier crown merges into it and is not drawn (fill rate). */
@@ -42,7 +55,7 @@ export function treeEssence(t: Track, q: Vec, kind: 'tree' | 'fir' = 'tree'): Es
     const list = ambiance(t);
     if (!list.length) return undefined;
     if (kind === 'fir' && !t.circuit.theme.kart) return 'sapin';
-    return list[Math.abs(Math.round(q.x * 10) * 31 + Math.round(q.y * 10) * 17) % list.length];
+    return choose(list,q);
 }
 const cache = new WeakMap<Track, readonly DrawnTree[]>();
 /** Every drawn tree of the circuit with its essence: the engine trees, and the firs along the road of the nature cup. */

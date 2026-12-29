@@ -1,0 +1,232 @@
+{
+ "frames": {
+  "arche": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 1126,
+    "h": 463
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 1126,
+    "h": 463
+   },
+   "sourceSize": {
+    "w": 1126,
+    "h": 463
+   }
+  },
+  "rocher": {
+   "frame": {
+    "x": 1132,
+    "y": 2,
+    "w": 239,
+    "h": 398
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 239,
+    "h": 398
+   },
+   "sourceSize": {
+    "w": 239,
+    "h": 398
+   }
+  },
+  "buisson": {
+   "frame": {
+    "x": 1375,
+    "y": 2,
+    "w": 278,
+    "h": 296
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 278,
+    "h": 296
+   },
+   "sourceSize": {
+    "w": 278,
+    "h": 296
+   }
+  },
+  "tribune": {
+   "frame": {
+    "x": 1657,
+    "y": 2,
+    "w": 365,
+    "h": 279
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 365,
+    "h": 279
+   },
+   "sourceSize": {
+    "w": 365,
+    "h": 279
+   }
+  },
+  "gauche": {
+   "frame": {
+    "x": 2,
+    "y": 469,
+    "w": 300,
+    "h": 244
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 300,
+    "h": 244
+   },
+   "sourceSize": {
+    "w": 300,
+    "h": 244
+   }
+  },
+  "droite": {
+   "frame": {
+    "x": 306,
+    "y": 469,
+    "w": 300,
+    "h": 244
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 300,
+    "h": 244
+   },
+   "sourceSize": {
+    "w": 300,
+    "h": 244
+   }
+  },
+  "foule1": {
+   "frame": {
+    "x": 610,
+    "y": 469,
+    "w": 365,
+    "h": 201
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 365,
+    "h": 201
+   },
+   "sourceSize": {
+    "w": 365,
+    "h": 201
+   }
+  },
+  "foule2": {
+   "frame": {
+    "x": 979,
+    "y": 469,
+    "w": 365,
+    "h": 201
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 365,
+    "h": 201
+   },
+   "sourceSize": {
+    "w": 365,
+    "h": 201
+   }
+  },
+  "fanions": {
+   "frame": {
+    "x": 1348,
+    "y": 469,
+    "w": 320,
+    "h": 171
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 320,
+    "h": 171
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 171
+   }
+  },
+  "foin": {
+   "frame": {
+    "x": 1672,
+    "y": 469,
+    "w": 246,
+    "h": 168
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 246,
+    "h": 168
+   },
+   "sourceSize": {
+    "w": 246,
+    "h": 168
+   }
+  },
+  "barriere": {
+   "frame": {
+    "x": 2,
+    "y": 717,
+    "w": 366,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 366,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 366,
+    "h": 136
+   }
+  }
+ },
+ "meta": {
+  "image": "decor.webp",
+  "size": {
+   "w": 2024,
+   "h": 855
+  },
+  "scale": "1"
+ }
+}

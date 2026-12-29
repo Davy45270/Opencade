@@ -547,7 +547,7 @@ body.derapage [data-derapage-hud].wide.touch { grid-template-columns: auto auto 
 body.derapage [data-derapage-hud].wide:not(.touch) { grid-template-columns: repeat(4, auto); }
 body.derapage .race-portrait { position: absolute; width: 48px; height: 48px; top: 2px; left: 4px; pointer-events: none; }
 body.derapage #result h2 { padding-inline: 38px; }
-body.derapage.play-ready .race-portrait { display: none; }
+body.derapage.meadow .race-portrait, body.derapage.play-ready .race-portrait { display: none; }
 @media (pointer: coarse) and (orientation: landscape) and (width >= 740px) {
   body.playing.derapage #play-area #game { top: 0; }
   body.playing.derapage #hud { display: none; }
@@ -770,4 +770,115 @@ body.ferraille.playing #play-area :is(#resume, #next-level, #retry-level, #close
 }
 body.ferraille.playing #play-area #level-list button:disabled {
   color: #c5bdc7; background: #302b39; box-shadow: inset 0 0 0 1px #695c68;
+}
+
+/* The first race keeps the road behind the controls. */
+body.playing.derapage.meadow #play { position: relative; }
+body.playing.derapage.meadow #play-area { margin-right: 0; }
+body.playing.derapage.meadow #play-area #game { inset: 0; height: auto; }
+body.playing.derapage.meadow #hud { display: none; }
+body.playing.derapage.meadow #topbar #pause {
+  width: 44px; height: 44px; padding: 0; background: var(--meadow-pause);
+}
+body.meadow #pause span { display: none; }
+body.derapage.meadow .meadow-hud {
+  top: 4px; left: max(4px, env(safe-area-inset-left)); padding: 0;
+  width: min(292px, calc(100% - 116px)); flex-flow: row wrap; gap: 6px;
+  justify-content: flex-start; font: 700 14px/18px system-ui; font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #12112e;
+}
+body.meadow .meadow-hud span {
+  padding: 0 3px; letter-spacing: -.3px; background: #161334d9; border-radius: 9px;
+  max-width: 100%; white-space: normal; text-align: center;
+}
+body.meadow .meadow-hud span:empty { display: none; }
+body.meadow .meadow-hud span:nth-child(-n+3) {
+  padding: 0; line-height: 44px; height: 44px; font-size: 15px; color: white; font-style: italic;
+}
+body.meadow .meadow-hud span:first-child { width: 23%; font-size: 20px; font-weight: 900; background: var(--meadow-place); }
+body.meadow .meadow-hud span:nth-child(2) { width: 33%; background: var(--meadow-tour); }
+body.meadow .meadow-hud span:nth-child(3) { width: 39%; background: var(--meadow-chrono); }
+body.meadow-loading #play::after {
+  content: "Chargement de la piste…"; position: absolute; inset: 0; z-index: 10;
+  display: grid; place-items: center; background: radial-gradient(ellipse at top, #363975, #10112e);
+  color: #ffe6aa; font: italic 800 18px system-ui;
+}
+body.meadow-loading :is(#pause-panel, #touch-controls, #pause) { visibility: hidden; }
+body.playing.derapage.meadow.play-ready #pause-panel:not([hidden]) {
+  top: auto; bottom: 6px; transform: translateX(-50%); width: fit-content;
+  display: flex; align-items: center; gap: 12px; padding: 3px 5px 3px 16px;
+  background: linear-gradient(#39386a, #111132 65%); color: white; border: 2px solid #ffc345;
+  border-radius: 30px; box-shadow: inset 0 1px #fff3cc, 0 2px 4px #150931;
+}
+body.meadow.play-ready #pause-panel h2 { margin: 0; font: italic 800 18px system-ui; }
+body.meadow.play-ready #pause-panel #resume {
+  margin: 0; padding: 0 18px; min-height: 44px; border-radius: 24px; color: #201638;
+  background: linear-gradient(#fff5b4, #ffbb32 65%, #fa8826); font: italic 900 17px system-ui;
+}
+.meadow-summary { display: none; }
+body.meadow:not(.play-ready,.menu-open) #pause-panel .meadow-summary,
+body.meadow.menu-open #game-menu .meadow-summary, body.meadow #result .meadow-summary {
+  display: block; grid-column: 1 / -1; order: -2; margin: 6px; white-space: pre-line;
+  font: 700 14px/1.45 system-ui; color: #ffe4a3;
+}
+body.meadow .meadow-hud span:nth-child(n+5) { color: #ffda84; }
+body.meadow #result h2 {
+  width: 210px; height: 126px; margin: auto; padding: 52px 0 0;
+  background: var(--meadow-arrivee); font: italic 800 17px/22px system-ui;
+}
+body.meadow #result :is(.pistouille-label,.pistouille-new,.pistouille-you,.pistouille-heading) {
+  font-size: 14px; white-space: normal;
+}
+@media (pointer: coarse), (width < 600px) {
+  body.playing.derapage.meadow #play #touch-controls {
+    position: absolute; inset: auto max(6px, env(safe-area-inset-right)) 0 auto;
+    pointer-events: none; background: transparent; padding: 0; width: 116px; height: 156px;
+  }
+  body.playing.derapage.meadow #play:has(.panel:not([hidden])) #touch-controls { visibility: hidden; }
+  body.playing.derapage.meadow #play #touch-controls button {
+    pointer-events: auto; position: absolute; bottom: 6px; right: 0;
+    width: 56px; min-width: 56px !important; height: 56px; min-height: 56px !important;
+    display: flex; align-items: flex-end; justify-content: center;
+    padding: 0 0 4px; border-radius: 50%; color: white; opacity: 1;
+    font: italic 800 14px/16px system-ui; text-shadow: 0 1px 2px #090725, 0 0 4px #090725, 1px 1px 1px #090725;
+  }
+  body.playing.derapage.meadow #play #touch-controls #derapage-drift { width: 88px; height: 88px; padding-bottom: 18px; font-size: 14px; background: var(--meadow-derapage); }
+  body.playing.derapage.meadow #play #touch-controls #derapage-drift.unavailable { background: var(--meadow-derapage-vide); }
+  body.playing.derapage.meadow #play #derapage-special { background: var(--meadow-elan); }
+  body.playing.derapage.meadow #play #derapage-special[data-count="0"] { background: var(--meadow-elan-vide); }
+  body.playing.derapage.meadow #play #derapage-bonus { background: var(--meadow-bonus); }
+  body.playing.derapage.meadow #play #derapage-bonus[data-count="0"] { background: var(--meadow-bonus-vide); }
+  body.playing.derapage.meadow #play #touch-controls #derapage-bonus[data-count="0"] { opacity: .63; }
+  body.meadow #touch-controls #derapage-bonus[data-count="0"]::after { display: none; }
+  body.meadow #derapage-bonus::before { content: ''; position: absolute; inset: 5px 13px 21px; background: var(--item); }
+  body.meadow #touch-controls button[data-count]::after { top: 0; right: 0; }
+  body.playing.derapage.meadow #play #touch-controls #derapage-special { bottom: 100px; right: 60px; }
+  body.playing.derapage.meadow #play #touch-controls #derapage-bonus { bottom: 100px; }
+}
+@media (orientation: landscape) {
+  body.playing.derapage.meadow #play #touch-controls #derapage-special { bottom: 162px; right: 16px; }
+  body.playing.derapage.meadow #play #touch-controls #derapage-bonus { right: 16px; }
+  body.derapage.meadow .meadow-hud { width: min(68%, 610px); }
+  body.meadow .meadow-hud span:first-child { width: 76px; }
+  body.meadow .meadow-hud span:nth-child(2) { width: 100px; }
+  body.meadow .meadow-hud span:nth-child(3) { width: 112px; }
+  body.meadow .meadow-hud span { align-self: center; }
+}
+@media (pointer: fine) and (width >= 600px), (pointer: none) and (width >= 600px) {
+  body.playing.derapage #touch-controls { display: none; }
+  body.playing.derapage.meadow #topbar { height: 44px; }
+  body.playing.derapage.meadow #game-menu { flex: 0 0 44px; }
+  body.playing.derapage.meadow #game-menu #status { display: block; white-space: nowrap; }
+  body.playing.derapage.meadow #game-menu button {
+    font-size: 14px; color: #fff5d6; background: linear-gradient(#302d63, #10102e);
+    box-shadow: inset 0 0 0 2px #ffc04a;
+  }
+  body.playing.derapage.meadow #game-menu button:is(:hover, :focus-visible) {
+    background: #393674; color: #ffda84;
+  }
+  body.playing.derapage #game-help { min-width: max-content; gap: 6px; }
+  body.playing.derapage #keyboard-help { font: 14px/20px system-ui; white-space: nowrap; }
+}
+@media (orientation: landscape) and (width >= 820px) {
+  body.derapage.meadow .meadow-hud { width: min(61%, 600px); }
 }

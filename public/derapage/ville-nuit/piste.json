@@ -1,0 +1,112 @@
+{
+ "frames": {
+  "herbe": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 544,
+    "h": 544
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 544,
+    "h": 544
+   },
+   "sourceSize": {
+    "w": 544,
+    "h": 544
+   }
+  },
+  "bitume": {
+   "frame": {
+    "x": 550,
+    "y": 2,
+    "w": 448,
+    "h": 448
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 448,
+    "h": 448
+   },
+   "sourceSize": {
+    "w": 448,
+    "h": 448
+   }
+  },
+  "vibreur": {
+   "frame": {
+    "x": 1002,
+    "y": 2,
+    "w": 448,
+    "h": 448
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 448,
+    "h": 448
+   },
+   "sourceSize": {
+    "w": 448,
+    "h": 448
+   }
+  },
+  "ligne": {
+   "frame": {
+    "x": 1454,
+    "y": 2,
+    "w": 448,
+    "h": 448
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 448,
+    "h": 448
+   },
+   "sourceSize": {
+    "w": 448,
+    "h": 448
+   }
+  },
+  "acceleration": {
+   "frame": {
+    "x": 2,
+    "y": 550,
+    "w": 384,
+    "h": 384
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 384
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 384
+   }
+  }
+ },
+ "meta": {
+  "image": "piste.webp",
+  "size": {
+   "w": 1904,
+   "h": 936
+  },
+  "scale": "1"
+ }
+}

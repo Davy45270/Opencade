@@ -118,8 +118,16 @@ return [
             const e=new Engine(level,28),indices=kind==='ramp' ? e.track.circuit.jumps : e.track.circuit[kind];
             assert.ok(indices?.length,kind);
             const f=kartFootprint(e.track,required(indices[0]),kind); aim(e,f.a); render(e);
-            const expected=projectPoint({x:f.a.x+f.nx*f.half,y:f.a.y+f.ny*f.half},required(e.karts[0])); assert.ok(expected);
-            assert.ok(calls.some(c=>c.method==='fillPoints' && c.color===expectedColor && close((c.args[0] as {x:number}[])[0]?.x,expected.x) && close((c.args[0] as {y:number}[])[0]?.y,expected.y)),kind);
+            const expected=projectPoint({x:(f.a.x+f.b.x)/2,y:(f.a.y+f.b.y)/2},required(e.karts[0])); assert.ok(expected);
+            assert.ok(calls.some(c=>{
+                if(c.method!=='fillPoints' || c.color!==expectedColor) return false;
+                const polygon=c.args[0] as {x:number;y:number}[];
+                const cross=polygon.map((a,i)=>{
+                    const b=required(polygon[(i+1)%polygon.length]);
+                    return (b.x-a.x)*(expected.y-a.y)-(b.y-a.y)*(expected.x-a.x);
+                });
+                return cross.every(v=>v>0) || cross.every(v=>v<0);
+            }),kind);
         }
         const e=new Engine(0,28),tree=e.track.trees[0];assert.ok(tree);aim(e,tree);render(e);
         let q=projectPoint(tree,required(e.karts[0]));assert.ok(q);

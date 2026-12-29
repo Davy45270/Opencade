@@ -1,3 +1,4 @@
+import { meadowKey, type Palette } from './meadow-atlas';
 import type Phaser from 'phaser';
 import { required } from '../../engines/derapage/access';
 import type { Track, Vec } from '../../engines/derapage/track';
@@ -55,7 +56,7 @@ export function decodeDistance(hi: number, lo: number): number {
  * and the kerb phase along the lap as (cos, sin) so the repeat interpolates across texels without a seam.
  * In a town circuit the second phase byte carries the wall flag instead (no kerb drawing there).
  */
-export function groundField(t: Track, size = SDF_SIZE): GroundField {
+export function groundField(t: Track, size = SDF_SIZE, painted=false): GroundField {
     const xs = t.points.map(p => p.x), ys = t.points.map(p => p.y);
     const margin = SDF_RANGE + Math.max(...t.widths) / 2;
     const x0 = Math.min(...xs) - margin, y0 = Math.min(...ys) - margin;
@@ -90,13 +91,17 @@ export function groundField(t: Track, size = SDF_SIZE): GroundField {
         const phase = required(along[index]) / period * 2 * Math.PI, wall = owner[index] ?? -1;
         data[index * 4] = hi; data[index * 4 + 1] = lo;
         data[index * 4 + 2] = Math.round((Math.cos(phase) * .5 + .5) * 255);
-        data[index * 4 + 3] = urban ? (wall >= 0 && t.walls[wall] ? 255 : 0) : Math.round((Math.sin(phase) * .5 + .5) * 255);
+        data[index * 4 + 3] = urban && !painted ? (wall >= 0 && t.walls[wall] ? 255 : 0) : Math.round((Math.sin(phase) * .5 + .5) * 255);
     }
     const markSize = Math.max(1, size >> 2), mark = new Uint8Array(markSize * markSize * 4), relief = groundRelief(t);
+    const low=Math.min(...t.heights), range=Math.max(...t.heights)-low;
     for (let j = 0; j < markSize; j++) for (let k = 0; k < markSize; k++) {
         const segment = owner[Math.min(size - 1, j * 4 + 2) * size + Math.min(size - 1, k * 4 + 2)] ?? -1, index = (j * markSize + k) * 4;
         mark[index] = segment >= 0 && inTunnel(t, segment) ? 255 : 0;
         mark[index + 1] = segment >= 0 && relief ? Math.round((required(relief[segment]) * .5 + .5) * 255) : 128;
+        if(painted && segment>=0) {
+            if(range>0) mark[index+1]=Math.round(255*(required(t.heights[segment])-low)/range);
+        }
         mark[index + 3] = 255;
     }
     return { data, size, x: x0, y: y0, extent, period, half: t.widths.reduce((s, w) => s + w, 0) / t.widths.length / 2, mark, markSize };
@@ -127,6 +132,40 @@ export function groundTheme(t: Track): { kerb: 'drawn' | 'plain' | 'walls'; tint
 }
 export const CITY_KERB_WIDTH = CITY_KERB;
 
+type AtlasCut = Pick<Phaser.Textures.Frame, 'cutX' | 'cutY' | 'cutWidth' | 'cutHeight'> & {
+    source: { width: number; height: number };
+};
+export function meadowMaterials(frame: (name: string) => AtlasCut) {
+    const rect = (name: string) => {
+        const f = frame(name), w = f.source.width, h = f.source.height;
+        // Phaser uploads images flipped vertically. Start at the top texel centre and walk down in -V.
+        // The outer asphalt texel shares chroma with transparent atlas padding.
+        const inset = name === 'bitume' ? 1.5 : .5;
+        return [(f.cutX + inset) / w, 1 - (f.cutY + inset) / h, (f.cutWidth - 2*inset) / w, (2*inset - f.cutHeight) / h] as const;
+    };
+    return { uAsphalt: rect('bitume'), uGrass: rect('herbe'), uStripe: rect('vibreur'), uChecks: rect('ligne'), uBoost: rect('acceleration') };
+}
+
+// A pad stores its centre and the forward unit vector divided by its radius.
+const padNames=Array.from({length:8},(_,i)=>'uPad'+String(i));
+export function padUniforms(t:Track) {
+    return Object.fromEntries(padNames.map((name,i)=>{
+        const b=t.boosts[i];
+        if(!b) return [name,[0,0,0,0]];
+        const next=required(t.points[(b.index+1)%t.points.length]);
+        const x=next.x-b.x,y=next.y-b.y,d=Math.hypot(x,y)*b.radius;
+        return [name,[b.x,b.y,x/d,y/d]];
+    }));
+}
+// Keep at least 70 levels of luma between the two nearby materials.
+// Only lift the lighter one. Distant pixels still use the original atlas means.
+export function contrastLift(palette:Palette):number[] {
+    const luma=([r,g,b]:Palette['herbe'])=>.2126*r+.7152*g+.0722*b;
+    const delta=luma(palette.bitume)-luma(palette.herbe);
+    const lift=Math.max(0,72-Math.abs(delta))/255;
+    const stripe=Math.max(0,34+luma(palette.bitume)-luma(palette.vibreur))/(255-luma(palette.vibreur));
+    return delta>0 ? [lift,0,stripe] : [0,lift,stripe];
+}
 export const GROUND_FRAGMENT = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -134,7 +173,11 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec2 outTexCoord;
-uniform sampler2D uField;
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+uniform highp sampler2D uField;
+#else
+uniform mediump sampler2D uField;
+#endif
 uniform sampler2D uRoad;
 uniform sampler2D uGround;
 uniform sampler2D uInner;
@@ -150,12 +193,48 @@ uniform vec3 uKerbColor;
 uniform vec3 uSkyTop;
 uniform vec3 uSkyHigh;
 uniform vec3 uHaze;
+uniform vec4 uAsphalt;
+uniform vec4 uGrass;
+uniform vec4 uStripe;
+uniform vec4 uChecks;
+uniform vec4 uFinish;
+uniform float uSurface;
+uniform vec3 uLift;
+uniform vec3 uRoadMean;
+uniform vec3 uStripeMean;
+uniform vec4 uBoost;
+${padNames.map(name=>'uniform vec4 '+name+';').join('\n')}
 uniform vec3 uTiles;    // road, ground, inner ring
 const float RANGE = ${SDF_RANGE.toFixed(1)};
 const float PI2 = 6.28318530718;
 const vec3 TUNNEL = vec3(${[TUNNEL_ROAD >> 16 & 255, TUNNEL_ROAD >> 8 & 255, TUNNEL_ROAD & 255].map(v => (v / 255).toFixed(4)).join(', ')});
 const float RELIEF = ${RELIEF_STRENGTH.toFixed(2)};
 float cover(float edge, float d, float aa) { return clamp((edge - d) / aa + .5, 0., 1.); }
+vec3 atlas(vec4 rect, vec2 local) {
+    return texture2D(uRoad, rect.xy + fract(local) * rect.zw).rgb;
+}
+vec3 padColor(vec3 color, vec2 world, vec4 pad) {
+    if (dot(pad.zw,pad.zw) == 0.) return color;
+    vec2 delta = world - pad.xy;
+    vec2 local = vec2(dot(delta,vec2(-pad.w,pad.z)), -dot(delta,pad.zw));
+    if (dot(local,local) >= 1.) return color;
+    // Retire the rear edge once the disk is behind the driver and outside pickup range.
+    float behind = -dot(pad.xy-uCamera.xy,uCamera.zw);
+    float fade = smoothstep(0.,.4,(length(pad.xy-uCamera.xy)-1.2)*length(pad.zw)-1.);
+    return mix(atlas(uBoost, .5 + local * .5),color,fade*smoothstep(1.,3.,behind));
+}
+// Some GPUs round filtered RG channels independently to bytes. At a carry
+// that makes a visible step. Decode the four texels before interpolating.
+float distanceAt(vec2 uv) {
+    return dot(texture2D(uField,uv).rg,vec2(256.,1.)) / 257. * 2. * RANGE - RANGE;
+}
+float nearEdge(vec2 uv) {
+    const float size = ${SDF_SIZE.toFixed(1)};
+    vec2 grid = uv*size-.5, f=fract(grid), p=(floor(grid)+.5)/size;
+    vec2 stepX=vec2(1./size,0.), stepY=stepX.yx;
+    return mix(mix(distanceAt(p),distanceAt(p+stepX),f.x),
+               mix(distanceAt(p+stepY),distanceAt(p+stepX+stepY),f.x),f.y);
+}
 void main() {
     float x = uView.x + outTexCoord.x * uView.y;
     float y = (1. - outTexCoord.y) * 640.;
@@ -174,13 +253,70 @@ void main() {
     vec2 phase = vec2(1., 0.);
     if (uv.x > 0. && uv.y > 0. && uv.x < 1. && uv.y < 1.) {
         vec4 f = texture2D(uField, uv);
-        d = (f.r * 65280. + f.g * 255.) / 65535. * 2. * RANGE - RANGE;
+        d = dot(f.rg,vec2(256.,1.)) / 257. * 2. * RANGE - RANGE;
         phase = f.ba * 2. - 1.;
         wall = f.a;
     }
     vec4 mark = vec4(0., .5, 0., 1.);
     // Marks hold up to the field's reach; fade them out before its edge so no seam shows on the ground.
     if (uv.x > 0. && uv.y > 0. && uv.x < 1. && uv.y < 1.) mark = mix(texture2D(uMark, uv), vec4(0., .5, 0., 1.), smoothstep(RANGE * .5, RANGE * .95, d));
+    if (uFinish.z != 0. || uFinish.w != 0.) {
+        if (aa < .05 && abs(d-.6) < 1.4) d=nearEdge(uv);
+        // A fully opaque road hides the verge. The stripe only contributes
+        // inside the filtered kerb, and grass only beyond its inner pixels.
+        float roadCover = cover(0., d, aa*1.5);
+        float stripeCover = cover(1.4, d, aa);
+        vec3 grass = vec3(0.), stripe = vec3(0.), asphalt = vec3(0.);
+        if (stripeCover < 1. && roadCover < 1.) {
+            grass = atlas(uGrass, w / 2.4) + uLift.y;
+            grass = mix(grass, uHaze, smoothstep(.035, .45, aa));
+            grass *= 1. + (mark.g * 2. - 1.) * RELIEF;
+            // Beyond the paving, water along the quays and foam at the foot of the cliffs.
+            float coast = d + uKerbStyle.z;
+            if (uKerbStyle.w > .5) {
+                float shore = uKerbStyle.w > 1.5 ? 37.4 : 26.;
+                vec3 water = vec3(.12,.49,.69) * (.93 + .07 * sin(w.x * 2. + sin(w.y * 5.)));
+                grass = mix(water, mix(vec3(.82,.96,1.),grass,cover(shore-.8,coast,aa)),cover(shore,coast,aa));
+            }
+            // Frost glints and dark earth flecks belong outside the racing line.
+            if (uSurface > 0.) {
+                float fleck=smoothstep(.88,1.,sin(w.x*4.+sin(w.y*7.))*cos(w.y*9.));
+                grass=mix(grass,uSurface>1.5 ? vec3(.38,.17,.09) : vec3(.57,.84,1.),fleck*.55);
+            }
+        }
+        if (stripeCover > 0. && roadCover < 1.) {
+            float v = atan(phase.y, phase.x) / PI2;
+            stripe = atlas(uStripe, vec2(clamp(d / 1.4, 0., .9999), v));
+            // Eight stripes per tile. Fade subpixel stripes and grain to their painted means.
+            stripe = mix(mix(stripe,vec3(1.),uLift.z), uStripeMean, smoothstep(.3, 1., aa * 8. / uBox.w));
+        }
+        if (roadCover > 0.) {
+            asphalt = atlas(uAsphalt, w / 2.) + uLift.x;
+            asphalt = mix(asphalt, uRoadMean, smoothstep(.035, .45, aa));
+            asphalt = mix(asphalt, TUNNEL * (.6 + .8 * dot(asphalt,vec3(.3,.59,.11))), .85 * mark.r);
+            // The narrow white line stays inside the physical road edge.
+            asphalt = mix(vec3(1., .967, .92), asphalt, cover(-.20, d, aa*1.5));
+        }
+        vec3 color = mix(mix(grass, stripe, stripeCover), asphalt, roadCover);
+        ${padNames.map(name=>'color = padColor(color,w,'+name+');').join('\n        ')}
+        vec2 axis = normalize(uFinish.zw), offset = w - uFinish.xy;
+        float along = dot(offset, axis), across = dot(offset, vec2(-axis.y, axis.x));
+        float edge=max(abs(across)-1.,max(-along,along-length(uFinish.zw)));
+        if (edge < aa*.5) {
+            // Crossfade the eight painted rows into two wide rows. Filter each
+            // wide edge over one pixel and lose contrast only at subpixel sizes.
+            vec2 tile=vec2(along,across+1.)/2.;
+            vec2 wave=1.-4.*abs(fract(tile+.25)-.5);
+            vec2 bands=clamp(wave/aa,-1.,1.);
+            vec3 wide=mix(vec3(.12,.07,.20),vec3(1.,.96,.86),.5-.5*bands.x*bands.y);
+            vec3 checks=mix(wide,atlas(uChecks,tile),smoothstep(2.,5.,.25/aa));
+            color=mix(color,checks,cover(0.,edge,aa)*min(1.,2./aa));
+        }
+        // Beyond the visible track a pixel can cover the entire distance field.
+        // Settle on the grass colour before the kerb filter spreads across the horizon.
+        gl_FragColor = vec4(mix(color, uHaze, smoothstep(180., 300., depth)), 1.);
+        return;
+    }
     vec3 ground = texture2D(uGround, w / uTiles.y).rgb;
     // Forest relief: the ground lightens on the heights and darkens in the hollows; the road keeps its own tint.
     ground *= 1. + (mark.g * 2. - 1.) * RELIEF;
@@ -257,20 +393,28 @@ export class Ground3d {
         const field = this.field ? (this.field.size * this.field.size + this.field.markSize * this.field.markSize) * 4 : 0;
         return field + Math.round((512 * 512 * 2 + 1024 * 1024 + 128 * 512) * 4 * 4 / 3);
     }
-    ready(t: Track, materials: GroundMaterials | undefined): boolean {
+    ready(t: Track, materials: GroundMaterials | undefined | Palette): boolean {
         if (!materials) return false;
-        const scene = this.scene, theme = groundOf(t);
-        if (this.theme !== theme) {
+        const scene = this.scene, painted='bitume' in materials, theme = painted ? 'meadow' : groundOf(t);
+        const changed=this.theme!==theme || this.track!==t;
+        if (this.theme !== theme || (painted && changed)) {
             for (const name of ['road', 'ground', 'inner', 'kerb']) if (scene.textures.exists(`derapage-ground-${name}`)) scene.textures.remove(`derapage-ground-${name}`);
-            tile(scene, 'derapage-ground-road', materials.road, 512, 512, true);
-            tile(scene, 'derapage-ground-ground', materials.ground, 1024, 1024, true);
-            tile(scene, 'derapage-ground-inner', materials.inner, 512, 512, true);
-            if (materials.kerb) tile(scene, 'derapage-ground-kerb', materials.kerb, 128, 512, false);
-            else tile(scene, 'derapage-ground-kerb', materials.ground, 128, 512, false);
+            if(painted) {
+                const texture=scene.textures.get(meadowKey('piste'));
+                Object.assign(this.uniforms, meadowMaterials(name => texture.get(name)),padUniforms(t),{
+                    uLift:contrastLift(materials),uRoadMean:materials.bitume.map(v=>v/255),uStripeMean:materials.vibreur.map(v=>v/255),
+                });
+            } else {
+                tile(scene, 'derapage-ground-road', materials.road, 512, 512, true);
+                tile(scene, 'derapage-ground-ground', materials.ground, 1024, 1024, true);
+                tile(scene, 'derapage-ground-inner', materials.inner, 512, 512, true);
+                if (materials.kerb) tile(scene, 'derapage-ground-kerb', materials.kerb, 128, 512, false);
+                else tile(scene, 'derapage-ground-kerb', materials.ground, 128, 512, false);
+            }
             this.theme = theme;
         }
-        if (this.track !== t) {
-            const field = groundField(t);
+        if (changed) {
+            const field = groundField(t,SDF_SIZE,painted);
             if (scene.textures.exists(this.fieldKey)) scene.textures.remove(this.fieldKey);
             const texture = scene.textures.addUint8Array(this.fieldKey, field.data, field.size, field.size);
             const gl = glOf(scene), wrapper = texture?.source[0]?.glTexture as Wrapper | undefined;
@@ -305,7 +449,10 @@ export class Ground3d {
             }, 0, 0, 360, 640, [this.fieldKey]);
             this.shader.setOrigin(0, 0).setDepth(.5);
         }
+        const {a,b}=t.finishLine;
         Object.assign(this.uniforms, {
+            uSurface:t.circuit.snow.length ? 1 : t.circuit.family==='bmx' ? 2 : 0,
+            uFinish:this.theme==='meadow' ? [a.x,a.y,b.x-a.x,b.y-a.y] : [0,0,0,0],
             uCamera: [camera.x, camera.y, Math.cos(camera.angle), Math.sin(camera.angle)],
             uView: [view.left, view.width, view.horizon, view.heightFocal],
             uLens: [view.focal, view.behind, view.zoom, view.skyFade],
@@ -326,12 +473,12 @@ export class Ground3d {
         const active = gl.getParameter(gl.ACTIVE_TEXTURE) as number;
         const anisotropic = gl.getExtension('EXT_texture_filter_anisotropic');
         ['road', 'ground', 'inner', 'kerb', 'mark'].forEach((name, i) => {
-            const wrapper = this.scene.textures.get(`derapage-ground-${name}`).source[0]?.glTexture as { webGLTexture?: WebGLTexture | null } | undefined;
+            const wrapper = this.scene.textures.get(this.theme==='meadow' && name!=='mark' ? meadowKey('piste') : `derapage-ground-${name}`).source[0]?.glTexture as { webGLTexture?: WebGLTexture | null } | undefined;
             const texture = wrapper?.webGLTexture ?? null;
             gl.activeTexture(gl.TEXTURE1 + i);
             gl.bindTexture(gl.TEXTURE_2D, texture);
             // The ground is seen at a grazing angle: anisotropic filtering keeps the far paving and grass sharp, without trails.
-            if (texture && name !== 'mark' && anisotropic && !this.anisotropic.has(texture)) {
+            if (this.theme !== 'meadow' && texture && name !== 'mark' && anisotropic && !this.anisotropic.has(texture)) {
                 this.anisotropic.add(texture);
                 gl.texParameterf(gl.TEXTURE_2D, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number));
             }

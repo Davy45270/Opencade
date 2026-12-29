@@ -4,7 +4,7 @@ import { required } from '../../engines/derapage/access';
 import { at, nearest, TREE_CLEARANCE, type Track, type Vec } from '../../engines/derapage/track';
 import { groundOf, type Ground } from './horizon-sprites';
 import { parisTop } from './paris-sprites';
-import { roadside, scenerySprites, type Scenery } from './scenery';
+import { roadClearance, roadside, scenerySprites, type Scenery } from './scenery';
 import { isDecor } from './decor-sprites';
 
 export const crystals=['amethyst','geode','prism'] as const;
@@ -29,18 +29,7 @@ export interface Feature extends Vec { kind: Motif; radius: number; angle: numbe
 
 /** Minimum clearance to the union of all road capsules, including the shortcut.
  * Testing just the closest centre line misses wider neighbours in hairpins. */
-export function roadClearance(t: Track, q: Vec): number {
-    let gap = Infinity;
-    const test = (a: Vec, b: Vec, width: number) => {
-        const dx=b.x-a.x, dy=b.y-a.y;
-        const u=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/(dx*dx+dy*dy)));
-        gap=Math.min(gap,Math.hypot(q.x-a.x-u*dx,q.y-a.y-u*dy)-width/2);
-    };
-    for (const [i,a] of t.points.entries()) test(a,required(t.points[(i+1)%t.points.length]),required(t.widths[i]));
-    const fork=t.circuit.shortcut;
-    if (fork) test(required(t.points[fork.from]),required(t.points[fork.to]),fork.width);
-    return gap;
-}
+export { roadClearance } from './scenery';
 
 export function harbours(t: Track): Vec[] {
     const ports: Vec[]=[];

@@ -1,3 +1,4 @@
+import { preferTop } from './derapage-view';
 import { test, expect } from './fixture';
 
 // Dérapage on touch screens: place, lap and lap time in the DOM HUD at ≥ 18 px, three controls
@@ -6,6 +7,7 @@ import { test, expect } from './fixture';
 for (const viewport of [{ width: 405, height: 480 }, { width: 412, height: 780 }]) test(`DT01 Dérapage au doigt ${String(viewport.width)}x${String(viewport.height)}`, async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile-chromium');
     await page.setViewportSize(viewport);
+    await preferTop(page);
     await page.goto('/?test=1#/derapage');
     await expect.poll(() => page.evaluate(() => Boolean(window.__DERAPAGE_TEST__))).toBe(true);
     await page.locator('#resume').tap();

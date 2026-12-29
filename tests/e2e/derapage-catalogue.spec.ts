@@ -1,3 +1,4 @@
+import { preferTop } from './derapage-view';
 import { test, expect } from './fixture';
 import { nearest, shortcutAt } from '../../src/engines/derapage/track';
 import type {} from '../../src/games/derapage/scene';
@@ -10,6 +11,7 @@ for (const [code, level, from, to] of [['K01',17,67,73],['K02',19,19,21],['K03',
         await page.addInitScript(() => {
             localStorage.setItem('arcade-lab:derapage:controls:v1',JSON.stringify({camera:'fixed',assist:true}));
         });
+        await preferTop(page);
         await page.goto('/?test=1#/derapage');
         await expect.poll(()=>page.evaluate(()=>Boolean(window.__DERAPAGE_TEST__))).toBe(true);
         await page.locator('#resume').tap();

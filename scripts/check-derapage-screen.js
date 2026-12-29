@@ -145,12 +145,14 @@ await check('announcements',({engine,frame,scene})=>{
     for(let i=0;i<10;i++) frame(17);
     assert.equal(live.textWrites,writes);
 });
-await check('pad',({engine,frame,session})=>{
+for(const rear of [false,true]) await check(rear ? 'rear pad' : 'top pad',({engine,frame,session,scene})=>{
+    scene.view3d=rear;
     const pad={axes:[0,0],buttons:Array.from({length:16},()=>({pressed:false})),connected:true,mapping:'standard'};
     Object.defineProperty(window,'navigator',{value:{getGamepads:()=>[pad]}});
     for(let i=0;i<8;i++) {
         const a=i*Math.PI/4; pad.axes=[Math.cos(a),Math.sin(a)]; frame();
-        assert(Math.cos(engine.controls.heading-a)>.999);
+        const expected=rear ? engine.karts[0].angle+a+Math.PI/2 : a;
+        assert(Math.cos(engine.controls.heading-expected)>.999);
     }
     pad.buttons[0].pressed=true; pad.buttons[1].pressed=true; pad.buttons[2].pressed=true; frame();
     assert(engine.controls.drift && engine.controls.bonus && engine.karts[0].specialMs>0);
@@ -186,6 +188,11 @@ await check('camera direction',({scene,frame,engine})=>{
     scene.view3d=true;
     engine.karts[0].vx=20;
     frame(16);
+    assert.equal(engine.frames,0);
+    assert.equal(window.__DERAPAGE_TEST__.view().heading,engine.karts[0].angle);
+    frame(1);
+    assert.equal(engine.frames,1);
+    assert(Number.isFinite(scene.chase));
     assert.equal(window.__DERAPAGE_TEST__.view().heading,scene.chase);
 });
 const { KART_SPRITES,kartTexture }=await import('../src/games/derapage/kart-sprites.ts');
@@ -203,6 +210,7 @@ await check('expressions',h=>{
     }
 });
 await check('390×844 kart length',h=>{
+    h.scene.view3d=false;
     load(h);
     h.scene.touchPlay=true;
     const controls=Number(css.match(/body.playing.derapage #touch-controls \{ height: (\d+)px/)?.[1]);
@@ -213,6 +221,7 @@ await check('390×844 kart length',h=>{
     assert(length>=42*700/640,'portrait top kart length '+length);
 });
 await check('contact',h=>{
+    h.scene.view3d=false;
     load(h);
     const player=h.engine.karts[0];
     for(const [i,k] of h.engine.karts.entries()) Object.assign(k,{x:player.x,y:player.y+[0,-2.4,18,30,-25][i],angle:0});
@@ -221,6 +230,27 @@ await check('contact',h=>{
     assert.equal(isolated.setDisplaySize[1],42);
     for(const kart of [front,back]) assert.equal(kart.setDisplaySize[1],isolated.setDisplaySize[1]);
     assert(front.setPosition[1]>back.setPosition[1] && front.setDepth[0]>back.setDepth[0]);
+});
+for(const [width,height] of [[390,700],[844,246]]) await check(`rear contact ${width}×${height}`,h=>{
+    load(h);
+    h.scene.view3d=true;
+    Object.assign(h.scene.game.canvas,{width,height});
+    const player=h.engine.karts[0];
+    // Keep every rival ahead of the near plane, including one touching the player.
+    const offsets=[0,2.4,12,18,24];
+    for(const [i,k] of h.engine.karts.entries()) Object.assign(k,{x:player.x+offsets[i],y:player.y,angle:0});
+    h.frame();
+    assert.equal(h.scene.kartImageCount,5);
+    const karts=h.scene.kartImages.slice(0,5).map(image=>image.placements);
+    for(const [i,kart] of karts.entries()) {
+        const [x,y]=kart.setPosition;
+        assert.equal(x,180);
+        const depth=6+offsets.at(-1-i);
+        assert(Math.abs(y-(212+7*220/depth))<1e-6,'ground contact follows perspective');
+        assert.equal(kart.setDisplaySize[1],Math.min(90,4*220/depth)*.92);
+        if(i) assert(kart.setDepth[0]>karts[i-1].setDepth[0],'nearest kart in front');
+    }
+    assert(karts[4].setDisplaySize[1]*h.scene.cameras.main.zoom>=16);
 });
 await check('effects',h=>{
     load(h); window.matchMedia=()=>({matches:true});
@@ -287,6 +317,7 @@ await check('landscape map',({scene,engine,frame})=>{
     }
 });
 await check('landscape pack',h=>{
+    h.scene.view3d=false;
     load(h);
     h.scene.game.canvas.width=844; h.scene.game.canvas.height=246; h.frame();
     const zoom=h.scene.cameras.main.zoom;
@@ -298,6 +329,7 @@ await check('denied gamepad',({engine,frame})=>{
     frame(20); assert(engine.frames>0);
 });
 await check('top HUD depth',h=>{
+    h.scene.view3d=false;
     load(h); h.frame();
     assert(h.graphicsObjects.some(g=>g.depth===1000),'map above the scenery');
 });
@@ -332,13 +364,32 @@ await check('index oracle',({engine})=>{
         }
     }
 });
-await check('Le Rocher: port and tunnel mouths',({engine,frame,calls,baked})=>{
+await check('Le Rocher: port and tunnel mouths',({engine,frame,calls,baked,scene})=>{
+    scene.view3d=false;
     engine.loadLevel(4,28);
     frame();
     const disks=calls.filter(([op,,,r])=>op==='fillCircle' && r>35);
     assert.deepEqual(disks,[],'no oversized port or round tunnel caps');
     assert(baked.some(([op,c])=>op==='fillStyle' && c===0x246b94),'harbour water');
     assert(baked.some(([op,c])=>op==='fillStyle' && c===0x19212d),'tunnel shade');
+});
+await check('Le Rocher: rear harbour and tunnel',async({engine,frame,calls,scene})=>{
+    const {harbours}=await import('../src/games/derapage/landscape.ts');
+    scene.view3d=true;
+    engine.loadLevel(4,28);
+    const t=engine.track;
+    const aim=p=>{
+        Object.assign(engine.karts[0],{x:p.x-20,y:p.y,angle:0});
+        frame();
+    };
+    aim(harbours(t)[0]);
+    // The harbour is an overlay of the painted kit. No Image loader runs in Node.
+    calls.length=0;
+    view.draw3d(scene.graphics,engine.snapshot(false),()=>{},undefined,undefined,undefined,undefined,true,
+        undefined,360,0,0,true,true);
+    assert(calls.some(([op,c])=>op==='fillStyle' && c===0x218abb),'projected harbour water');
+    aim(t.points[Math.floor(t.circuit.tunnel[0]*96/t.circuit.controls.length)+3]);
+    assert(calls.some(([op,c])=>op==='fillStyle' && c===0x19212d),'projected tunnel shade');
 });
 await check('elevation and tunnel',({engine})=>{
     for(let i=0;i<30;i++) {

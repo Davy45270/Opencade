@@ -1,3 +1,4 @@
+import { preferTop } from './derapage-view';
 import { test, expect, mobilePlay } from './fixture';
 import type { Page } from '@playwright/test';
 import type {} from '../../src/games/derapage/scene';
@@ -14,6 +15,7 @@ async function behind(page: Page, q: { x: number; y: number }, back: number): Pr
 }
 test('Z43 bonus dessinés par David : capsule sur la piste, icône commune du bonus ramassé, nuage farceur en vue de dessus et en 3D', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop-chromium');
+    await preferTop(page);
     await page.goto('/?test=1#/derapage');
     await page.waitForFunction(() => Boolean(window.__DERAPAGE_TEST__));
     await page.locator('#resume').click();
@@ -56,16 +58,17 @@ test('Z43 bonus dessinés par David : capsule sur la piste, icône commune du bo
         expect(await page.evaluate(() => window.__DERAPAGE_TEST__?.read().karts[0]?.item ?? null)).toBeNull();
     }
     expect([...seen].sort()).toEqual(['bulle', 'flaque', 'ressort', 'turbo']);
-    // 3D view: the capsule and the cloud stand as panels facing the camera.
+    // Painted chase view: an animated capsule and a puddle projected onto the road.
     const menu = page.locator('#pause'), mobile = await mobilePlay(page);
     if (mobile) await menu.click();
     await page.locator('#derapage-view').click();
     if (mobile) await menu.click();
     await page.waitForFunction(() => window.__DERAPAGE_TEST__?.view().active === '3d');
+    await expect(page.locator('.meadow-hud')).toBeVisible();
     await page.evaluate(() => { window.__DERAPAGE_TEST__?.advance(5000); window.__DERAPAGE_TEST__?.loadLevel(0, 28); window.__DERAPAGE_TEST__?.advance(0); });
     await behind(page, first, 12);
     const views3d = await page.evaluate(() => window.__DERAPAGE_TEST__?.read().bonusViews ?? []);
-    expect(views3d.some(v => v === 'capsule' || v === 'capsule_far')).toBe(true);
+    expect(views3d.some(v => /^capsule[0-3]$/.test(v))).toBe(true);
     await shot(page, 'capsule-3d', 120, 280, 120);
     // A cloud dropped by the player, seen from behind in 3D.
     for (let round = 0; round < 80; round++) {
@@ -81,6 +84,6 @@ test('Z43 bonus dessinés par David : capsule sur la piste, icône commune du bo
     expect(puddle).not.toBeNull();
     await behind(page, puddle ?? first, 8);
     const views = await page.evaluate(() => window.__DERAPAGE_TEST__?.read().bonusViews ?? []);
-    expect(views.some(v => v === 'icon_flaque' || v === 'icon_flaque_small')).toBe(true);
+    expect(views).toContain('flaque');
     await shot(page, 'nuage-3d', 120, 280, 120);
 });

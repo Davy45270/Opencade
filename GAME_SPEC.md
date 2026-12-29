@@ -3956,11 +3956,47 @@ mesurée (`scripts/traverse-diversity.js`) : 41,4 → **21,6**, 0 % de clones.
 Passe 72 : les cinq compagnons pilotent les karts (joueur et quatre IA) ; le sixième pilote neutre (kart gris) est retiré ; Élan et ses preuves suivent le contrat Characters ci-dessus.
 
 Douzième jeu, `derapage`, `realtime: true`. Course de karts originale,
-vue de dessus avec caméra suivant le joueur, fixe avec le nord en haut par défaut ; caméra tournante disponible dans ☰.
+vue arrière par défaut. La vue de dessus, avec caméra fixe ou tournante, reste disponible dans ☰. Le jeu respecte la vue enregistrée.
 Le moteur ne connaît que des coordonnées du monde, des unités et des secondes.
 La projection, le cadrage, les traces et les étincelles vivent dans la scène ;
-un autre rendu peut consommer le même snapshot sérialisable. Aucune
-nouvelle dépendance ni fichier binaire ; seule la persistance partagée ajoute la migration des records Dérapage.
+un autre rendu peut consommer le même snapshot sérialisable.
+
+### Vue arrière peinte
+
+| Courses | Décor |
+| --- | --- |
+| 1, 6 à 8 | Prés |
+| 2 à 5 | Ville de jour |
+| 9 à 12 | Campagne |
+| 13 à 16 | Anneaux |
+| 17 et 18 | Bambou |
+| 19 et 20 | Automne |
+| 21 à 24 | Ville de nuit |
+| 25, 26 et 28 | Relief |
+| 27 | Volcan |
+| 29 | Neige |
+| 30 | Terre |
+
+La scène charge un panorama, une piste et un décor par course. Les pilotes,
+les arbres, les effets et l’interface sont communs. Chaque copie du panorama
+mesure au plus 2 044 × 724 pixels physiques. Le pilote touche le sol à 78 %
+de la hauteur. Le joystick apparaît sous le doigt. Dérapage mesure 88 px,
+Bonus et Élan 56 px chacun, bordure comprise. La pause mesure 44 px.
+
+Le changement de course libère les textures précédentes et bloque les entrées
+et le chronomètre jusqu’à la première image. Le délai maximal est de cinq
+secondes. Les pages vérifiées de la course visitée restent en cache si le
+stockage est disponible. Hors connexion, une page manquante ou corrompue
+déclenche le rendu de secours sans requête réseau. Une suspension conserve
+la pause. Les images peintes ne font pas partie du précache initial.
+
+Le sol répète la chaussée tous les 2 m et le terrain tous les 2,4 m.
+À proximité, l’écart moyen de luminance entre ces matériaux atteint au
+moins 70 sur 255 avant modulation du relief. Le shader utilise les moyennes
+du décor au loin. La ligne, les rails, les raccourcis, les accélérateurs,
+les tremplins et les dangers suivent le circuit. Les portes et les obstacles
+conservent leurs coordonnées. La glace et les taches de terre sont décoratives.
+Un repère unique et les chevrons restent hors chaussée et hors raccourci.
 
 ### Règles et commandes
 
@@ -4140,8 +4176,7 @@ Toutes les mécaniques restent dans le moteur en coordonnées du monde ;
 la scène dessine le snapshot.
 
 Les portes sont aux sommets 0,8,…88. Bandes et arbres sont des éléments
-sérialisables du circuit, en coordonnées du monde, utilisables par une future
-vue pseudo-3D. Dès le niveau 3, `1+floor((n−2)/4)` bandes de rayon 2,5
+sérialisables du circuit, en coordonnées du monde, communs aux deux vues. Dès le niveau 3, `1+floor((n−2)/4)` bandes de rayon 2,5
 sont réparties parmi les sommets dont le changement de direction est ≤0,09 rad
 (au-delà, virage considéré serré). Leur position dépend du tracé à graine fixe.
 À l’entrée, la vitesse passe à 32 pendant 900 ms, puis revient à la cible

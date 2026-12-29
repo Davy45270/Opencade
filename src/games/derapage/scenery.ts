@@ -1,3 +1,5 @@
+import { required } from '../../engines/derapage/access';
+import { inTunnel } from './surface';
 import type Phaser from 'phaser';
 import type { Primitive } from '../../characters/model';
 import { renderCharacter } from '../../characters/phaser';
@@ -11,7 +13,7 @@ export type SceneryKind = typeof sceneryKinds[number];
 export interface Scenery extends Vec { kind: SceneryKind; radius: number; angle?: number; mirror?: boolean; alt?: boolean }
 const cache = new WeakMap<Track, readonly Scenery[]>();
 /** Theme colours identify the existing eight palettes without changing engine data. */
-export function sceneryTheme(t: Track): number {
+export function sceneryTheme(t: Pick<Track,"circuit">): number {
     return [0x686b70,0x597b49,0x826b54,0x675a80,0x244d3d,0x756b61,0x4e6574,0x88734e].indexOf(t.circuit.theme.ground);
 }
 export function roadside(t: Track): readonly Scenery[] {
@@ -237,4 +239,63 @@ export function groundTexture(g: Phaser.GameObjects.Graphics,t:Track,project:(x:
         const p=project(x+Math.sin(y)*2,y);
         g.fillRect(p.x,p.y,t.circuit.theme.urban?9:3,t.circuit.theme.urban?3:6);
     }
+}
+
+export function roadClearance(t: Track, q: Vec): number {
+    let gap = Infinity;
+    const test = (a: Vec, b: Vec, width: number) => {
+        const dx=b.x-a.x, dy=b.y-a.y;
+        const u=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/(dx*dx+dy*dy)));
+        gap=Math.min(gap,Math.hypot(q.x-a.x-u*dx,q.y-a.y-u*dy)-width/2);
+    };
+    for (const [i,a] of t.points.entries()) test(a,required(t.points[(i+1)%t.points.length]),required(t.widths[i]));
+    const fork=t.circuit.shortcut;
+    if (fork) test(required(t.points[fork.from]),required(t.points[fork.to]),fork.width);
+    return gap;
+}
+
+const meadows = new WeakMap<Track, readonly Scenery[]>();
+/** Check the whole billboard against every road segment, including the shortcut. */
+export function meadowScenery(t:Track):readonly Scenery[] {
+    const cached=meadows.get(t);
+    if(cached) return cached;
+    const items:Scenery[]=t.trees.map(tree=>({...tree,kind:'tree'}));
+    const room=(o:Scenery)=>roadClearance(t,o)>=o.radius+1.5;
+    const space=(o:Scenery)=>items.every(p=>Math.hypot(o.x-p.x,o.y-p.y)>o.radius+p.radius);
+    for(const bend of bends(t)) {
+        for(const lead of [26,14,2]) {
+            const sign=beside(t,bend.along-lead,bend.right ? -1 : 1,'sign',3.5,!bend.right);
+            if(room(sign)) items.push(sign);
+        }
+    }
+    const c=t.circuit;
+    const reserved=(i:number)=>inTunnel(t,i) || c.port.includes(Math.floor(i*c.controls.length/96)) ||
+        (c.gates.length && i>=6 && i<=50) || (c.gap && i>=44 && i<=54) ||
+        (c.shortcut && i>=c.shortcut.from-2 && i<=c.shortcut.to+2) ||
+        [...c.jumps,...c.berms,...c.leaves ?? [],...c.lava ?? []].some(j=>Math.abs(i-j)<=2);
+    // Pick a single landmark before filling the less important slots.
+    for(let s=32;s<t.length;s+=4) {
+        const side=turnAhead(t,s)>0 ? -1 : 1;
+        const rock={...beside(t,s,side,'barrier',3,undefined,5),kind:'rock' as const};
+        if(!reserved(nearest(t,rock).index) && room(rock) && space(rock)) { items.push(rock); break; }
+    }
+    for(const [i,item] of roadside(t).entries()) {
+        const edge=nearest(t,item);
+        const kind=(['stand','bush','hay','flag','fence'] as const)[i%5] ?? 'hay';
+        if(kind!=='stand') {
+            const prop={...item,kind,radius:kind==='flag' || kind==='fence' ? 4 : 2.5};
+            if(room(prop) && space(prop)) items.push(prop);
+            continue;
+        }
+        if(c.family==='ovale' && ((item.x-edge.x)*edge.nx+(item.y-edge.y)*edge.ny)*turnAhead(t,edge.along-10)>=0) continue;
+        const factor=((t.widths[edge.index] ?? 28)/2+8.5)/edge.distance;
+        const stand={kind,radius:6.5,x:edge.x+(item.x-edge.x)*factor,y:edge.y+(item.y-edge.y)*factor};
+        if(room(stand) && space(stand)) items.push(stand);
+    }
+    for(let s=0;s<t.length;s+=12) for(const side of [-1,1]) {
+        const panel=beside(t,s,side,'barrier',4);
+        if(room(panel) && space(panel)) items.push({...panel,kind:s%36===0 ? 'flag' : 'fence'});
+    }
+    meadows.set(t,items);
+    return items;
 }

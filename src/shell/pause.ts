@@ -11,10 +11,15 @@ export function transition(state: PlayState, event: PlayEvent): PlayState {
 export class PlaySession {
     state: PlayState;
     menuOpen = false;
+    startBlocked = false;
     onChange?: () => void;
     constructor(readonly realtime: boolean, readonly device?: Device) { this.state = realtime ? 'ready' : 'playing'; }
     get paused(): boolean { return this.menuOpen || (this.realtime && this.state !== 'playing'); }
-    send(event: PlayEvent): void { if (this.realtime) { this.state = transition(this.state, event); this.onChange?.(); } }
+    send(event: PlayEvent): void {
+        if (!this.realtime || (this.startBlocked && event !== 'hide')) return;
+        this.state = transition(this.state, event);
+        this.onChange?.();
+    }
 }
 /** Touch screens: no bar in play, a fixed ⏸ opens the single pause page (see menu.ts). */
 export const MOBILE_PLAY = '(pointer: coarse), (width < 600px)';

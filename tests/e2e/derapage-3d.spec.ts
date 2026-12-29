@@ -19,20 +19,19 @@ async function toggle(page: Page): Promise<void> {
     if(mobile) await menu.click();
 }
 test('Y05 choix de vue persistant après rechargement',async({page})=>{
-    await open(page,'&repli=0'); await toggle(page);
-    await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().active==='3d');
-    await page.reload(); await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
-    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view().preferred)).toBe('3d');
-    await page.locator('#resume').click();
-    await toggle(page);
-    await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().active==='top');
-    await page.reload(); await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
-    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view().preferred)).toBe('top');
+    await open(page,'&repli=0');
+    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({active:'3d',preferred:'3d'});
+    for(const choice of ['top','3d']) {
+        await toggle(page);
+        await page.waitForFunction(view=>window.__DERAPAGE_TEST__?.view().active===view,choice);
+        await page.reload(); await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
+        expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({preferred:choice,active:choice});
+        await page.locator('#resume').click();
+    }
 });
 test('Y09 repli automatique : vue de dessus signalée, choix 3D conservé, nouveau choix relance la 3D',async({page})=>{
     await open(page,'&repli=0');
     // Without the automatic fallback, three seconds at 10 frames per second never leave the 3D view.
-    await toggle(page);
     await page.evaluate(()=>window.__DERAPAGE_TEST__?.cadence(Array.from({length:60},()=>100)));
     expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({active:'3d',preferred:'3d',fallback:false});
     await page.goto('/?test=1#/derapage'); await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
@@ -60,7 +59,6 @@ test('Y06 cadence mobile bridée ou repli automatique',async({page},info)=>{
     const cdp=await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
     try {
-        await toggle(page);
         await page.evaluate(()=>window.__DERAPAGE_TEST__?.startMeasure());
         const measured=await page.evaluate(()=>new Promise<{fps:number;elapsed:number}>(resolve=>{
             const stamps:number[]=[];
@@ -90,9 +88,9 @@ test('Y07 arrivée pilotée et panneau commun aux deux vues',async({page})=>{
     await page.addInitScript(()=>{ localStorage.setItem('arcade-lab:derapage:controls:v1',JSON.stringify({camera:'fixed',assist:true})); });
     await open(page,'&repli=0');
     const results=[];
-    for(const view of ['top','3d']) {
+    for(const view of ['3d','top']) {
         await page.evaluate(()=>window.__DERAPAGE_TEST__?.scenario('finish'));
-        if(view==='3d') await toggle(page);
+        if(view==='top') await toggle(page);
         const box=await page.locator('#game canvas').boundingBox();
         if(!box) throw new Error('Canevas absent');
         const cdp=await page.context().newCDPSession(page);
@@ -134,15 +132,17 @@ test('Y07 arrivée pilotée et panneau commun aux deux vues',async({page})=>{
 test('Y08 captures perspective et HUD réservé',async({page},info)=>{
     await open(page);
     await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(0));
-    await toggle(page);
     for(const [level,name] of [[0,'derapage-3d-play'],[29,'derapage-3d-level30']] as const) {
         await page.evaluate(level=>{window.__DERAPAGE_TEST__?.loadLevel(level,28);window.__DERAPAGE_TEST__?.advance(0);},level);
         await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().active==='3d');
+        await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().loading===false);
         const bounds=await page.evaluate(()=>window.__DERAPAGE_TEST__?.bounds());
         expect(bounds).toBeDefined();
         expect((bounds?.hud.y ?? 0)+(bounds?.hud.height ?? 0)).toBeLessThanOrEqual(96);
-        if (await mobilePlay(page)) await expect(page.locator('#hud .center')).toContainText(/\d+:\d+/);
-        await expect(page.locator('[data-derapage-hud]')).toContainText('MEILLEUR');
+        await expect(page.locator('.meadow-hud span').nth(2)).toHaveText('00:00.00');
+        await page.locator('#pause').click();
+        await expect(page.locator('.meadow-summary:visible')).toContainText('Meilleur tour');
+        await page.locator('#pause').click();
         await page.screenshot({path:`test-results/screenshots/${name}-${info.project.name}.png`});
     }
 });
@@ -150,7 +150,6 @@ test('commandes 3D mobiles : pouce vers le haut conserve le cap',async({page},in
     test.skip(info.project.name!=='mobile-chromium');
     await open(page);
     await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(0));
-    await toggle(page);
     const box=await page.locator('#game canvas').boundingBox(); if(!box) throw new Error('Canevas absent');
     const cdp=await page.context().newCDPSession(page);
     const x=box.x+box.width*.75,y=box.y+box.height*.65;
@@ -158,6 +157,7 @@ test('commandes 3D mobiles : pouce vers le haut conserve le cap',async({page},in
     expect(angle).toBeDefined();
     try {
         await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+        expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.read().fingerInput.thumb)).toMatchObject({dx:0,dy:0});
         for(const [dx,dy,offset] of [[0,-40,0],[40,0,Math.PI/2],[4,0,null]] as const) {
             await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx,y:y+dy,id:1}]});
             await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(0));
@@ -174,8 +174,8 @@ test('Z42 en poursuite 3D, le kart du joueur montre ses vues ¾ arrière en vira
     // La Côte des Ardennes: a road under 16 units, so the player opens the grid and no rival is ahead of him.
     // On wide roads he starts third and runs into the pack during the straight, which is a contact, not a turn.
     await page.evaluate(()=>{ window.__DERAPAGE_TEST__?.loadLevel(16,28); window.__DERAPAGE_TEST__?.advance(0); });
-    await toggle(page);
     await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().active==='3d');
+    await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().loading===false);
     // The drawn karts arrive in their own chunk: wait until the player's kart is a drawing.
     await page.waitForFunction(()=>{ const s=window.__DERAPAGE_TEST__?.read(); return Boolean(s?.kartViews.some(key=>key.startsWith(`${String(s.drivers[0])}_`))); });
     // Frames stepped one by one in the page; the player's drawn view is read after each one.
@@ -187,14 +187,14 @@ test('Z42 en poursuite 3D, le kart du joueur montre ses vues ¾ arrière en vira
     // Out of the starting pack, at racing speed: straight ahead for 2.5 s.
     await page.keyboard.down('ArrowUp'); await drive(150); await page.keyboard.up('ArrowUp');
     const seen: Record<string,string[]>={};
-    for(const [key,expected] of [['ArrowRight','backRight'],['ArrowUp','back'],['ArrowLeft','backLeft'],['ArrowUp','back']] as const) {
+    for(const [key,expected] of [['ArrowRight','droite3'],['ArrowUp','droit'],['ArrowLeft','gauche3'],['ArrowUp','droit']] as const) {
         await page.keyboard.down(key);
         const views=await drive(30);
         await page.keyboard.up(key);
         seen[`${String(Object.keys(seen).length)} ${key}:${expected}`]=views;
         // Settled within a fifth of a second, then held without flicker for the rest of the turn.
         expect(views.slice(12),`${key} : ${views.join(' ')}`).toEqual(Array(18).fill(expected));
-        if(expected!=='back') await page.screenshot({path:`test-results/screenshots/derapage-3d-virage-${expected}.png`});
+        if(expected!=='droit') await page.screenshot({path:`test-results/screenshots/derapage-3d-virage-${expected}.png`});
     }
     await info.attach('vues-en-virage',{body:JSON.stringify(seen,null,1),contentType:'application/json'});
 });

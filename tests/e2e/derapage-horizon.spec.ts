@@ -1,4 +1,4 @@
-import { test, expect, mobilePlay } from './fixture';
+import { test, expect } from './fixture';
 import type { Page } from '@playwright/test';
 import type {} from '../../src/games/derapage/scene';
 test.setTimeout(90_000);
@@ -20,16 +20,12 @@ async function sky(page: Page, level: number, angle: number): Promise<Sky | null
     }, [level, angle] as const);
 }
 // Circuit index -> horizon of its cup: meadows, Ardennes forest, Volcan Turbo.
-const cases: [number, string][] = [[5, 'rapide'], [16, 'nature'], [26, 'volcan']];
+const cases: [number, string][] = [[5, 'lot1'], [16, 'bambou'], [26, 'volcan']];
 test('Z45 horizon dessiné par David dans le ciel 3D : celui de la coupe, raccordé, qui défile avec le cap', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop-chromium');
     await page.goto('/?test=1#/derapage');
     await page.waitForFunction(() => Boolean(window.__DERAPAGE_TEST__));
     await page.locator('#resume').click();
-    const menu = page.locator('#pause'), mobile = await mobilePlay(page);
-    if (mobile) await menu.click();
-    await page.locator('#derapage-view').click();
-    if (mobile) await menu.click();
     await page.waitForFunction(() => window.__DERAPAGE_TEST__?.view().active === '3d');
     for (const [level, key] of cases) {
         // The horizon of the cup arrives in its own chunk: until then the flat sky stays.
@@ -39,13 +35,18 @@ test('Z45 horizon dessiné par David dans le ciel 3D : celui de la coupe, raccor
         expect(a?.key).toBe(key);
         // The drawing fills the sky band at its own proportions, from the view top down to the horizon line (y = 212).
         const w = a?.width ?? 0, h = a?.height ?? 0;
-        expect(w / h).toBeCloseTo(1024 / 128, 9);
+        expect(w / h).toBeCloseTo(2044 / 724, 9);
         expect((a?.top ?? 0) + h).toBeCloseTo(212, 9);
         expect(h).toBeGreaterThanOrEqual(116);
         // 0.5 rad to the right moves the sky left by 0.5 × 2w / 2π px (mod w): one turn scrolls two copies.
         expect((((a?.x ?? 0) - (b?.x ?? 0)) % w + w) % w).toBeCloseTo(.5 * 2 * w / (2 * Math.PI), 3);
         // The join on screen: the left copy ends at x = 180 (the middle of the screen).
-        const join = (w - 180) * 2 * Math.PI / (2 * w);
+        const left=await page.evaluate(()=>{
+            const canvas=document.querySelector('canvas')?.getBoundingClientRect();
+            if(!canvas) throw new Error('canvas');
+            return 180-320*canvas.width/canvas.height;
+        });
+        const join = ((left+w-180)/w-.28)*Math.PI;
         const c = await sky(page, level, join);
         expect((c?.x ?? 0) + w).toBeCloseTo(180, 3);
         await shot(page, `${key}-joint`, c);

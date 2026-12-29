@@ -9,10 +9,14 @@ const { Random }=await import('../src/engines/shared/random.ts');
 // Solo time trials isolate the controls from contact with the pack. Z36 supplies
 // heading noise, nine-frame observation cadence and one observation of delay.
 // Endpoint jitter is uniform ±3 px per axis, held until the next sample.
-// Relative steering scales this uncertainty by the inverse canvas scale.
+// Both thumb displacement and endpoint noise are in CSS pixels.
 // Portrait fills the space between the 52 px HUD and the 92 px controls.
 for(const [width,height] of [[390,844],[360,740]]) {
-    const scale=(height-92-52)/640;
+    const originX=width/2, canvasHeight=height-92-52, originY=canvasHeight*.75;
+    const move=(x,y)=>{
+        assert(x>=0 && x<=width && y>=96*canvasHeight/640 && y<=canvasHeight,'thumb inside steering area');
+        return {dx:x-originX,dy:y-originY};
+    };
     for(const range of [0,40,60]) for(const manual of [false,true]) {
         let turns=0,hits=0,straight=0,frames=0,error=0,time=0;
         const levels=[0,2,4,9,14,17,19,26,28,29];
@@ -30,13 +34,13 @@ for(const [width,height] of [[390,844],[360,740]]) {
                         if(wanted && !desired) { turns++; hit=false; }
                         desired=wanted;
                         const jitter=()=>6*random.next()-3;
-                        const reach=40*scale;
-                        const x=reach*Math.cos(command.heading)+jitter(),y=reach*Math.sin(command.heading)+jitter();
+                        const reach=FULL_DEFLECTION;
+                        const {dx:x,dy:y}=move(originX+reach*Math.cos(command.heading)+jitter(),originY+reach*Math.sin(command.heading)+jitter());
                         heading=Math.atan2(y,x);
                         extended=Math.hypot(x,y)>=34; // 80% of the former 10–40 px range
                         // A relative command holds 1.25 times the observed angular error.
                         const demand=Math.max(-1,Math.min(1,wrap(command.heading-k.angle)*1.25));
-                        const dx=Math.sign(demand)*(6+Math.abs(demand)*(range-6))+jitter()/scale;
+                        const {dx}=move(originX+Math.sign(demand)*(6+Math.abs(demand)*(range-6))+jitter(),originY);
                         if(range) steer=range===FULL_DEFLECTION?analogSteer(dx):Math.sign(dx)*Math.min(1,Math.max(0,Math.abs(dx)-6)/(range-6));
                     }
                     const strong=range?Math.abs(steer)>=.85:extended && Math.abs(wrap(heading-k.angle))>=1.02;

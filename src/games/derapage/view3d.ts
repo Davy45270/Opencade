@@ -1,6 +1,9 @@
+import type { Palette } from './meadow-atlas';
+import { hazardClip, paintedPole, paintSurface, railSections } from './track-art';
+import { harbours } from './landscape';
 import { surfaceIndex } from './surface';
 export { surfaceIndex, roadColor } from './surface';
-import { scenerySprites, type Scenery } from './scenery';
+import { meadowScenery, scenerySprites, type Scenery } from './scenery';
 import type Phaser from 'phaser';
 import type { Engine } from '../../engines/derapage/engine';
 import { nearest, wrap, type Track, onBoost, kartFootprint, onShortcut, boostStrip, type Vec } from '../../engines/derapage/track';
@@ -26,8 +29,11 @@ export function projectPoint(point: Vec, camera: Camera): { x: number; y: number
     const dx=point.x-camera.x, dy=point.y-camera.y;
     const depth=dx*Math.cos(camera.angle)+dy*Math.sin(camera.angle)+BEHIND;
     if (depth<2 || depth>FAR) return null;
+    return projectAtDepth(dx,dy,camera.angle,depth);
+}
+function projectAtDepth(dx:number,dy:number,angle:number,depth:number) {
     const scale=FOCAL/depth;
-    return { x:180+(-dx*Math.sin(camera.angle)+dy*Math.cos(camera.angle))*scale, y:HORIZON+HEIGHT*scale, scale, depth };
+    return { x:180+(-dx*Math.sin(angle)+dy*Math.cos(angle))*scale, y:HORIZON+HEIGHT*scale, scale, depth };
 }
 /** Ground polygon on screen, cut at the near plane, with no far limit (the ground shader draws to the horizon). */
 export function groundPolygon(points: Vec[], camera: Camera): Vec[] | null {
@@ -100,7 +106,7 @@ export function chaseAngle(t: Track, p:Camera & {vx:number;vy:number}, previous:
 interface Run { x:number; y:number; width:number; height:number; color:number; next?:Run; linked?:boolean }
 const runs:Run[]=[], colors:number[]=[];
 let above:Run[]=[], row:Run[]=[];
-export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engine['snapshot']>, kart: (id: number, x: number, y: number, size: number, rotation: number, depth: number) => void, layer?: (depth: number) => Phaser.GameObjects.Graphics, scenery?: (item: Scenery, screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => void, pickup?: (kind: 'crate' | 'puddle', x: number, y: number, size: number, depth: number) => boolean, tree?: (item: Vec & { radius: number }, kind: 'engine' | 'tree' | 'fir', screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => boolean, skyDrawn = false, boostGround = 0x64edbd, width = 360, heading = e.karts[0]?.angle, top = 96, groundDrawn = false): RenderCost {
+export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engine['snapshot']>, kart: (id: number, x: number, y: number, size: number, rotation: number, depth: number) => void, layer?: (depth: number) => Phaser.GameObjects.Graphics, scenery?: (item: Scenery, screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => void, pickup?: (kind: 'crate' | 'puddle', x: number, y: number, size: number, depth: number) => boolean, tree?: (item: Vec & { radius: number }, kind: 'engine' | 'tree' | 'fir', screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => boolean, skyDrawn = false, boostGround = 0x64edbd, width = 360, heading = e.karts[0]?.angle, top = 96, groundDrawn = false, meadow = false, palette?:Palette): RenderCost {
     const g=graphics;
     const p=e.karts[0];
     const cost={lines:0,samples:0,segmentChecks:0,boostChecks:0,sprites:0};
@@ -111,7 +117,7 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
     // Spend the same sample budget on wider, shorter frames.
     const band=Math.ceil((640-HORIZON)/Math.floor(3210/columns));
     const index=surfaceIndex(t);
-    if(groundDrawn) groundMarks(g,t,camera,left,right,boostGround);
+    if(groundDrawn) groundMarks(g,t,camera,left,right,boostGround,meadow,palette);
     // The flat sky is the fallback until the horizon of the cup covers it.
     // The drawn horizon fills the whole band from the view top (scene.drawSky), so no flat sky shows above it.
     else if(!skyDrawn) { g.fillStyle(0x8ac7dd); g.fillRect(left,top,width,HORIZON-top); }
@@ -165,7 +171,7 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
             cost.samples++; cost.segmentChecks+=n.checks;
             let color=theme.ground;
             if(n.distance<half+.7) color=n.distance>half ? theme.border : n.color;
-            if(t.walls[n.index] && n.distance>half && n.distance<half+1.8) color=n.distance>half+1.35 ? 0xf1f5f8 : 0xbec5ca;
+            if(!meadow && t.walls[n.index] && n.distance>half && n.distance<half+1.8) color=n.distance>half+1.35 ? 0xf1f5f8 : 0xbec5ca;
             if(onShortcut(t,q)) color=0xd0a267;
             if(n.distance<half) for(const b of t.boosts) {
                 cost.boostChecks++;
@@ -211,20 +217,31 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
             drawRun(r);
         }
     }
+    if(meadow && !groundDrawn) groundMarks(g,t,camera,left,right,boostGround,true,palette);
     for(const kind of ['ramp','leaves','lava','gap'] as const) {
         const indices=kind==='ramp' ? t.circuit.jumps : t.circuit[kind] ?? [];
         for(const index of indices) {
             const f=kartFootprint(t,index,kind);
             const corners=[{x:f.a.x+f.nx*f.half,y:f.a.y+f.ny*f.half},{x:f.b.x+f.nx*f.half,y:f.b.y+f.ny*f.half},
                 {x:f.b.x-f.nx*f.half,y:f.b.y-f.ny*f.half},{x:f.a.x-f.nx*f.half,y:f.a.y-f.ny*f.half}];
-            if(groundDrawn) {
-                const clipped=groundPolygon(corners,camera);
-                if(!clipped || !clipped.some(q=>q.x>=left && q.x<=right && q.y<=640)) continue;
-                g.fillStyle({ramp:0xdbaa55,leaves:0xeeb83b,lava:0xb92f22,gap:0x211b2b}[kind]);
-                g.fillPoints(clipped,true);
+            const surface=kind==='leaves' || kind==='lava';
+            const outline=surface ? hazardClip(t,index,corners) : corners;
+            if(groundDrawn || meadow) {
+                const clipped=groundPolygon(outline,camera);
+                if(!clipped || clipped.every(q=>q.x<left) || clipped.every(q=>q.x>right) || clipped.every(q=>q.y>640)) continue;
+                if(meadow) {
+                    const sharedPad=kind==='ramp' && t.boosts.some(b=>b.index===index || b.index===index+1);
+                    paintSurface(t,index,kind,(points,color)=>{
+                        const polygon=groundPolygon(points,camera);
+                        if(polygon) { g.fillStyle(color,sharedPad ? .42 : 1); g.fillPoints(polygon,true); }
+                    });
+                } else {
+                    g.fillStyle({ramp:0xdbaa55,leaves:0xeeb83b,lava:0xb92f22,gap:0x211b2b}[kind]);
+                    g.fillPoints(clipped,true);
+                }
                 continue;
             }
-            const polygon=corners.map(q=>projectPoint(q,camera));
+            const polygon=outline.map(q=>projectPoint(q,camera));
             if(polygon.some(q=>!q) || !polygon.some(q=>q && q.x>=left && q.x<=right && q.y<=640)) continue;
             g.fillStyle({ramp:0xdbaa55,leaves:0xeeb83b,lava:0xb92f22,gap:0x211b2b}[kind]);
             g.fillPoints(polygon as Vec[],true);
@@ -235,19 +252,42 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
         const a=ends[0],b=ends[1];
         if(!a || !b || Math.max(a.x,b.x)<left || Math.min(a.x,b.x)>right || Math.min(a.y,b.y)>640) continue;
         const color=p.slalomMissed?.[i]===p.lap ? 0xe64049 : p.slalomPassed?.[i]===p.lap ? 0x49e087 : i%2 ? 0x3285e8 : 0xe64049;
-        g.lineStyle(Math.max(2,a.scale*.7),color);
-        g.lineBetween(a.x,a.y,a.x,a.y-7*a.scale); g.lineBetween(b.x,b.y,b.x,b.y-7*b.scale);
+        if(meadow) {
+            const direction=Math.sign(b.x-a.x);
+            paintedPole(g,a,color,direction);
+            paintedPole(g,b,color,-direction);
+        } else {
+            g.lineStyle(Math.max(2,a.scale*.7),color);
+            g.lineBetween(a.x,a.y,a.x,a.y-7*a.scale); g.lineBetween(b.x,b.y,b.x,b.y-7*b.scale);
+        }
         gateMark(g,(a.x+b.x)/2,(a.y+b.y-7*(a.scale+b.scale))/2,p.slalomMissed?.[i]===p.lap,p.slalomPassed?.[i]===p.lap);
     }
-    const sprites=[...((scenery && !theme.kart) ? [] : t.trees).map(tree=>({...tree,kind:'tree' as const})),...(scenery ? scenerySprites(t).map(item=>({...item,art:item.kind,kind:'scenery' as const})) : []),...e.karts.map(k=>({...k,kind:'kart' as const})),...e.crates.filter(c=>c.cooldown===0).map(c=>({...c,kind:'crate' as const})),...e.puddles.map(c=>({...c,kind:'puddle' as const}))]
+    // A pickup or puddle acts on the kart centre within three world units.
+    if(meadow) for(const object of [...e.crates,...e.puddles]) {
+        const crate='cooldown' in object;
+        if(crate && object.cooldown>0) continue;
+        const ring=groundPolygon(Array.from({length:32},(_,i)=>{
+            const a=i*Math.PI/16;
+            return {x:object.x+3*Math.cos(a),y:object.y+3*Math.sin(a)};
+        }),camera);
+        if(!ring || ring.every(v=>v.y>640) || ring.every(v=>v.x<left) || ring.every(v=>v.x>right)) continue;
+        const colour=crate ? 0x67d9ec : 0xb54bce;
+        g.fillStyle(colour,.18); g.fillPoints(ring,true);
+        g.lineStyle(1.5,colour,.85); g.strokePoints(ring,true);
+    }
+    const sprites=[...((meadow || (scenery && !theme.kart)) ? [] : t.trees).map(tree=>({...tree,kind:'tree' as const})),...(scenery ? (meadow ? meadowScenery(t) : scenerySprites(t)).map(item=>({...item,art:item.kind,kind:'scenery' as const})) : []),...e.karts.map(k=>({...k,kind:'kart' as const})),...e.crates.filter(c=>c.cooldown===0).map(c=>({...c,kind:'crate' as const})),...e.puddles.map(c=>({...c,kind:'puddle' as const}))]
         .map(item=>({item,screen:projectPoint(item,camera)})).filter(v=>v.screen!==null).sort((a,b)=>(b.screen?.depth ?? 0)-(a.screen?.depth ?? 0));
+    const capsules=meadow ? sprites.filter(v=>v.item.kind==='crate') : [];
     for(const {item,screen:a} of sprites) {
         if(!a) continue;
-        // David's trees (when drawn) are about 13 units tall and 13 wide: culled by their panel, not their trunk.
+        // Cull by the largest crown (six times the maximum trunk radius).
         const drawnTree=tree && (item.kind==='tree' || (item.kind==='scenery' && (item.art==='tree' || item.art==='fir')));
-        const half=drawnTree ? 7*a.scale : item.kind==='kart' ? Math.min(90,4*a.scale)/2 : (item.kind==='tree' || item.kind==='scenery') ? item.radius*a.scale : 1.5*a.scale;
-        const height=drawnTree ? 13*a.scale : item.kind==='kart' ? Math.min(90,4*a.scale) : (item.kind==='tree' || item.kind==='scenery') ? (5+item.radius)*a.scale : item.kind==='crate' ? 3*a.scale : a.scale;
+        const half=drawnTree ? 7.5*a.scale : item.kind==='kart' ? Math.min(90,4*a.scale)/2 : (item.kind==='tree' || item.kind==='scenery') ? item.radius*a.scale : 1.5*a.scale;
+        const height=drawnTree ? 15*a.scale : item.kind==='kart' ? Math.min(90,4*a.scale) : (item.kind==='tree' || item.kind==='scenery') ? (5+item.radius)*a.scale : item.kind==='crate' ? 3*a.scale : a.scale;
         if(a.x+half<left || a.x-half>right || a.y<top || a.y-height>640) continue;
+        // Only non-colliding props can disappear in front of a pickup.
+        if(item.kind==='scenery' && (item.art!=='tree' || theme.urban) && capsules.some(({screen:b})=>b && a.depth<=b.depth &&
+            Math.abs(a.x-b.x)<=half+2*b.scale && a.y-Math.max(height,3*half)<=b.y)) continue;
         cost.sprites++;
         // David's drawn trees (side view, facing the camera) once their chunk is loaded; the vector trees stay the fallback.
         if(drawnTree && tree(item,item.kind==='tree' ? 'engine' : item.art==='fir' ? 'fir' : 'tree',a,FAR-a.depth+2)) continue;
@@ -267,7 +307,7 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
         }
     }
     const a=projectPoint(t.finishLine.a,camera),b=projectPoint(t.finishLine.b,camera);
-    if(a && b) {
+    if(a && b && !meadow) {
         const g=layer?.(FAR-(a.depth+b.depth)/2+2) ?? graphics;
         g.lineStyle(Math.max(1,a.scale*.6),0xf4e6b1); g.lineBetween(a.x,a.y,a.x,a.y-8*a.scale); g.lineBetween(b.x,b.y,b.x,b.y-8*b.scale);
         // A continuous dark rail with white checks, two styles for the whole span.
@@ -283,13 +323,84 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
 }
 
 /** Boost strips, shortcut and finish checks as ground polygons, over the shader ground. */
-function groundMarks(g: Phaser.GameObjects.Graphics, t: Track, camera: Camera, left: number, right: number, boostGround: number): void {
+function groundMarks(g: Phaser.GameObjects.Graphics, t: Track, camera: Camera, left: number, right: number, boostGround: number, painted:boolean,palette?:Palette): void {
     const visible=(q: Vec[]): boolean => q.some(p=>p.x>=left && p.x<=right && p.y<=640) || (Math.min(...q.map(p=>p.x))<left && Math.max(...q.map(p=>p.x))>right);
-    const fill=(points: Vec[], color: number): void => {
+    const fill=(points: Vec[], color: number,alpha=1): void => {
         const q=groundPolygon(points,camera);
         if(!q || !visible(q)) return;
-        g.fillStyle(color); g.fillPoints(q,true);
+        g.fillStyle(color,alpha); g.fillPoints(q,true);
     };
+    if(painted) {
+        const c=t.circuit;
+        const rgb=([r,g,b]:Palette['vibreur'])=>r*65536+g*256+b;
+        const cap=palette ? rgb(palette.vibreur) : c.theme.border;
+        const jointColor=palette ? rgb(palette.bitume) : 0x422437;
+        const cos=Math.cos(camera.angle),sin=Math.sin(camera.angle);
+        const depth=(q:Vec)=>(q.x-camera.x)*cos+(q.y-camera.y)*sin+BEHIND;
+        const raised=(line:Vec[],h:number)=>line.map(p=>({x:p.x,y:p.y-(p.y-HORIZON)*h/HEIGHT}));
+        const face=(points:Vec[],color:number,alpha=1)=>{ g.fillStyle(color,alpha); g.fillPoints(points,true); };
+        // Interpolate the lateral coordinate only. Recomputing depth from a
+        // clipped world point can put it a fraction behind the near plane.
+        const line=([a,b]:Vec[])=>{
+            if(!a || !b) return [];
+            const da=depth(a),db=depth(b);
+            if(Math.max(da,db)<2 || Math.min(da,db)>FAR) return [];
+            const end=(p:Vec,q:Vec,d:number,other:number)=>{
+                const z=Math.max(2,Math.min(FAR,d));
+                const u=z===d ? 0 : (z-d)/(other-d);
+                return projectAtDepth(p.x-camera.x+u*(q.x-p.x),p.y-camera.y+u*(q.y-p.y),camera.angle,z);
+            };
+            return [end(a,b,da,db),end(b,a,db,da)];
+        };
+        const range=(p:{x:number;depth:number;scale:number})=>((p.x-180)/p.scale)**2+p.depth**2;
+        for(const rail of railSections(t)) {
+            const shadow=groundPolygon(rail.shadow,camera);
+            if(!shadow || shadow.every(p=>p.x<left) || shadow.every(p=>p.x>right) || shadow.every(p=>p.y>730)) continue;
+            const [a,b]=line(rail.inside),[c1,d]=line(rail.outside);
+            if(!a || !b || !c1 || !d) continue;
+            face(shadow,0x23162e,.42);
+            const [start,end]=range(a)<range(c1) ? [a,b] as const : [c1,d] as const;
+            const strip=(low:number,high:number,color:number)=>{
+                face([...raised([start,end],low),...raised([end,start],high)],color);
+            };
+            strip(0,.98,0x352338);
+            strip(.21,.86,rail.color);
+            strip(.71,.82,0xffefbf);
+            strip(.29,.38,0x63384a);
+            const joint=[start,{x:start.x+(end.x-start.x)*.065,y:start.y+(end.y-start.y)*.065}];
+            face([...joint,...raised(joint,.98).reverse()],jointColor);
+            face(raised([a,b,d,c1],.98),cap);
+        }
+        // The two timber bridges and the intact sides of the broken deck.
+        const first=c.theme.kart==='bamboo' ? 27 : c.theme.kart==='autumn' ? 78 : undefined;
+        for(const i of first===undefined ? c.gap ?? [] : [first,first+1,first+2,first+3]) {
+            const f=kartFootprint(t,i,'ramp');
+            const point=(u:number,v:number)=>({x:f.a.x+(f.b.x-f.a.x)*u+v*f.nx,y:f.a.y+(f.b.y-f.a.y)*u+v*f.ny});
+            // Leave the shader pad visible where it shares the timber approach.
+            const alpha=t.boosts.some(b=>b.index===i || b.index===i+1) ? .35 : 1;
+            const plank=(u:number,end:number,color:number)=>{ fill([point(u,-f.half),point(end,-f.half),point(end,f.half),point(u,f.half)],color,alpha); };
+            plank(0,1,0x845934);
+            for(const u of [0,.25,.5,.75]) {
+                plank(u,u+.032,0xffcd86);
+                plank(u+.22,u+.25,0x412432);
+                if(c.gap) for(const side of [-1,1]) {
+                    const v=side*f.half;
+                    fill([point(u+.08,v*.6),point(u+.095,v*.6),point(u+.14,v*.98),point(u+.115,v*.98)],0xb97948,alpha);
+                }
+            }
+        }
+        for(const {a,b} of t.bermEdges) {
+            const len=Math.hypot(b.x-a.x,b.y-a.y), x=(b.y-a.y)/len,y=(a.x-b.x)/len;
+            fill([{x:a.x+x,y:a.y+y},{x:b.x+x,y:b.y+y},{x:b.x-x,y:b.y-y},{x:a.x-x,y:a.y-y}],0xffe6a1);
+        }
+        for(const p of harbours(t)) {
+            const dock=(dx:number,w:number,h:number,color:number)=>{ fill([
+                {x:p.x+dx-w,y:p.y-h},{x:p.x+dx+w,y:p.y-h},{x:p.x+dx+w,y:p.y+h},{x:p.x+dx-w,y:p.y+h},
+            ],color); };
+            dock(0,7,5,0xffdc97); dock(0,6.5,4.5,0x218abb);
+            for(const x of [-3,3]) dock(x,.5,4,0xe59250);
+        }
+    }
     const route=t.circuit.shortcut;
     if(route) {
         const a=t.points[route.from], b=t.points[route.to];
@@ -297,9 +408,24 @@ function groundMarks(g: Phaser.GameObjects.Graphics, t: Track, camera: Camera, l
             const angle=Math.atan2(b.y-a.y,b.x-a.x), r=route.width/2, outline:Vec[]=[];
             for(let i=0;i<=8;i++) { const u=angle+Math.PI/2+i*Math.PI/8; outline.push({x:b.x+Math.cos(u-Math.PI)*r,y:b.y+Math.sin(u-Math.PI)*r}); }
             for(let i=0;i<=8;i++) { const u=angle+Math.PI/2+i*Math.PI/8; outline.push({x:a.x+Math.cos(u)*r,y:a.y+Math.sin(u)*r}); }
+            if(painted) {
+                const dx=b.x-a.x,dy=b.y-a.y;
+                const point=(u:number,v:number)=>({x:a.x+dx*u-v*Math.sin(angle),y:a.y+dy*u+v*Math.cos(angle)});
+                for(const side of [-1,1]) {
+                    const strip=(inner:number,outer:number,color:number)=>{ fill([
+                        point(.2,inner*side),point(.8,inner*side),point(.8,outer*side),point(.2,outer*side),
+                    ],color); };
+                    strip(r,r+3.5,0x247ca2); strip(r,r+1.5,0x4dc8ca);
+                }
+            }
             fill(outline,0xd0a267);
+            if(painted) {
+                const q=groundPolygon(outline,camera);
+                if(q && visible(q)) { g.lineStyle(2,0xffe2a2); g.strokePoints(q,true); }
+            }
         }
     }
+    if(painted) return;
     for(const b of t.boosts) fill(boostStrip(t,b).corners,boostGround);
     const f=t.finishLine, vx=f.b.x-f.a.x, vy=f.b.y-f.a.y, length=Math.hypot(vx,vy), ux=vx/length, uy=vy/length;
     const at=(along: number, across: number): Vec => ({x:f.a.x+ux*along-uy*across,y:f.a.y+uy*along+ux*across});

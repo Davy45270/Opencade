@@ -21,8 +21,8 @@ export const mobileMutations = [
   [
     "point_pouce_invisible",
     "src/games/derapage/scene.ts",
-    "g.fillCircle(x + this.thumb.dx / reach * ratio, y + this.thumb.dy / reach * ratio, 7);",
-    "g.fillCircle(x + this.thumb.dx / reach * ratio, y + this.thumb.dy / reach * ratio, 0);"
+    "stick.fillCircle(x + this.thumb.dx / reach * ratio, y + this.thumb.dy / reach * ratio, 7);",
+    "stick.fillCircle(x + this.thumb.dx / reach * ratio, y + this.thumb.dy / reach * ratio, 0);"
   ],
   [
     "projections_figees",

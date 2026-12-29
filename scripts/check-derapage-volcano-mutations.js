@@ -1,7 +1,7 @@
 /* global process, console */
 import assert from 'node:assert/strict';
 process.argv.push('--harness-only');
-const {sceneFingerRun}=await import('./derapage-mobile-scene.js');
+const {sceneFingerRun,checkVolcanoTime}=await import('./derapage-mobile-scene.js');
 process.argv.pop();
 const {circuits,legacyCircuits}=await import('../src/engines/derapage/circuits.ts');
 const {kartMechanic}=await import('../tests/level-catalogue-kart-checks.ts');
@@ -19,6 +19,10 @@ try {
 
     circuits[26]={...original,controls:legacyCircuits[26].controls,jumps:[40],gap:[41],forwardRails:false,jumpLanes:false,bypassEntryInset:undefined};
     const bamboo=await sceneFingerRun(17),volcano=await sceneFingerRun(26,'play',150,72,3251,400,12);
-    assert.throws(()=>assert(volcano.raceMs<1.5*bamboo.raceMs),{name:'AssertionError'});
+    // The old bend now finishes in time but still sends the kart backwards for 800 ms.
+    assert.equal(volcano.laps,3);
+    assert.throws(()=>assert(volcano.maxReverseMs<=500),{name:'AssertionError'});
+    checkVolcanoTime(volcano,bamboo.raceMs);
+    assert.throws(()=>checkVolcanoTime({raceMs:1.5*bamboo.raceMs},bamboo.raceMs),{name:'AssertionError'});
     console.log('Mutation rejected: original narrow bend around the jump');
 } finally {circuits[26]=original;}

@@ -34,7 +34,8 @@ export function readSave(storage?: StoragePort, id = 'bubble', count = 10): Save
                             if (name && (id !== 'derapage' || (legacyCircuits.some(c => c.name === name) || circuits.some(c => c.name === name))))
                                 circuitRecords[name] = Math.min(circuitRecords[name] ?? Infinity, time);
                         }
-                const view = id === 'derapage' && (value as Record<string, unknown>).view === '3d' ? { view: '3d' as const } : {};
+                const preference = (value as Record<string, unknown>).view;
+                const view: Pick<Save, 'view'> = id === 'derapage' && (preference === '3d' || preference === 'top') ? { view: preference } : {};
                 const raw = (value as Record<string, unknown>).cleared;
                 const cleared = typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= count ? { cleared: raw } : {};
                 return records === undefined ? { unlocked, best, ...cleared, ...view } : { unlocked, best, ...cleared, circuitRecords, ...view };

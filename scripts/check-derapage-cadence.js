@@ -21,6 +21,7 @@ async function renderBudget() {
         const h = await mount('derapage', 'dragon');
         h.session.send('start');
         try {
+            h.scene.view3d = false;
             h.engine.loadLevel(level, 28);
             h.baked.length = 0; h.removedTextures.length=0;
             h.frame(); // Cold road rasterization is charged once, separately.
@@ -167,6 +168,7 @@ async function clockChecks() {
     const h = await mount('derapage', 'dragon');
         h.session.send('start');
     try {
+        h.scene.view3d = false;
         h.scene.draw = () => {};
         h.scene.previousFrame = undefined;
         h.scene.update(0, 16);
@@ -177,6 +179,7 @@ async function clockChecks() {
         h.scene.updatePaused();
         h.scene.update(10000, 16);
         assert(Math.abs(h.engine.time - before - 250) < 1e-8, 'resume establishes a fresh timestamp');
+        assert.equal(h.scene.cadence.elapsed, 0);
         h.scene.view3d = true;
         for (let frame = 1; frame <= 8; frame++) h.scene.update(10000 + frame * 250, 16);
         assert.equal(h.scene.cadence.elapsed, 2000, '3D cadence uses the same true intervals');
@@ -793,7 +796,7 @@ if(process.argv.includes('--audit-mutations')) {
 const { mutationModule } = await import('./mutation-module.js');
 // Execute actual scene mutations: an inflated render and a return to smoothed time.
 for (const [name, before, after, check] of [
-    ['road redrawn each frame', 'this.road?.draw(t,project,scale,this.overviewMode ? 0 : angle,treesReady,decorReady,parisReady);', 'this.road?.destroy(); this.road?.draw(t,project,scale,this.overviewMode ? 0 : angle,treesReady,decorReady,parisReady);', renderBudget],
+    ['road redrawn each frame', 'this.road?.draw(t,project,scale,', 'this.road?.destroy(); this.road?.draw(t,project,scale,', renderBudget],
     ['smoothed simulation delta', 'this.tick(this.manual ? 0 : delta);', 'this.tick(this.manual ? 0 : Number(arguments[1]));', clockChecks],
     ['uncapped hidden interval', 'Math.min(250, elapsed)', 'elapsed', clockChecks],
 ]) {
@@ -802,9 +805,9 @@ for (const [name, before, after, check] of [
     console.log(`Mutation rejected: ${name}`);
 }
 for(const [name,file,before,after] of [
-    ['jointures_raster_sans_disques','road','}), 5);','}), 0);'],
+    ['jointures_raster_sans_disques','road','g.fillCircle(q.x,q.y,half*scale);','g.fillCircle(q.x,q.y,0);'],
     ['origine_texture_centree','road','.setOrigin(0, 0);','.setOrigin(0.5, 0.5);'],
-    ['route_retrecie','road','.setScale(scale / 5)','.setScale(scale / 10)'],
+    ['route_retrecie','road','.setScale(scale / 5 / this.resolution)','.setScale(scale / 10 / this.resolution)'],
     ['rotation_route_figee','road','.setRotation(rotation)','.setRotation(0)'],
     ['route_decalee','road','.setPosition(origin.x, origin.y)','.setPosition(origin.x + 100, origin.y)'],
     ['route_visible_en_3d','road','hide(): void { this.image?.setVisible(false); }','hide(): void { this.image?.setVisible(true); }'],

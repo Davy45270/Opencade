@@ -1,3 +1,4 @@
+import { preferTop } from './derapage-view';
 import { test, expect, goHome } from './fixture';
 
 test('PWA : accueil, victoire et sauvegarde sans connexion', async ({ page, context }, info) => {
@@ -38,6 +39,7 @@ test('PWA : accueil, victoire et sauvegarde sans connexion', async ({ page, cont
 });
 
 test('Pistouille hors ligne dès la première course, deux vues et record local', async ({page,context}) => {
+    await preferTop(page);
     await page.addInitScript(()=>{ localStorage.setItem('arcade-lab:derapage:controls:v1',JSON.stringify({camera:'rotating',assist:true})); });
     await page.goto('/?test=1&pwa=1#/');
     await page.evaluate(async()=>{ await navigator.serviceWorker.ready; });

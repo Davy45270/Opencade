@@ -1,3 +1,4 @@
+import { preferTop } from './derapage-view';
 import { test, expect } from './fixture';
 import type { Page, TestInfo } from '@playwright/test';
 import { Finger } from './finger-stepped';
@@ -20,6 +21,7 @@ for (const game of games) test(`P-${game} doigt bruité : niveaux 1 et 10`, asyn
     await page.addInitScript(character => { localStorage.setItem('arcade-lab:character:v1', character); }, character);
     // Serpentin's noisy finger plays the optional grouped cross (swipes are the default).
     if (game === 'serpentin') await page.addInitScript(() => { localStorage.setItem('arcade-lab:serpentin:cross:v1', 'on'); });
+    if (game === 'derapage') await preferTop(page);
     await Finger.prepare(page);
     await page.goto(`/?test=1#/${game}`);
     await expect.poll(() => page.evaluate(game => Boolean(game === 'derapage' ? window.__DERAPAGE_TEST__ : game === 'bubble' ? window.__BUBBLE_TEST__ : window.__SERPENTIN_TEST__), game), { timeout: 30000 }).toBe(true);
