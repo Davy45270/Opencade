@@ -1,0 +1,152 @@
+{
+ "frames": {
+  "bambou": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 94,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 94,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 94,
+    "h": 160
+   }
+  },
+  "cerisier": {
+   "frame": {
+    "x": 100,
+    "y": 2,
+    "w": 135,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 135,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 135,
+    "h": 160
+   }
+  },
+  "erable": {
+   "frame": {
+    "x": 239,
+    "y": 2,
+    "w": 136,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 160
+   }
+  },
+  "feuillu": {
+   "frame": {
+    "x": 379,
+    "y": 2,
+    "w": 156,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 156,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 156,
+    "h": 160
+   }
+  },
+  "palmier": {
+   "frame": {
+    "x": 539,
+    "y": 2,
+    "w": 149,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 149,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 149,
+    "h": 160
+   }
+  },
+  "pommier": {
+   "frame": {
+    "x": 692,
+    "y": 2,
+    "w": 144,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 160
+   }
+  },
+  "sapin": {
+   "frame": {
+    "x": 840,
+    "y": 2,
+    "w": 128,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 160
+   }
+  }
+ },
+ "meta": {
+  "image": "arbres.webp",
+  "size": {
+   "w": 970,
+   "h": 164
+  },
+  "scale": "1"
+ }
+}

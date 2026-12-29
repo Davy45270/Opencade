@@ -1,0 +1,32 @@
+{
+ "frames": {
+  "panorama": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 2044,
+    "h": 724
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 2044,
+    "h": 724
+   },
+   "sourceSize": {
+    "w": 2044,
+    "h": 724
+   }
+  }
+ },
+ "meta": {
+  "image": "horizon.webp",
+  "size": {
+   "w": 2048,
+   "h": 728
+  },
+  "scale": "1"
+ }
+}
