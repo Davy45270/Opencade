@@ -184,6 +184,7 @@ uniform sampler2D uInner;
 uniform sampler2D uKerb;
 uniform sampler2D uMark;  // red: tunnel, green: forest relief
 uniform vec4 uCamera;   // x, y, cos, sin
+uniform float uTop;
 uniform vec4 uView;     // left, width, horizon, height × focal
 uniform vec4 uLens;     // focal, behind, physical px per world unit, sky fade top
 uniform vec4 uBox;      // field x, y, 1 / extent, kerb period
@@ -237,7 +238,7 @@ float nearEdge(vec2 uv) {
 }
 void main() {
     float x = uView.x + outTexCoord.x * uView.y;
-    float y = (1. - outTexCoord.y) * 640.;
+    float y = (1. - outTexCoord.y) * (640. - uTop) + uTop;
     if (y < uView.z + .5) {
         float t = smoothstep(uLens.w, 96., y);
         gl_FragColor = vec4(mix(uSkyHigh, uSkyTop, t), 1.);
@@ -449,9 +450,11 @@ export class Ground3d {
             }, 0, 0, 360, 640, [this.fieldKey]);
             this.shader.setOrigin(0, 0).setDepth(.5);
         }
+        // The panorama already covers the sky. Leave one unit of overlap.
+        const top=this.theme==='meadow' ? view.horizon-1 : 0;
         const {a,b}=t.finishLine;
         Object.assign(this.uniforms, {
-            uSurface:t.circuit.snow.length ? 1 : t.circuit.family==='bmx' ? 2 : 0,
+            uTop:top, uSurface:t.circuit.snow.length ? 1 : t.circuit.family==='bmx' ? 2 : 0,
             uFinish:this.theme==='meadow' ? [a.x,a.y,b.x-a.x,b.y-a.y] : [0,0,0,0],
             uCamera: [camera.x, camera.y, Math.cos(camera.angle), Math.sin(camera.angle)],
             uView: [view.left, view.width, view.horizon, view.heightFocal],
@@ -461,7 +464,7 @@ export class Ground3d {
             uTint: style.tint, uKerbColor: rgb(style.kerbColor), uSkyTop: rgb(sky.top), uSkyHigh: rgb(sky.high), uHaze: rgb(sky.haze),
             uTiles: [TILE.road, TILE.ground, style.ring === 'grass' ? TILE.grass : TILE.ground],
         });
-        this.shader.setPosition(view.left, 0).setSize(view.width, 640).setDisplaySize(view.width, 640).setVisible(true);
+        this.shader.setPosition(view.left, top).setSize(view.width, 640-top).setDisplaySize(view.width, 640-top).setVisible(true);
     }
     /**
      * The shell limits Phaser to one texture unit per batch (maxTextures: 1), so Phaser binds only the field, on unit 0.

@@ -50,7 +50,8 @@ export function renderResult(host: HTMLElement, r: RaceResult): void {
         list.append(item);
     }
     const heading = r.cupRaces === undefined ? 'Classement' : `Classement · COUPE ${String(r.cupRaces)}/4`;
-    host.replaceChildren(tiles, make('span', 'pistouille-heading', heading), list);
+    // The finishing order is the result of the race: it comes first, the times are only details below it.
+    host.replaceChildren(make('span', 'pistouille-heading', heading), list, tiles);
 }
 /** Podium of the three first karts, drawn with the karts of the race (`kart` gives the drawn front view of a
  *  mascot, or nothing until its chunk is loaded: the step stays, with the kart's colour). Canvas 400 × 260. */

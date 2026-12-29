@@ -830,6 +830,39 @@ body.meadow #result h2 {
   width: 210px; height: 126px; margin: auto; padding: 52px 0 0;
   background: var(--meadow-arrivee); font: italic 800 17px/22px system-ui;
 }
+/* Result and level panels wear the race's own night blue and gold, like the start button. */
+body.derapage :is(#result, #level-select) {
+  background: linear-gradient(#39386a, #111132 65%); color: white; border: 3px solid #ffc345;
+  border-radius: 26px; box-shadow: inset 0 1px #fff3cc, 0 4px 10px #150931;
+}
+body.derapage #result > .primary {
+  min-height: 60px; border: 3px solid #fff3cc; border-radius: 32px; color: #201638;
+  background: linear-gradient(#fff5b4, #ffbb32 65%, #fa8826); font: italic 900 21px system-ui;
+  box-shadow: 0 3px 0 #a84d10, 0 6px 12px 12px #15153a;
+}
+body.derapage #result > .primary:active { transform: translateY(3px); box-shadow: 0 0 0 #a84d10, 0 3px 12px 12px #15153a; }
+body.derapage #result .icon {
+  background: linear-gradient(#39386a, #111132 65%); color: #ffd15a; border: 2px solid #ffc345; border-radius: 50%;
+}
+body.derapage #result :is(.pistouille-stat, .pistouille-rank) { background: #0d0d2ab3; border-color: #6a63a8; }
+body.derapage #result .pistouille-rank.you { background: #5a3a12; outline-color: #ffc345; }
+body.derapage #result .pistouille-podium { width: min(190px, 100%); }
+body.derapage #result .pistouille-stats { margin-top: 10px; }
+body.derapage #result .pistouille-you { background: #ffc345; }
+body.derapage #result :is(.pistouille-label, .pistouille-heading) { color: #d8d3ff; }
+/* On its side the phone is short: podium on the left, finishing order beside it. */
+@media (orientation: landscape) and (height < 500px) {
+  body.derapage #result:not([hidden]) {
+    display: grid; grid-template-columns: 220px minmax(0, 1fr); column-gap: 14px; justify-items: center; align-content: start;
+    width: min(620px, 88%); max-height: 94%;
+  }
+  body.derapage #result > * { grid-column: 1; }
+  body.derapage #result > .meadow-summary { display: none; }
+  body.derapage #result > #result-scores { grid-area: 1 / 2 / span 2 / 3; width: 100%; }
+  body.derapage #result > :is(.primary, .result-secondary) { grid-column: 1 / -1; }
+  body.derapage #result > .result-secondary { order: 2; }
+  body.derapage #result > .primary { min-height: 52px; }
+}
 body.meadow #result :is(.pistouille-label,.pistouille-new,.pistouille-you,.pistouille-heading) {
   font-size: 14px; white-space: normal;
 }

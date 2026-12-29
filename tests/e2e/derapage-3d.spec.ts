@@ -119,6 +119,8 @@ test('Y07 arrivée pilotée et panneau commun aux deux vues',async({page})=>{
         await expect(page.locator('#result-scores')).toContainText('Meilleur tour');
         await expect(page.locator('#result-scores')).toContainText('Record du circuit');
         await expect(page.locator('#result-scores')).toContainText('Classement');
+        // The finishing order is the result: it comes before the times.
+        expect(await page.locator('#result-scores').evaluate(host=>[...host.children].map(child=>child.className))).toEqual(['pistouille-heading','pistouille-ranking','pistouille-stats']);
         await expect(page.locator('#next-level')).toBeVisible();
         await expect(page.locator('#replay-level')).toBeVisible();
         // A phone with its browser bars, upright then on its side: the way forward is on screen without scrolling.
@@ -127,6 +129,7 @@ test('Y07 arrivée pilotée et panneau commun aux deux vues',async({page})=>{
         for(const small of [{width:390,height:600},{width:844,height:340}]) {
             await page.setViewportSize(small);
             await expect(page.locator('#next-level')).toBeInViewport({ratio:1});
+            await expect(page.locator('.pistouille-rank').first()).toBeInViewport({ratio:1});
         }
         await page.setViewportSize(size);
         results.push({title:await page.locator('#result-title').textContent(),scores:await page.locator('#result-scores').innerText()});
