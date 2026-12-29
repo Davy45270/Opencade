@@ -40,6 +40,10 @@ test('V04–V05 une vignette non vide et animée par jeu enregistré', async ({ 
     }
 });
 test('V06 reduce : une seule image fixe', async ({ page }) => {
+    await page.route('**/ferraille/vignette.webp', async route => {
+        await page.waitForTimeout(300);
+        await route.continue();
+    });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/?test=1#/');
     await page.locator('canvas[data-game="ferraille"]').scrollIntoViewIfNeeded();

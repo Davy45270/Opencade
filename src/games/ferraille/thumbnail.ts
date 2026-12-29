@@ -1,6 +1,8 @@
+import { preview } from './offline';
 import { createDemo } from '../../engines/ferraille/demo';
 import { PALETTES } from '../../engines/ferraille/appearance';
-import { TILE } from '../../engines/ferraille/engine';
+import { ids } from '../../characters/model';
+import { TILE, type State } from '../../engines/ferraille/engine';
 import { actionThemes, emblems, type FighterView } from '../../characters/arcade-art';
 import { enemyArt, weaponArt } from './actors-art';
 import { drawModule } from './modules-art';
@@ -9,8 +11,30 @@ import { DECOR_PARTS, VIEW, decorFactor, decorKey, decorPart, decorWidth, doorAr
 import { bakeArt, canvasGraphics, sprite, thumbnailHero } from '../thumbnail-art';
 import type { Thumbnail } from '../thumbnail';
 export { createDemo };
-/** The game's screen (360 × 640, same camera and scale), framed on the hero: the baked parallax
- * city, the tiles, platforms, modules, robots and the chosen hero's fighter come from the game's art. */
+// Small sheet assembled from four running poses per companion and the factory atlas.
+// Keep the full-size level pages out of the catalogue.
+function paintedPreview(c: CanvasRenderingContext2D, sheet: HTMLImageElement, s: State, row: number): void {
+    const left = s.hero.x - 39, floor = 91 + Math.max(0, 234 - s.hero.y) * .35;
+    const shift = Math.floor(left * .22) % 192;
+    c.drawImage(sheet, 0, 480, 384, 192, -shift, 0, 192, floor + 1);
+    c.drawImage(sheet, 0, 480, 384, 192, 192 - shift, 0, 192, floor + 1);
+    c.fillStyle = '#42232b';
+    c.fillRect(0, floor, 160, 120 - floor);
+    for (let col = Math.floor(left / TILE); col * TILE < left + 160; col++) {
+        for (let y = 10; y < 19; y++) if (s.tiles[y * s.columns + col]) {
+            c.drawImage(sheet, y === 16 ? 0 : 96, 672, 96, 96, Math.floor(col * TILE - left), floor + (y - 16) * TILE, TILE, TILE);
+        }
+    }
+    for (const p of s.platforms) c.drawImage(sheet, 0, 672, 96, 96, p.x - left, floor + p.y - 256, p.w, p.h);
+    for (const e of s.enemies) c.drawImage(sheet, 192, 672, 96, 96, e.x - left - 7, floor + e.y + e.h - 285, 30, 30);
+    for (const shot of s.shots) c.drawImage(sheet, 288, 672, 96, 96, shot.x - left, floor + shot.y - 265, 22, 22);
+    const frame = s.grounded ? Math.floor(s.ticks / 7) % 4 : 1;
+    // A 96 px pose never covers more than 192 physical pixels. Its soles, 10 px above
+    // the bottom of the frame, keep the same height at every size.
+    const size = Math.min(62, 192 / (globalThis.devicePixelRatio || 1));
+    c.drawImage(sheet, frame * 96, row * 96, 96, 96, 52 - size / 2, floor + s.hero.y + s.hero.h - 312 + (62 - size) * 86 / 96, size, size);
+}
+
 const K = 160 / 360, WINDOW = 120 / K, RES = K * 2;
 export function createThumbnail(seed = 1000): Thumbnail {
     const demo = createDemo(seed), hero = thumbnailHero(), motif = actionThemes[hero].primary;
@@ -20,9 +44,20 @@ export function createThumbnail(seed = 1000): Thumbnail {
         if (s.blocks.some(b => b.gap > 0 && (b.start + 7) * 16 > s.hero.x && (b.start + 7) * 16 < s.hero.x + 72)) break;
         demo.step();
     }
+    let sheet: HTMLImageElement | undefined;
+    let retryOnline = false;
     let framing = -1;
     return { step: () => { demo.step(); }, get restarts() { return demo.restarts; }, read: () => demo.engine.snapshot(), draw(c) {
         const e = demo.engine, s = e.state, h = s.hero, level = e.level;
+        if ((!sheet || (retryOnline && navigator.onLine)) && typeof Image !== 'undefined') {
+            retryOnline = false;
+            const image = sheet = new Image();
+            void preview('vignette.webp').then(src => { image.src = src; }).catch(() => { retryOnline = !navigator.onLine; });
+        }
+        if (sheet?.complete && sheet.naturalWidth) {
+            paintedPreview(c, sheet, s, ids.indexOf(hero));
+            return;
+        }
         const camera = Math.max(0, Math.min(s.columns * TILE - VIEW.width / VIEW.scale, h.x - 42)), top = Math.max(88, h.y - 146);
         const xx = (x: number): number => (x - camera) * VIEW.scale, yy = (y: number): number => (y - top) * VIEW.scale + VIEW.worldTop;
         const feet = yy(h.y + h.h), target = Math.max(0, Math.min(640 - WINDOW, feet - WINDOW * .72));

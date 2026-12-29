@@ -230,6 +230,10 @@ and the [security policy](SECURITY.md) before contributing.
 The Dérapage track, prop and tree drawings listed in
 [docs/derapage-dessins.md](docs/derapage-dessins.md) are licensed under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), attribution Davy45270.
+The painted Ferraille drawings in `public/ferraille/` (characters, vehicles,
+guardians, scenery, effects, thumbnails) were generated with an AI image tool at
+the direction of Davy45270 and are licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), attribution Davy45270.
 
 Pistouille adds alternating slalom gates with time penalties, snow and downhill acceleration, banked BMX turns and jumps, and continuous urban rails.
 

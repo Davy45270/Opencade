@@ -83,16 +83,18 @@ export function sceneryTheme(level: number, theme: string): string {
 }
 
 /** Only the small moving parts remain live; none of the opaque depths is redrawn. */
-export function sceneryMotion(g: Phaser.GameObjects.Graphics, level: number, camera: number, ticks: number, reduced: boolean, theme: string): void {
+export function sceneryMotion(g: Phaser.GameObjects.Graphics, level: number, camera: number, ticks: number, reduced: boolean, theme: string, span?: number): void {
     const jungle = level === 13 || theme === 'jungle', fortress = level === 5 || theme === 'desert', t = reduced ? 0 : ticks;
-    if (!jungle && !fortress) for (let i = -1; i < 6; i++) {
+    if (!jungle && !fortress) for (let i = -1; i < (span ? Math.ceil(span / 80) + 1 : 6); i++) {
         const x = i * 80 - camera * .55 % 80;
         g.fillStyle(0xe9c45f); g.fillRect(x + 48, 475 + Math.sin(t / 24 + i) * 5, 32, 15);
     }
-    if (level === 23) { g.lineStyle(5, 0xffdf43); for (let i = 0; i < 14; i++) g.lineBetween(i * 29, 501 + Math.sin(t / 18 + i) * 6, i * 29 + 22, 510); }
-    g.fillStyle(0xf7702d); g.fillTriangle(215, 370, 236, 323 - t % 8, 260, 370);
-    g.fillStyle(0xffdb55); g.fillTriangle(224, 370, 239, 340, 251, 370);
-    for (let i = 0; i < 6; i++) if (level === 23 || !jungle && !fortress) {
+    if (level === 23) { g.lineStyle(5, 0xffdf43); for (let i = 0; i < (span ? Math.ceil(span / 29) + 1 : 14); i++) g.lineBetween(i * 29, 501 + Math.sin(t / 18 + i) * 6, i * 29 + 22, 510); }
+    for (let x = 0; x < (span ?? 360); x += 360) {
+        g.fillStyle(0xf7702d); g.fillTriangle(x + 215, 370, x + 236, 323 - t % 8, x + 260, 370);
+        g.fillStyle(0xffdb55); g.fillTriangle(x + 224, 370, x + 239, 340, x + 251, 370);
+    }
+    for (let i = span ? -1 : 0; i < (span ? Math.ceil(span / 76) + 1 : 6); i++) if (level === 23 || !jungle && !fortress) {
         const x = i * 76 - camera * .7 % 76;
         g.fillStyle(0xff682c); g.fillTriangle(x + 45, 546, x + 57, 502 - t % 15, x + 69, 546);
         g.fillStyle(0xffe368); g.fillTriangle(x + 50, 546, x + 57, 517, x + 64, 546);

@@ -9,6 +9,28 @@ function flat(): Engine {
 }
 function frames(e: Engine, n: number): void { for (let i = 0; i < n; i++) e.step(DT); }
 function enemy(kind: Enemy['kind'], x = 100): Enemy { return { kind, x, y: 242, w: 14, h: 14, vx: 20, vy: 0, hp: 1, clock: 0, originY: 190, phase: 0 }; }
+it('ne crédite plus un gardien déjà vaincu par le Super-tir', () => {
+    const e = new Engine();
+    e.loadLevel(4, 28);
+    const s = e.state, b = s.boss;
+    if (!b) throw new Error('Gardien absent');
+    s.checkpoints = [];
+    s.bonuses = [];
+    const hit = (hp: number) => {
+        s.hero.x = b.x - 180;
+        b.clock = 1300;
+        s.grace = 900;
+        b.hp = hp;
+        const before = s.score;
+        s.shots = [{ x: b.x + b.w / 2, y: b.y + b.h / 2, w: 4, h: 4, vx: 0, vy: 0, friendly: true, life: 1000, kind: 'single' }];
+        e.step(DT);
+        return s.score - before;
+    };
+    expect(hit(5)).toBe(20);
+    expect(b.hp).toBe(4);
+    expect(hit(0)).toBe(500);
+    expect(b.hp).toBe(0);
+});
 describe('Ferraille', () => {
     it('F01 gravité, hauteur variable, coyote 100 ms et tampon 100 ms', () => {
         const long = flat(), short = flat();
@@ -104,16 +126,116 @@ describe('Ferraille diversité passe 51', () => {
 });
 
 describe('plan plein écran', () => {
-    it('bandeau et terrain se partagent le canevas sans se recouvrir, terrain au moins aussi large que l’ancien monde', async () => {
+    it('bandeau séparé en portrait tactile, superposé en grand écran, terrain au moins aussi large que l’ancien monde', async () => {
         const { ferraillePlan, FIELD_HEIGHT, MIN_SPAN, MAX_SPAN } = await import('../src/games/ferraille/plan');
         for (const [w, h] of [[360, 250], [390, 480], [390, 680], [844, 226], [820, 1016], [1280, 700]] as const) for (const pause of [false, true]) {
             const p = ferraillePlan(w, h, pause), { hud, field } = p;
-            expect(hud.y + hud.h <= field.y + 0.01 || hud.x + hud.w <= field.x + 0.01, `${String(w)}×${String(h)}`).toBe(true);
+            if (pause && w <= h || w < 600 && !pause) expect(hud.y + hud.h).toBeLessThanOrEqual(field.y + .01);
+            else expect(field).toEqual({ x: 0, y: 0, w, h });
             expect(field.x).toBeGreaterThanOrEqual(-0.01); expect(field.x + field.w).toBeLessThanOrEqual(w + 0.01);
             expect(field.y + field.h).toBeLessThanOrEqual(h + 0.01);
-            expect(field.h).toBeCloseTo(FIELD_HEIGHT * p.zoom); expect(field.w).toBeCloseTo(p.span * p.zoom);
+            expect(field.h).toBeCloseTo((p.overlay ? p.decorHeight : FIELD_HEIGHT) * p.zoom); expect(field.w).toBeCloseTo(p.span * p.zoom);
             expect(p.span).toBeGreaterThanOrEqual(MIN_SPAN); expect(p.span).toBeLessThanOrEqual(MAX_SPAN);
             if (pause && w < 600) expect(hud.x + hud.w).toBeLessThanOrEqual(w - 60 + 0.01);
         }
     });
+});
+
+it.each([[844, 390, true], [740, 360, true], [932, 430, true], [1280, 800, false], [1920, 1080, false], [2560, 1080, false]] as const)('champ bord à bord %i × %i', async (w, h, touch) => {
+    const { ferraillePlan, MAX_SPAN, fieldFrame } = await import('../src/games/ferraille/plan');
+    const p = ferraillePlan(w, h, touch);
+    expect(p.field).toEqual({ x: 0, y: 0, w, h });
+    expect(p.span * p.zoom).toBeCloseTo(w);
+    expect(p.span).toBeLessThanOrEqual(MAX_SPAN);
+    expect(p.hud.x + p.hud.w).toBeLessThanOrEqual(w - 60);
+    expect(p.hudFont).toBeGreaterThanOrEqual(16);
+    for (const x of [32, 800, 1520]) for (const y of [234, 172, 92, 340]) {
+        const frame = fieldFrame(p, { x, y }, 1600);
+        const left = (x - frame.camera) * 2.6, top = (y - frame.top) * 2.6 + (p.decorHeight - 528) / 2;
+        expect((left - 5) * p.zoom).toBeGreaterThan(touch ? 136 : 0);
+        expect((left - 65) * p.zoom).toBeGreaterThan(p.hud.x + p.hud.w);
+        expect(top - 5).toBeGreaterThan(0);
+        expect((top + 22 * 2.6 + 5) * p.zoom).toBeLessThan(h);
+        expect((w - (touch ? 88 : 0)) / p.zoom - left - 5).toBeGreaterThanOrEqual(360 - 32 * 2.6);
+    }
+});
+
+it.each([
+    [390, 724, [0, 103, 390, 572], [9, 7, 312, 90], [118, 514, 34, 62]],
+    [360, 620, [0, 93, 360, 527], [8, 7, 283, 82], [109, 472, 31, 57]],
+] as const)('portrait tactile %i × %i figé', async (w, h, field, hud, hero) => {
+    const { ferraillePlan, fieldFrame } = await import('../src/games/ferraille/plan');
+    const p = ferraillePlan(w, h, true);
+    expect(Object.values(p.field).map(Math.round)).toEqual(field);
+    expect([10, 8, 340, 98].map(n => Math.round(n * p.hudZoom))).toEqual(hud);
+    const scale = 2.6 * p.zoom;
+    const frame = fieldFrame(p, { x: 300, y: 234 }, 1600);
+    expect([(300 - frame.camera) * scale, p.field.y + (234 - frame.top) * scale, 12 * scale, 22 * scale].map(Math.round)).toEqual(hero);
+});
+
+it.each([[740, 360, true], [844, 390, true], [1024, 768, true], [1180, 820, true], [600, 1200, false], [600, 200, false], [1920, 190, false], [2560, 1336, false]] as const)('both approaches and full sprite %i × %i', async (w, h, touch) => {
+    const { ferraillePlan, fieldFrame, WORLD_SCALE: k } = await import('../src/games/ferraille/plan');
+    for (const cross of [false, true]) {
+        const p = ferraillePlan(w, h, touch, true, undefined, cross);
+        const z = p.zoom;
+        expect(p.height).toBe(h);
+        expect((p.anchor * k - 6 - (touch ? 136 : 0) / z) / k).toBeGreaterThanOrEqual(cross ? 114 : 42);
+        expect(((w - (touch ? 88 : 0)) / z - p.leftAnchor * k - 6) / k).toBeGreaterThanOrEqual(cross ? 114 : 107);
+        expect(p.leftAnchor).toBeGreaterThan(p.anchor);
+        expect((p.anchor * k - 65) * z).toBeGreaterThan(p.hud.x + p.hud.w);
+        expect(p.decorHeight).toBeGreaterThanOrEqual(h / z);
+        for (const y of [92, 172, 234, 340]) {
+            const frame = fieldFrame(p, { x: 100, y }, 1600);
+            const top = (y - frame.top) * k - (528 - h / z) / 2;
+            expect(top - 86).toBeGreaterThan(0);
+            expect(top + 83).toBeLessThan(h / z);
+            if (y === 234) expect(top - 154 * k).toBeGreaterThan(12);
+        }
+    }
+});
+
+it('phone and desktop HUD bounds', async () => {
+    const { ferraillePlan } = await import('../src/games/ferraille/plan');
+    expect(ferraillePlan(844, 390, true).hud.w).toBeLessThanOrEqual(337);
+    expect(ferraillePlan(740, 360, true).hud.w).toBeLessThanOrEqual(340);
+    expect(ferraillePlan(1920, 976).hudFont).toBeCloseTo(22);
+});
+
+it('turning pans gradually unless motion is reduced', async () => {
+    const { lookLeft } = await import('../src/games/ferraille/plan');
+    const moving = lookLeft(0, -1, 0, 16, false);
+    expect(moving).toBeGreaterThan(0);
+    expect(moving).toBeLessThan(.2);
+    expect(lookLeft(0, 1, -120, 16, true)).toBe(1);
+    expect(lookLeft(1, 1, 0, 16, true)).toBe(0);
+});
+
+it('a falling bomb clears the HUD on tablets', async () => {
+    const { ferraillePlan } = await import('../src/games/ferraille/plan');
+    const p = ferraillePlan(1024, 768, true);
+    expect((p.anchor * 2.6 - 13) * p.zoom).toBeGreaterThan(p.hud.x + p.hud.w);
+});
+
+it('tall fields have a full-height backdrop', async () => {
+    const { ferraillePlan } = await import('../src/games/ferraille/plan');
+    const p = ferraillePlan(600, 1200);
+    expect(p.decorHeight * p.zoom).toBeGreaterThanOrEqual(1200);
+});
+
+it.each([4, 9, 14, 19, 24, 29])('agrandit le contact et la cible sans déplacer une sauvegarde du niveau index %i', level => {
+    const e = new Engine();
+    e.loadLevel(level);
+    const s = e.state, b = s.boss;
+    if (!b) throw new Error('Gardien absent');
+    expect(b).toMatchObject({ w: 76, h: 94, y: 162 });
+    s.hero.x = b.x - 60;
+    b.exposed = true;
+    const hp = b.hp;
+    expect(e.special()).toBe(true);
+    expect(b.hp).toBe(hp - 3);
+    Object.assign(b, { x: s.door - 48, y: 220, w: 30, h: 36, clock: 1300 });
+    e.loadState(s);
+    expect(e.state.boss).toEqual(b);
+    e.step(DT);
+    expect(e.state.boss?.clock).toBeGreaterThan(1300);
 });

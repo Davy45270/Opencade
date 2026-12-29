@@ -366,7 +366,7 @@ export async function ferrailleRenderChecks(baseline = false) {
         const image=()=>{ const sprite={visible:false,depth:0,alpha:1,rotation:0,key:'',setTexture(v){this.key=v;return this;},setPosition(x,y){this.x=x;this.y=y;return this;},setDisplaySize(w,h){this.w=w;this.h=h;return this;},setRotation(v){this.rotation=v;return this;},setAlpha(v){this.alpha=v;return this;},setDepth(v){this.depth=v;return this;},setVisible(v){this.visible=v;return this;},destroy(){}};images.push(sprite);return sprite; };
         scene.add={graphics:()=>{objects++;return graphicsPort();},image,text:()=>{objects++;const t={text:'',setText(v){this.text=v;return this;},setOrigin(){return this;},setDepth(){return this;},setVisible(v){this.visible=v;return this;},setY(){return this;},getBounds(){return{x:0,y:0,width:340,height:50};}};return t;}};
         scene.make={graphics:()=>{const port=graphicsPort();return new Proxy(port,{get(t,key){if(key==='generateTexture')return (name,width,height)=>{assert(!textures.has(name)); const shapes=textureShapes(t.shapes,width,height); shapes.width=width; shapes.height=height; textures.set(name,shapes); generations++;renderCost.textures++;};return t[key];}});}};
-        scene.textures={exists:key=>textures.has(key)}; const cleanup=new Map(); scene.events={once:(name,fn)=>cleanup.set(name,fn)}; scene.scale={refresh(){}};scene.game={canvas:new Element()};
+        scene.textures={exists:key=>textures.has(key),remove:key=>textures.delete(key)}; const cleanup=new Map(); scene.events={once:(name,fn)=>cleanup.set(name,fn)}; scene.scale={refresh(){}};scene.game={canvas:new Element()};
         const creationBefore={...renderCost};
         scene.create(); const g=scene.graphics;
         const creationCost=Object.fromEntries(Object.keys(renderCost).map(k=>[k,renderCost[k]-creationBefore[k]]));
@@ -386,7 +386,7 @@ export async function ferrailleRenderChecks(baseline = false) {
         const hook=globalThis.window.__FERRAILLE_TEST__, initial=generations, capacity=images.length, objectCount=objects;
         for(const level of [0,2,29]) {
             hook.loadLevel(level,28);
-            const before={...renderCost}; scene.draw();
+            const loaded=generations, before={...renderCost}; scene.draw();
             const frameCost=Object.fromEntries(Object.keys(renderCost).map(k=>[k,renderCost[k]-before[k]]));
             const ink=g.shapes.filter(s=>!(bounds([s]).width>=359&&bounds([s]).height>=527)).map(s=>({...s,points:s.points.map(p=>({x:p.x,y:p.y-112}))}));
             const decoration=coverage(textureShapes(ink,360,528))/(528/640);
@@ -412,11 +412,11 @@ export async function ferrailleRenderChecks(baseline = false) {
                         assert((fighter.y+fighter.h/2)*fit<=(view.world.y+view.world.height)*fit,'full rendered fighter visible in every requested viewport');
                     }
                 }
-                assert.equal(generations,initial); assert.equal(images.length,capacity); assert.equal(objects,objectCount);
+                assert.equal(generations,loaded); assert.equal(textures.size,initial); assert.equal(images.length,capacity); assert.equal(objects,objectCount);
             }
         }
         cleanup.get('shutdown')();
-        scene.create(); assert.equal(generations,initial,'restart reuses all textures'); cleanup.get('shutdown')();
+        const total=generations; scene.create(); assert.equal(generations,total,'restart reuses all textures'); cleanup.get('shutdown')();
     }
     console.log(JSON.stringify({baseline,measurements:rows}));
 }

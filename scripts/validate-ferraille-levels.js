@@ -66,7 +66,7 @@ for (const [name, file, before, after, run] of [
 assert.equal(mutations.length, 11);
 // Independent failures prove that the visual thresholds inspect submitted drawing.
 for (const [name, before, after] of [
-    ['héros trop petit', 'yy(h.y + h.h) - 48 + stride, 128', 'yy(h.y + h.h) - 48 + stride, 57'],
+    ['héros trop petit', 'yy(h.y + h.h) - 48 * build + stride, 128 * build', 'yy(h.y + h.h) - 48 + stride, 57'],
     ['décor absent', 'scenery(g, this.engine.level, camera, s.ticks, reducedMotion, s.theme);', 'void 0;'],
     ['ennemis invisibles', 'enemyArt(g, e.kind, x, y);', 'void 0;'],
     ['allocation pendant draw', 'this.art?.begin();', 'this.art = new ActionPaint(this, 224); this.art.begin();'],

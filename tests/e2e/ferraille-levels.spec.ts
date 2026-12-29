@@ -1,3 +1,4 @@
+import { readyArt, finishPreview } from './ferraille-ready';
 import { test, expect } from './fixture';
 import { Finger } from './finger-stepped';
 import { Finger as RealtimeFinger } from './character-finger-input';
@@ -9,9 +10,13 @@ for (const level of [1, 4, 8, 12, 16, 20, 24, 28]) test(`ferraille-niveau-${Stri
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/?test=1#/ferraille');
     await expect.poll(() => page.evaluate(() => Boolean(window.__FERRAILLE_TEST__))).toBe(true);
+    await readyArt(page);
+    await expect(page.locator('#resume')).toBeVisible();
     const cdp = await page.context().newCDPSession(page), finger = new RealtimeFinger(page, cdp);
     await finger.press(['#resume']); await cdp.detach();
-    await page.evaluate(level => { const h = window.__FERRAILLE_TEST__; h?.loadLevel(level - 1, 28); h?.scenario('showcase'); }, level);
+    await page.evaluate(level => { const h = window.__FERRAILLE_TEST__; h?.loadLevel(level - 1, 28); h?.scenario('showcase'); h?.advance(0); }, level);
+    await readyArt(page);
+    expect(await page.evaluate(() => window.__FERRAILLE_TEST__?.read().level)).toBe(level - 1);
     const path = info.outputPath(`ferraille-niveau-${String(level)}.png`);
     await page.screenshot({ path }); await info.attach(`ferraille-niveau-${String(level)}`, { path, contentType: 'image/png' });
 });
@@ -22,11 +27,14 @@ test('F-niv doigt bruité réel, niveaux 1 et 10', async ({ page }, info) => {
     await Finger.prepare(page);
     await page.goto('/?test=1#/ferraille');
     await expect.poll(() => page.evaluate(() => Boolean(window.__FERRAILLE_TEST__))).toBe(true);
+    await readyArt(page);
+    await expect(page.locator('#resume')).toBeVisible();
     const cdp = await page.context().newCDPSession(page), finger = await Finger.create(page, cdp), results = [];
     try {
         await finger.press(['#resume']);
         for (const level of [0, 9]) {
             await page.evaluate(level => { window.__FERRAILLE_TEST__?.loadLevel(level, 28); window.__FERRAILLE_TEST__?.advance(0); }, level);
+            await finishPreview(page);
             const started = finger.elapsed; let decisions = 0;
             while (finger.elapsed - started < 100000) {
                 const state = await page.evaluate(() => { const h = window.__FERRAILLE_TEST__; if (!h) throw new Error('Missing hook'); return h.read(); });

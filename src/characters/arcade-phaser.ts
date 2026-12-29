@@ -7,7 +7,7 @@ import type { Primitive } from './model';
 export class ArcadePaint {
     private readonly sprites: Phaser.GameObjects.Image[];
     private used = 0;
-    constructor(private readonly scene: Phaser.Scene, budget: number) {
+    constructor(private readonly scene: Phaser.Scene, budget: number, private readonly owned?: string[]) {
         this.sprites = Array.from({ length: budget }, () => scene.add.image(0, 0, '__WHITE').setVisible(false));
     }
     texture(key: string, list: readonly Primitive[], resolution = 128): string {
@@ -17,6 +17,7 @@ export class ArcadePaint {
             renderCharacter(graphics, list, 0, 0, resolution);
             graphics.generateTexture(name, resolution, resolution);
             graphics.destroy();
+            this.owned?.push(name);
         }
         return name;
     }

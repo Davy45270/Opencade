@@ -1,3 +1,4 @@
+import { readyArt, finishPreview } from './ferraille-ready';
 import { test, expect } from './fixture';
 import type { Page, TestInfo } from '@playwright/test';
 import { Finger } from './finger-stepped';
@@ -60,6 +61,7 @@ for (const game of ['ferraille', 'briqueterie', 'essaim'] as const) test(`P-${ga
     await Finger.prepare(page);
     await page.goto(`/?test=1#/${game}`);
     await expect.poll(() => page.evaluate(game => Boolean(game === 'ferraille' ? window.__FERRAILLE_TEST__ : game === 'essaim' ? window.__ESSAIM_TEST__ : window.__BRIQUETERIE_TEST__), game), { timeout: 30000 }).toBe(true);
+    if (game === 'ferraille') await readyArt(page);
     const cdp = await page.context().newCDPSession(page), finger = await Finger.create(page, cdp), results: unknown[] = [], entries: unknown[] = [];
     try {
         await finger.press(['#resume']);
@@ -69,6 +71,7 @@ for (const game of ['ferraille', 'briqueterie', 'essaim'] as const) test(`P-${ga
                 else if (game === 'essaim') { window.__ESSAIM_TEST__?.loadLevel(level, 28); window.__ESSAIM_TEST__?.advance(0); }
                 else { window.__BRIQUETERIE_TEST__?.loadLevel(level, 28); window.__BRIQUETERIE_TEST__?.advance(0); }
             }, { game, level });
+            if (game === 'ferraille') await finishPreview(page);
             const clock = new FingerClock(); clock.observe(await read(page, game)); let uses = 0, touchErrors = 0;
             // Briqueterie drags relatively: one finger stays down and moves; its landing point and the paddle there are kept.
             const brick = { down: false, key: '', landing: 0, origin: 180 };
@@ -147,6 +150,7 @@ for (const game of ['ferraille', 'briqueterie', 'essaim'] as const) test(`P-${ga
                 else if (game === 'essaim') { window.__ESSAIM_TEST__?.loadLevel(level, 28); window.__ESSAIM_TEST__?.advance(0); }
                 else { window.__BRIQUETERIE_TEST__?.loadLevel(level, 28); window.__BRIQUETERIE_TEST__?.advance(0); }
             }, { game, level });
+            if (game === 'ferraille') await finishPreview(page);
             await finger.press([`#${game}-special`]);
             await capture(page, info, `perso-${game}-special`);
         }

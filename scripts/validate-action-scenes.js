@@ -72,7 +72,7 @@ for (const game of ['ferraille', 'briqueterie', 'essaim']) for (const id of ids)
         const proxy = new Proxy(object, { get: (target, key) => target[key] ?? (() => proxy) }); images.push(proxy); return proxy;
     };
     scene.add = { graphics: () => graphics, image, text: () => { const t = { text: '', setText(v) { this.text = v; return this; }, setOrigin() { return this; }, setDepth() { return this; }, setVisible(v) { this.visible = v; return this; } }; return t; } };
-    scene.make = { graphics: () => graphics }; scene.textures = { exists: key => textures.has(key) }; scene.events = { once: (name, callback) => cleanup.set(name, callback) };
+    scene.make = { graphics: () => graphics }; scene.textures = { exists: key => textures.has(key), remove: key => textures.delete(key) }; scene.events = { once: (name, callback) => cleanup.set(name, callback) };
     let refreshes = 0; scene.scale = { refresh() { refreshes++; } }; scene.game = { canvas: new Element() }; scene.cameras = { main: { shake() {}, shakeEffect: { reset() {} } } };
     // Inspect one real image at a time; retaining whole-scene histories creates
     // avoidable GC stalls when campaign validators run in sibling workers.
@@ -108,6 +108,7 @@ for (const game of ['ferraille', 'briqueterie', 'essaim']) for (const id of ids)
     const hook = globalThis.window[`__${game.toUpperCase()}_TEST__`]; assert(hook);
     for (const entry of levelCatalogue.filter(e => e.game === game)) {
         hook.loadLevel(entry.index, 28);
+        const loaded = generations;
         if (game === 'ferraille') { hook.scenario('showcase'); hook.inspect({ weapon: 'flame', ammo: 180 }); }
         if (game === 'briqueterie') hook.power('wide');
         if (game === 'essaim' && entry.code === 'G03') hook.lastWave();
@@ -116,7 +117,7 @@ for (const game of ['ferraille', 'briqueterie', 'essaim']) for (const id of ids)
         assert.equal(hook.read().level, entry.index); assert.equal(hook.read().status, 'playing');
         const art = game === 'essaim' ? hook.art().livery : hook.art();
         assert.equal(art.character, id); assert(art.used > 1 && art.used <= art.capacity);
-        assert.equal(generations, initial); assert.equal(images.length, capacity);
+        assert.equal(generations, game === 'ferraille' ? loaded : initial); assert.equal(textures.size, initial); assert.equal(images.length, capacity);
     }
     bindSessionUpdate(scene, session);
     hook.loadLevel(0, 28);

@@ -13,7 +13,24 @@ export interface Shot extends Body { friendly: boolean; life: number; kind?: Wea
 export interface Platform extends Rect { originX: number; phase: number; dx: number; originY?: number }
 export interface Block { kind: 'flat' | 'stairs' | 'gap' | 'moving' | 'wall'; start: number; end: number; gap: number; rise: number }
 export interface Bonus extends Rect { kind: Exclude<Weapon, 'single'> | 'shield' }
+// Distance from the door to the front of the contact box, in world units.
+const guardianSizes = new Map([
+    [4, { front: 100, w: 76, h: 94 }],
+    [9, { front: 100, w: 76, h: 94 }],
+    [14, { front: 100, w: 76, h: 94 }],
+    [19, { front: 96, w: 76, h: 94 }],
+    [24, { front: 60, w: 76, h: 94 }],
+    [29, { front: 48, w: 76, h: 94 }],
+]);
+
 export interface Boss extends Rect { hp: number; maxHp: number; phase: number; clock: number; pattern?: 'fan' | 'stomp' | 'bombs' | 'sweep' | 'crossfire' | 'reactor'; exposed?: boolean }
+// Old saves keep the original point targets. A giant can also be hit at its feet.
+function target(b: Boss, x: number, y: number): Rect {
+    if (b.h === 36) return b;
+    return { x: Math.max(b.x, Math.min(x, b.x + b.w)), y: Math.max(b.y, Math.min(y, b.y + b.h)), w: 0, h: 0 };
+}
+export function fanY(b: Boss): number { return b.y + b.h * 14 / 36; }
+
 export interface Cage extends Rect { hp: number; rescued: boolean }
 export interface State {
     scenerySeed?: number; modules?: TerrainModule[]; moduleTrace?: string[]; actionTrace?: string[];
@@ -98,7 +115,8 @@ export function generate(level: number, seed: number, relief?: Terrain): State {
             }
         });
     }
-    const boss: Boss | null = (level + 1) % 5 === 0 ? { x: door - 48, y: 220, w: 30, h: 36, hp: d.bossHp, maxHp: d.bossHp, phase: 1, clock: 0, pattern: config.boss, exposed: false } : null;
+    const { front, w, h } = guardianSizes.get(level) ?? { front: 48, w: 30, h: 36 };
+    const boss: Boss | null = (level + 1) % 5 === 0 ? { x: door - front, y: 256 - h, w, h, hp: d.bossHp, maxHp: d.bossHp, phase: 1, clock: 0, pattern: config.boss, exposed: false } : null;
     const modules = config.sequence.map((kind, i) => moduleAt(kind, (i + 1) * 256 + 96));
     modules.unshift(moduleAt(config.star, 128, true));
     if (boss) modules.push(moduleAt(config.star, door - (config.star === 'lava' ? 300 : 220)));
@@ -159,7 +177,7 @@ export class Engine {
         for (const enemy of s.enemies) if (visible(enemy)) { enemy.hp -= 3; s.score += 100; this.events.push('hit'); }
         s.enemies = s.enemies.filter(e => e.hp > 0);
         for (const cage of s.cages) if (!cage.rescued && visible(cage)) cage.hp = Math.max(0, cage.hp - 3);
-        if (s.boss?.exposed && visible(s.boss)) {
+        if (s.boss?.exposed && visible(target(s.boss, h.x + h.w / 2, h.y + h.h / 2))) {
             s.score += Math.min(3, s.boss.hp) * 20;
             s.boss.hp = Math.max(0, s.boss.hp - 3);
         }
@@ -204,7 +222,10 @@ export class Engine {
             enemy.turned = 2200; enemy.hp -= 2; s.score += 100; this.events.push('hit');
         }
         for (const cage of s.cages) if (Math.hypot(cage.x - shot.x, cage.y - shot.y) <= 64) cage.hp = 0;
-        if (s.boss?.exposed && Math.hypot(s.boss.x - shot.x, s.boss.y - shot.y) <= 64) s.boss.hp -= 2;
+        if (s.boss?.exposed) {
+            const point = target(s.boss, shot.x, shot.y);
+            if (Math.hypot(point.x - shot.x, point.y - shot.y) <= 64) s.boss.hp -= 2;
+        }
         shot.life = 0;
     }
     private tick(): void {
@@ -317,7 +338,7 @@ export class Engine {
                     this.shoot(h.x - 110, h.y + 6, 1, 0, false);
                     this.shoot(h.x + 110, h.y + 6, -1, 0, false);
                 } else if (pattern !== 'sweep') {
-                    for (const offset of [-0.18, 0, 0.18]) this.shoot(boss.x, boss.y + 14, -Math.cos(offset), Math.sin(offset), false);
+                    for (const offset of [-0.18, 0, 0.18]) this.shoot(boss.x, fanY(boss), -Math.cos(offset), Math.sin(offset), false);
                 }
             }
             if (overlaps(h, boss)) this.damage(false, 'boss', boss);
@@ -341,7 +362,7 @@ export class Engine {
                 }
                 for (const cage of s.cages) if (!cage.rescued && overlaps(cage, shot)) { cage.hp--; shot.life = 0; }
                 if (boss && overlaps(boss, shot)) {
-                    if (boss.exposed) { boss.hp--; s.score += 20; this.events.push('hit'); }
+                    if (boss.exposed && boss.hp > 0) { boss.hp--; s.score += 20; this.events.push('hit'); }
                     shot.life = 0;
                 }
             } else if (overlaps(h, shot)) { shot.life = 0; this.damage(false, 'shot', shot); }

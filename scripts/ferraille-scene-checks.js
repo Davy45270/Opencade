@@ -139,7 +139,7 @@ export function visualChecks(Scene = FerrailleScene, enforce = true, Paint = Act
         let generations = 0;
         const g = new Proxy({}, { get: (_, method) => (...args) => { calls.push([method, ...args]); return g; } });
         scene.graphics = g; scene.specialGraphics = g;
-        scene.textures = { exists: key => textures.has(key) };
+        scene.textures = { exists: key => textures.has(key), remove: key => textures.delete(key) };
         scene.make = { graphics: () => {
             let min = 192, max = 0; const drawing = [];
             const port = new Proxy({}, { get: (_, method) => (...args) => {
@@ -221,6 +221,8 @@ export function visualChecks(Scene = FerrailleScene, enforce = true, Paint = Act
             scene.draw(); assert.equal(generations, baked); assert.equal(sprites.length, budget + 1);
         }
         scene.art.destroy(); scene.inputs.dispose();
+        Paint.release(scene.textures);
+        assert.equal(textures.size, 0);
     }
     return rows;
 }

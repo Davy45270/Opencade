@@ -235,6 +235,10 @@ et la [politique de sécurité](SECURITY.md) avant de contribuer.
 Les dessins de piste, d’accessoires et d’arbres de Dérapage listés dans
 [docs/derapage-dessins.md](docs/derapage-dessins.md) sont sous
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), attribution Davy45270.
+Les dessins peints de Ferraille du dossier `public/ferraille/` (personnages,
+véhicules, gardiens, décors, effets, vignettes) ont été faits avec un outil
+d'images par IA à la demande de Davy45270 et sont sous
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), attribution Davy45270.
 
 Pistouille ajoute les portes de slalom avec pénalités, la neige et la gravité en descente, les virages relevés et sauts BMX et les rails urbains continus.
 

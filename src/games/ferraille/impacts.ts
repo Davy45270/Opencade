@@ -1,3 +1,4 @@
+import { hostileFrame, WAVE_Y } from './guardian';
 import type { Enemy, Hurt, HurtCause, Shot, State, Weapon } from '../../engines/ferraille/engine';
 /**
  * Feel layer of Ferraille, outside the engine: it only reads the state after each step, so
@@ -17,7 +18,7 @@ export const WEAPON_NAMES: Record<Exclude<Weapon, 'single'>, string> = { fan: '�
 export function hurtMessage(hurt: Hurt): string {
     return `${hurt.cause === 'fall' ? 'Chute' : `Touché par ${CAUSE_NAMES[hurt.cause]}`}${hurt.lostWeapon && hurt.lostWeapon !== 'single' ? ` · Arme perdue : ${WEAPON_NAMES[hurt.lostWeapon]}` : ''}`;
 }
-export interface Burst { kind: 'spark' | 'scrap' | 'blast' | 'score' | 'beam' | 'cause'; x: number; y: number; age: number; life: number; text?: string; facing?: number }
+export interface Burst { kind: 'blade' | 'spark' | 'scrap' | 'blast' | 'score' | 'beam' | 'cause'; x: number; y: number; age: number; life: number; text?: string; facing?: number; hostile?: boolean }
 interface Seen { hp: number; x: number; y: number; w: number; h: number }
 export class Impacts {
     bursts: Burst[] = [];
@@ -31,26 +32,28 @@ export class Impacts {
     /** Sounds to play for this step: 'kill' per destroyed enemy, 'boom' per grenade blast. */
     sounds: string[] = [];
     private enemies = new Map<Enemy, Seen>();
+    private readonly displacement = { x: 0, y: 0 };
+    private blades = new Set<Shot>();
     private grenades = new Set<Shot>();
     /** Counters for the E2E: what the feel layer has reacted to since the level began. */
     counts = { blinks: 0, kills: 0, blasts: 0, hurts: 0, beams: 0 };
     reset(state: State): void {
         this.bursts = []; this.blink.clear(); this.shake = this.red = 0; this.sounds = []; this.message = ''; this.messageLeft = 0;
         this.counts = { blinks: 0, kills: 0, blasts: 0, hurts: 0, beams: 0 };
+        this.enemies.clear();
         this.remember(state);
     }
-    /** Compare the state after a step with the one before it; `events` are the engine's events of that step. */
     /** The super-shot left the hero's centre towards `facing`: a wide bright beam over its real reach. */
     superShot(x: number, y: number, facing: number): void {
         this.bursts.push({ kind: 'beam', x, y, facing, age: 0, life: BEAM_MS });
         this.shake = Math.max(this.shake, SHAKE_MS * .5); this.counts.beams++;
     }
     observe(state: State, events: readonly string[], hurt: Hurt | null = null): void {
-        this.sounds = [];
-        const alive = new Set(state.enemies);
+        this.sounds.length = 0;
         for (const [enemy, seen] of this.enemies) {
             const cx = seen.x + seen.w / 2, cy = seen.y + seen.h / 2;
-            if (!alive.has(enemy)) {
+            if (!state.enemies.includes(enemy)) {
+                this.enemies.delete(enemy);
                 // Removed with no life left: destroyed (an enemy falling off the map keeps its hp).
                 if (enemy.hp <= 0) {
                     this.bursts.push({ kind: 'scrap', x: cx, y: cy, age: 0, life: SCRAP_MS }, { kind: 'score', x: cx, y: seen.y, age: 0, life: SCORE_MS, text: '+100' });
@@ -63,6 +66,9 @@ export class Impacts {
                 this.counts.blinks++;
             }
         }
+        for (const shot of this.blades) if (shot.life <= 0) {
+            this.bursts.push({ kind: 'blade', x: shot.x + 2, y: shot.y + 2, age: 0, life: 165 });
+        }
         // A grenade ends by exploding (life set to 0); one cleared by a lost life never exploded.
         for (const shot of this.grenades) if (shot.life <= 0) {
             this.bursts.push({ kind: 'blast', x: shot.x + shot.w / 2, y: shot.y + shot.h / 2, age: 0, life: BLAST_MS });
@@ -71,7 +77,7 @@ export class Impacts {
         if (events.includes('life')) {
             this.shake = SHAKE_MS; this.red = RED_MS; this.counts.hurts++;
             if (hurt) {
-                if (hurt.cause !== 'fall') this.bursts.push({ kind: 'cause', x: hurt.x, y: hurt.y, age: 0, life: CAUSE_MS });
+                if (hurt.cause !== 'fall') this.bursts.push({ kind: 'cause', hostile: hurt.cause === 'shot' && hurt.y !== WAVE_Y + 2, x: hurt.x, y: hurt.y, age: 0, life: CAUSE_MS });
                 this.message = hurtMessage(hurt); this.messageLeft = MESSAGE_MS;
             }
         }
@@ -79,20 +85,35 @@ export class Impacts {
     }
     /** Age every effect by `ms` of game time. */
     advance(ms: number): void {
-        for (const b of this.bursts) b.age += ms;
-        this.bursts = this.bursts.filter(b => b.age < b.life);
+        let kept = 0;
+        for (const b of this.bursts) {
+            b.age += ms;
+            if (b.age < b.life) this.bursts[kept++] = b;
+        }
+        this.bursts.length = kept;
         for (const [enemy, left] of this.blink) if (left - ms > 0) this.blink.set(enemy, left - ms); else this.blink.delete(enemy);
         this.shake = Math.max(0, this.shake - ms); this.red = Math.max(0, this.red - ms);
         this.messageLeft = Math.max(0, this.messageLeft - ms); if (!this.messageLeft) this.message = '';
     }
     /** Screen offset of the shake (none with reduced motion), deterministic in game time. */
     offset(reducedMotion: boolean): { x: number; y: number } {
-        if (reducedMotion || this.shake <= 0) return { x: 0, y: 0 };
-        const k = this.shake / SHAKE_MS * 5;
-        return { x: Math.round(Math.sin(this.shake * .9) * k), y: Math.round(Math.cos(this.shake * 1.3) * k) };
+        const k = reducedMotion ? 0 : this.shake / SHAKE_MS * 5;
+        this.displacement.x = k ? Math.round(Math.sin(this.shake * .9) * k) : 0;
+        this.displacement.y = k ? Math.round(Math.cos(this.shake * 1.3) * k) : 0;
+        return this.displacement;
     }
     private remember(state: State): void {
-        this.enemies = new Map(state.enemies.map(e => [e, { hp: e.hp, x: e.x, y: e.y, w: e.w, h: e.h }]));
-        this.grenades = new Set(state.shots.filter(s => s.friendly && s.kind === 'grenade' && s.life > 0));
+        for (const e of state.enemies) {
+            const seen = this.enemies.get(e);
+            if (seen) {
+                seen.hp = e.hp; seen.x = e.x; seen.y = e.y; seen.w = e.w; seen.h = e.h;
+            } else this.enemies.set(e, { hp: e.hp, x: e.x, y: e.y, w: e.w, h: e.h });
+        }
+        this.blades.clear();
+        this.grenades.clear();
+        for (const shot of state.shots) {
+            if (shot.friendly && shot.kind === 'grenade' && shot.life > 0) this.grenades.add(shot);
+            if (!shot.friendly && state.boss?.pattern === 'sweep' && hostileFrame(shot, state.boss) === 'faucheuse-lame') this.blades.add(shot);
+        }
     }
 }

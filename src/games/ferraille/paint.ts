@@ -3,6 +3,8 @@ import { ActionPaint } from '../../characters/action-phaser';
 import { actionArt, fighterViews, type CraftView, type FighterView } from '../../characters/arcade-art';
 import { fighterBody, fighterGait } from './world-art';
 
+const classic = new WeakMap<Phaser.Textures.TextureManager, string[]>();
+
 /** Local body and gait textures, baked once, with a separately aimed weapon. */
 export class FerraillePaint extends ActionPaint {
     clock = 0;
@@ -13,7 +15,9 @@ export class FerraillePaint extends ActionPaint {
     private readonly bodies = new Map<FighterView, string>();
     private readonly gait = new Map<string, string>();
     constructor(scene: Phaser.Scene, budget: number) {
-        super(scene, budget);
+        const owned = classic.get(scene.textures) ?? [];
+        classic.set(scene.textures, owned);
+        super(scene, budget, owned);
         for (const view of fighterViews) this.bodies.set(view, this.paint.texture(`114-fighter-${this.id}-${view}`, fighterBody(this.id, view), 192));
         for (const view of ['marche', 'gauche', 'tir'] as const) for (let frame = 0; frame < 4; frame++) {
             this.gait.set(`${view}-${String(frame)}`, this.paint.texture(`114-gait-fighter-${this.id}-${view}-${String(frame)}`, fighterGait(this.id, view, frame), 192));
@@ -29,6 +33,10 @@ export class FerraillePaint extends ActionPaint {
             );
             this.tutuCars.set(view, this.paint.texture(`112-vehicles-singe-${view}`, list, 192));
         }
+    }
+    static release(manager: Phaser.Textures.TextureManager): void {
+        for (const key of classic.get(manager) ?? []) manager.remove(key);
+        classic.delete(manager);
     }
     override craft(kind: 'vehicles' | 'paddles' | 'ships', view: CraftView, x: number, y: number, width: number, height = width, rotation = 0): void {
         const car = kind === 'vehicles' ? this.tutuCars.get(view) : undefined;

@@ -111,3 +111,37 @@ test('V03 horloge, intersection, arrière-plan, reduce et nettoyage', () => {
     expect(cancel).toHaveBeenCalledExactlyOnceWith(pendingId);
     expect(callbacks.size).toBe(0);
 });
+
+test('Ferraille garde la vignette classique hors ligne puis peint la même vignette au retour du réseau', async () => {
+    const { readFileSync } = await import('node:fs');
+    const network = { onLine: false };
+    const request = vi.fn(() => new Response(readFileSync('public/ferraille/vignette.webp')));
+    class Sheet {
+        src = '';
+        get complete() { return this.src.startsWith('data:image/webp;base64,'); }
+        naturalWidth = 384;
+    }
+    vi.stubGlobal('navigator', network);
+    vi.stubGlobal('Image', Sheet);
+    vi.stubGlobal('fetch', request);
+    useSurfaces(testSurfaces());
+    try {
+        const thumbnail = games.find(game => game.id === 'ferraille')?.thumbnail(28);
+        if (!thumbnail) throw new Error('Vignette absente');
+        const draw = () => {
+            const { calls, context } = recording();
+            thumbnail.draw(context);
+            return calls;
+        };
+        const painted = (calls: unknown[]) => calls.some(call => Array.isArray(call) && call[0] === 'drawImage' && call[1] instanceof Sheet);
+        const first = draw();
+        expect(first.length).toBeGreaterThan(100);
+        expect(painted(first)).toBe(false);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(painted(draw())).toBe(false);
+        expect(request).not.toHaveBeenCalled();
+        network.onLine = true;
+        await expect.poll(() => painted(draw())).toBe(true);
+        expect(request).toHaveBeenCalledTimes(1);
+    } finally { useSurfaces(null); vi.unstubAllGlobals(); }
+});

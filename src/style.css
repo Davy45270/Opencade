@@ -614,3 +614,160 @@ body.derapage [data-derapage-hud].touch.grid:not(.wide) span:nth-child(8) { grid
   /* The HUD in the canvas shows it; screen readers still hear it. */
   body.playing.caisses #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+
+/* Ferraille keeps the original canvas HUD and reserved controls in touch portrait. */
+body.ferraille #ferraille-hud {
+  position: absolute; z-index: 1; pointer-events: none; text-align: left; white-space: pre-line;
+  width: max-content; padding: 5px 10px 19px; line-height: 1.18; font-variant-numeric: tabular-nums;
+  background: #102539ed; color: #f3fbff; border-radius: 10px;
+}
+body.ferraille #ferraille-hud::before, body.ferraille #ferraille-hud::after {
+  content: ""; position: absolute; left: 12px; right: 12px; height: 5px; bottom: 6px;
+  background: linear-gradient(to right, #74f1c7 calc(100% * var(--progress)), #416471 0); border-radius: 3px;
+}
+body.ferraille #ferraille-hud::after { bottom: 13px; background: linear-gradient(to right, #ffad68 calc(100% * var(--health)), #5b4041 0); }
+body.ferraille #ferraille-hud:not(.boss)::after { display: none; }
+body.ferraille #ferraille-hud::first-line { color: #a4ffea; font-weight: 700; }
+@media (pointer: coarse) and (orientation: landscape), (width < 600px) and (orientation: landscape) {
+  body.ferraille.playing {
+    --ferraille-left: env(safe-area-inset-left); --ferraille-right: env(safe-area-inset-right);
+    --ferraille-top: env(safe-area-inset-top);
+  }
+  body.ferraille.playing main { padding: 0; }
+  body.ferraille.playing #touch-controls {
+    position: absolute; inset: auto 0 max(8px, env(safe-area-inset-bottom)); height: auto; min-height: 0;
+    align-items: flex-end; pointer-events: none; z-index: 1;
+  }
+  body.ferraille.playing #touch-controls .touch-slot { pointer-events: auto; flex: none; }
+  body.ferraille.playing #touch-controls .touch-slot.right { flex-direction: column; gap: 8px; }
+  body.ferraille.playing #touch-controls button { background: #71f6dfdf; color: #081b28; border: 2px solid #afffef; }
+  body.ferraille.playing #touch-controls .joystick { background: radial-gradient(circle, #64e4cc 0 15%, #172d44bc 16%); }
+  body.ferraille.playing.play-ready #pause-panel { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+}
+@media (pointer: fine) and (width >= 600px), (pointer: none) and (width >= 600px) {
+  body.ferraille.playing { padding: 0; }
+  body.ferraille.playing main { max-width: none; padding: 0; display: flex; flex-direction: column; height: 100dvh; }
+  body.ferraille.playing #topbar { flex: 0 0 48px; padding: 0 12px; }
+  body.ferraille.playing #play { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body.ferraille.playing #play-area { flex: 1; min-height: 0; overflow: hidden; }
+  body.ferraille.playing #game { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; }
+  body.ferraille.playing #touch-controls { display: none; }
+  body.ferraille.playing #game-menu { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 0 0 56px; }
+  body.ferraille.playing #game-menu button { flex-shrink: 0; padding: 4px 10px; }
+  body.ferraille.playing #game-help { font-size: 16px; line-height: 20px; }
+  body.ferraille.playing #keyboard-help { display: inline; }
+  body.ferraille.playing #touch-help { display: none; }
+  body.ferraille.playing #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+body.ferraille #ferraille-hud.painted {
+  width: 100%; /* The scene caps the width independently of the current message. */
+  padding: 0; background: transparent; text-align: center;
+}
+body.ferraille .guardian-health {
+  display: block; height: 10px; border: 2px solid #392836; border-radius: 5px;
+  background: #251b30 linear-gradient(#fff1c9, #ff932e) left center no-repeat;
+  box-shadow: inset 0 0 0 1px #b58b63;
+}
+body.ferraille .guardian-pointer {
+  position: absolute; background: #251b30ed; color: #ffdd84; border-radius: 10px;
+  padding: 3px 6px; font-size: 18px; white-space: nowrap;
+}
+body.ferraille #ferraille-hud.painted::before { display: none; }
+body.ferraille #ferraille-hud.painted div {
+  padding: 2px 6px; border-radius: 8px; background: #251b30dc; color: #fff1c9;
+}
+body.ferraille.play-ready:has(#ferraille-hud.pending) #pause-panel { visibility: hidden; }
+body.ferraille .ferraille-loading-cover {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  --glow: #5282a4;
+  background: radial-gradient(ellipse at 50% 42%, var(--glow), #171526 76%);
+}
+body.ferraille #ferraille-hud.loading {
+  background: transparent;
+  inset: 0 !important; width: auto; max-width: none !important; padding: 0; border-radius: 0;
+  display: grid; place-items: center; align-content: center; text-align: center;
+  font-size: 17px !important; color: #fff1c9; text-shadow: 0 2px 3px #140e21;
+}
+body.ferraille .ferraille-loading-cover[data-theme="jungle"] { --glow: #46775e; }
+body.ferraille .ferraille-loading-cover[data-theme="desert"] { --glow: #ac542d; }
+body.ferraille .ferraille-loading-cover[data-theme="night"] { --glow: #54488c; }
+body.ferraille #ferraille-hud.loading::before { display: none; }
+body.ferraille #ferraille-hud.loading strong { max-width: 64vw; font-size: 20px; margin: 14px 0 5px; }
+body.ferraille #ferraille-hud.loading progress {
+  --fill: linear-gradient(#fff1c9, #ffba47 40%, #ed842e);
+  -webkit-appearance: none; appearance: none;
+  box-sizing: border-box; width: min(240px, 60vw); height: 16px;
+  overflow: hidden; border: 2px solid #c4a689; border-radius: 6px;
+  background: linear-gradient(#171321, #46394e);
+  box-shadow: 0 0 0 2px #231827, 0 3px 4px #120f21;
+}
+body.ferraille #ferraille-hud.loading progress::-webkit-progress-bar {
+  background: transparent;
+}
+body.ferraille #ferraille-hud.loading progress::-webkit-progress-value {
+  background: var(--fill);
+}
+body.ferraille #ferraille-hud.loading progress::-moz-progress-bar {
+  background: var(--fill);
+}
+body.ferraille .painted-runner {
+  width: 64px; height: 64px; background-size: 400% 800%;
+  animation: ferraille-run .5s steps(4) infinite;
+}
+@keyframes ferraille-run { from { background-position-x: 0; } to { background-position-x: 133.3333%; } }
+/* A 96 px pose never covers more than 192 physical pixels. */
+@media (min-resolution: 3.01dppx) { body.ferraille .painted-runner { width: 48px; height: 48px; } }
+@media (prefers-reduced-motion: reduce) { body.ferraille .painted-runner { animation: none; } }
+body.ferraille.playing:has(#ferraille-hud.pending) :is(#touch-controls button, #touch-controls .joystick, #topbar #pause) {
+  color: #ffedc8; border-color: #c4a689; border-radius: 50%;
+  background: radial-gradient(circle at 50% 22%, #54485c, #211c2c 76%);
+  box-shadow: inset 0 0 0 2px #c4a689, inset 0 0 0 5px #231827, 0 3px 4px #110c1e;
+}
+body.ferraille.playing:has(#ferraille-hud.pending) #touch-controls .joystick {
+  background: radial-gradient(circle, #ffe4ae 0 16%, #524153 17%, #211c2c 75%);
+}
+body.ferraille .jungle-control {
+  position: relative; background: transparent !important; border-color: transparent !important;
+  color: transparent !important; box-shadow: none !important; text-shadow: none !important;
+}
+body.ferraille #topbar #pause.jungle-control { min-width: 48px; min-height: 48px; }
+body.ferraille .jungle-control .painted-button {
+  position: absolute; inset: 0; margin: auto; pointer-events: none; opacity: .88;
+}
+body.ferraille .painted-strip { display: block; position: relative; aspect-ratio: 900 / 156; }
+body.ferraille .painted-strip span { position: absolute; transform: translate(-50%, -50%); }
+
+/* Ferraille keeps the shell's panel geometry and native buttons. */
+body.ferraille.playing #play-area :is(#pause-panel, #result, #level-select) {
+  --rivet: #fff7da 0 1px, #bba899 2px, #554751 3px, #160f21 4px, transparent 5px;
+  color: #fff1cd;
+  border-color: #dac2a0;
+  background:
+    radial-gradient(circle at 11px 11px, var(--rivet)),
+    radial-gradient(circle at calc(100% - 11px) 11px, var(--rivet)),
+    radial-gradient(circle at 11px calc(100% - 11px), var(--rivet)),
+    radial-gradient(circle at calc(100% - 11px) calc(100% - 11px), var(--rivet)),
+    repeating-linear-gradient(133deg, transparent 0 12px, #ffe6cb05 13px, transparent 15px 26px),
+    linear-gradient(155deg, #494152, #282434 50%, #1c1827);
+  box-shadow: inset 0 2px #fff3d3, inset 0 0 0 4px #574451, inset 0 0 12px 6px #120e1c,
+    0 0 0 3px #241629, 0 7px 15px #10091991;
+}
+body.ferraille.playing #play-area .panel h2 {
+  color: #ffdd90; text-shadow: 0 2px #4e2531, 0 3px 4px #10091b;
+}
+body.ferraille.playing #play-area .panel button,
+body.ferraille.playing #game-menu button,
+body.ferraille.playing #play-area #result .icon {
+  background: linear-gradient(#584e60, #332c41 56%, #231f31);
+  color: #fff0c8; text-shadow: 0 2px #1c1022;
+  box-shadow: inset 0 0 0 2px #b69e89, inset 0 3px #ffefcb, inset 0 -4px #17101e, 0 2px 3px #130e21;
+}
+body.ferraille.playing #play-area :is(#resume, #next-level, #retry-level, #close-levels) {
+  color: #321a21; text-shadow: 0 1px #ffdf97;
+  background: linear-gradient(#ffdf87, #f8b24f 56%, #dd7d36);
+  box-shadow: inset 0 0 0 2px #ffda92, inset 0 4px #fff3c2, inset 0 -5px #9a492c, 0 3px 4px #150d20;
+}
+body.ferraille.playing #play-area #level-list button:disabled {
+  color: #c5bdc7; background: #302b39; box-shadow: inset 0 0 0 1px #695c68;
+}

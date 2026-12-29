@@ -92,7 +92,7 @@ for (const id of ['derapage', 'traverse', 'alunir', 'serpentin', 'briqueterie', 
         await page.goto(`/?test=1#/${id}`);
         await expect.poll(() => page.evaluate(id => Boolean(window.__ARCADE_TEST__?.games[id]), id)).toBe(true);
         if (id !== 'bubble') await page.locator('#resume').click();
-        const states = await page.evaluate(id => {
+        const states = await page.evaluate(async id => {
             const hook = {
                 derapage: window.__DERAPAGE_TEST__, traverse: window.__TRAVERSE_TEST__, alunir: window.__ALUNIR_TEST__, serpentin: window.__SERPENTIN_TEST__, briqueterie: window.__BRIQUETERIE_TEST__,
                 empilo: window.__EMPILO_TEST__, orbite: window.__ORBITE_TEST__,
@@ -100,9 +100,18 @@ for (const id of ['derapage', 'traverse', 'alunir', 'serpentin', 'briqueterie', 
                 ferraille: window.__FERRAILLE_TEST__, bubble: window.__BUBBLE_TEST__,
             }[id];
             if (!hook) throw new Error('Crochet absent');
-            hook.loadLevel(0, 461); hook.advance(1000);
+            const prepare = async () => {
+                hook.loadLevel(0, 461);
+                if (id !== 'ferraille') return;
+                hook.advance(0);
+                const game = window.__FERRAILLE_TEST__;
+                while (game?.mode() === 'loading') await new Promise(resolve => requestAnimationFrame(resolve));
+                if (game?.mode() !== 'painted') throw new Error('Peintures absentes');
+            };
+            await prepare();
+            hook.advance(1000);
             const whole = hook.read();
-            hook.loadLevel(0, 461);
+            await prepare();
             for (let i = 0; i < 4; i++) hook.advance(250);
             const split = hook.read();
             let rejected = 0;
@@ -112,6 +121,7 @@ for (const id of ['derapage', 'traverse', 'alunir', 'serpentin', 'briqueterie', 
             hook.advance(0);
             return { whole, split, zero: hook.read(), rejected };
         }, id);
+        if (id === 'ferraille') expect('ticks' in states.whole && states.whole.ticks).toBeGreaterThan(0);
         expect(states.rejected).toBe(3);
         expect(states.split).toEqual(states.whole);
         expect(states.zero).toEqual(states.split);

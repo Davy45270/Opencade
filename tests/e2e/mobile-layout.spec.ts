@@ -1,3 +1,4 @@
+import { readyArt } from './ferraille-ready';
 import { test, expect, goHome } from './fixture';
 
 const ids = ['petits-pompiers', 'bombercade', 'marmaille', 'gourmandises', 'pepites', 'collier', 'derapage', 'traverse', 'caisses', 'alunir', 'ferraille', 'dedale', 'essaim', 'orbite', 'empilo', 'briqueterie', 'bubble', 'serpentin', 'devisso', 'demineur', 'busfolie'];
@@ -7,6 +8,7 @@ for (const viewport of windows) for (const id of ids) {
         await page.setViewportSize(viewport);
         await page.goto(`/?test=1#/${id}`);
         await expect.poll(() => page.evaluate(id => Boolean(window.__ARCADE_TEST__?.games[id]), id)).toBe(true);
+        if (id === 'ferraille') await readyArt(page);
         if (id === 'petits-pompiers') { await page.locator('#level-list button').first().tap(); await page.locator('#pompiers-detente').tap(); }
         if (id !== 'bubble' && id !== 'caisses' && id !== 'devisso' && id !== 'demineur' && id !== 'busfolie') await page.locator('#resume').tap();
         await expect.poll(() => page.evaluate(id => window.__ARCADE_TEST__?.games[id]?.hudText(), id)).toMatch(/SCORE|pts/);
@@ -86,6 +88,7 @@ for (const viewport of windows) for (const id of ids) {
         await page.setViewportSize(viewport);
         await page.goto(`/?test=1#/${id}`);
         await expect.poll(() => page.evaluate(id => Boolean(window.__ARCADE_TEST__?.games[id]), id)).toBe(true);
+        if (id === 'ferraille') await readyArt(page);
         if (id === 'petits-pompiers') { await page.locator('#level-list button').first().tap(); await page.locator('#pompiers-detente').tap(); }
         if (id !== 'bubble' && id !== 'caisses' && id !== 'devisso' && id !== 'demineur' && id !== 'busfolie') await page.locator('#resume').tap();
         await page.locator('#pause').tap();

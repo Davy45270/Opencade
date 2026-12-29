@@ -11,8 +11,8 @@ export class ActionPaint {
     readonly colors = liveries[this.id];
     readonly paint: ArcadePaint;
     private textures = new Map<string, string>();
-    constructor(scene: Phaser.Scene, budget: number) {
-        this.paint = new ArcadePaint(scene, budget);
+    constructor(scene: Phaser.Scene, budget: number, owned?: string[]) {
+        this.paint = new ArcadePaint(scene, budget, owned);
         const art = actionArt[this.id];
         for (const view of fighterViews) this.textures.set(`fighter-${view}`, this.paint.texture(`77-fighter-${this.id}-${view}`, art.fighters[view], 192));
         for (const kind of ['vehicles', 'paddles', 'ships'] as const) for (const view of craftViews) this.textures.set(`${kind}-${view}`, this.paint.texture(`77-${kind}-${this.id}-${view}`, art[kind][view], 192));

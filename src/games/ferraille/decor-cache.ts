@@ -1,20 +1,20 @@
 import type Phaser from 'phaser';
 
-/** Scene-owned images, game-owned textures. Baking is explicit and confined to create(). */
 export class DecorCache {
-    private images: Phaser.GameObjects.Image[];
+    protected images: Phaser.GameObjects.Image[];
     private used = 0;
     /** Wall time spent baking textures (diagnostic; reported by the test hook). */
     bakeMs = 0;
     baked = 0;
-    constructor(private scene: Phaser.Scene, capacity: number) {
+    constructor(protected scene: Phaser.Scene, capacity: number) {
         this.images = Array.from({ length: capacity }, () => scene.add.image(0, 0, '__WHITE').setVisible(false));
     }
-    bake(key: string, width: number, height: number, draw: (g: Phaser.GameObjects.Graphics) => void): void {
+    bake(key: string, width: number, height: number, draw: (g: Phaser.GameObjects.Graphics) => void, density = 1): void {
         if (this.scene.textures.exists(key)) return;
         const start = performance.now();
         const g = this.scene.make.graphics({ x: 0, y: 0 });
-        draw(g); g.generateTexture(key, width, height); g.destroy();
+        if (density > 1) g.scaleCanvas(density, density);
+        draw(g); g.generateTexture(key, width * density, height * density); g.destroy();
         this.bakeMs += performance.now() - start; this.baked++;
     }
     begin(): void { for (let i = 0; i < this.used; i++) this.images[i]?.setVisible(false); this.used = 0; }

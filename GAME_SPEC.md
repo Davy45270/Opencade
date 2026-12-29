@@ -791,15 +791,12 @@ playing ou paused précédent. Niveaux et Recommencer ferment le menu ; le
 sélecteur continue d'utiliser le service commun. Un seul bouton son demeure.
 Le score reste dans le HUD des huit canevas.
 
-**Exception Ferraille choisie :** une unique rangée réservée de **120 px**,
-joystick 120 px à gauche, Saut et Tir 64 px à droite. Cette alternative à la
-superposition conserve les huit directions, les deux actions simultanées et
-la visibilité des chutes sous le sol. Aucun contrôle ne recoupe même le
-canevas entier, donc ni le héros ni les tuiles jouables. La rangée dépasse
-64 px uniquement pour ce jeu ; M01 mesure la hauteur réellement réservée,
-M02 vérifie la non-intersection avec toute la zone logique 360×640. Cela
-préserve aussi les assertions historiques de Ferraille interdisant tout
-chevauchement du canevas.
+**Exception Ferraille choisie en portrait tactile uniquement.** Une rangée de
+**120 px** sous le canevas accueille le joystick de 120 px à gauche et les
+boutons Super et Tir de 56 px et Saut de 72 px à droite. Les huit directions,
+le saut et le tir simultanés restent disponibles. Les chutes sous le sol
+restent visibles. M01 mesure la hauteur réservée et M02 vérifie que les
+commandes de cette rangée restent entièrement hors du canevas.
 
 **Exception Dérapage :** une zone de commandes de **156 px** au plus, sous le canevas : gros bouton Dérapage (≥ 88 px) et bouton Bonus (≥ 56 px) au-dessus, à droite ; joystick absolu 360° au pouce sur toute la zone de jeu, anneau et cap visé visibles. Les commandes ne recouvrent jamais la piste devant le kart (M02).
 
@@ -825,6 +822,21 @@ cibles ≥ 44 px. Le portrait ne change pas. Les jeux passent un à un :
   bandes. Au bureau, le jeu prend toute la page comme Dérapage : barre du haut,
   canevas, puis Niveaux/Recommencer et l'aide clavier ; le statut n'est plus
   affiché que dans le HUD (il reste lu par les lecteurs d'écran).
+
+- **Ferraille** conserve le bandeau et la rangée de commandes en portrait tactile.
+  En paysage tactile, le décor occupe tout le canevas. Le joystick à gauche et
+  la colonne Super, Tir, Saut à droite se superposent au décor, sans jamais
+  recouvrir le héros ni le bandeau. Le HUD ajuste
+  son cadre au texte (16 à 22 px), en haut à gauche, hors de la verticale du
+  héros. Il occupe au plus 40 % de la largeur en 844×390 et 46 % en 740×360.
+  La caméra laisse au moins 42 unités à gauche hors joystick et conserve la
+  vue avant du portrait à droite. Elle glisse au changement de direction
+  (immédiatement en mouvement réduit) et élargit la vue pour le tir croisé.
+  Seul le dessin prolonge le sol et le décor au-delà du niveau. Le cache
+  conserve un thème à la fois, en densité 1 ou 2 selon le zoom et l’écran.
+  Au bureau, les barres du haut et du bas encadrent le canevas comme pour
+  Caisses, avec l’aide clavier et sans commandes tactiles. Le statut reste
+  accessible aux lecteurs d’écran.
 
 Les crochets des huit scènes exposent `usefulArea()` en coordonnées logiques
 (boîte conservative : tout le canevas), et `hudText()` pour contrôler la
@@ -2301,7 +2313,398 @@ le solveur réel et la géométrie des anneaux, spirales et miroirs.
 
 ## Ferraille
 
-Cuisson du décor : les 30 textures de thème sont cuites une fois à l'entrée dans le jeu, en 61 ms mesurées sur l'hôte de test (Chromium headless, rendu logiciel, R01-R03). Le crochet `__FERRAILLE_TEST__.bake()` l'expose, et les captures du catalogue la joignent.
+### Les trente niveaux peints
+
+Les quatre thèmes utilisent les peintures.
+La description de chaque parcours reprend son thème et ses machines dans
+`LEVELS`, choisit l’ordre des motifs et associe le gardien à son attaque.
+Le désert alterne fort, zeppelin et titan. La nuit alterne usine, dôme et
+antenne. Les deux thèmes prolongent l’horizon par un zénith peint.
+Sur les écrans hauts, les 160 premières lignes du zénith se fondent
+dans un dégradé. WebGL interpole l’opacité entre les coins du dessin.
+Canvas utilise 40 bandes de quatre lignes prises dans la même texture.
+Quatre silhouettes crème à 88 % d’opacité, décalées de 4 pixels physiques
+à densité triple, précèdent la couleur de chaque acteur et projectile.
+
+Le remplissage des 48 fichiers de `public/ferraille/` démarre à la visite
+de Ferraille, à l’installation de l’application ou au lancement autonome.
+Les dessins restent hors du précache commun. Ferraille lit son propre
+cache depuis la page et vérifie le statut 200 et le SHA-256 de chaque
+réponse. Il supprime une entrée incorrecte et la redemande au réseau.
+Seuls les octets vérifiés sont utilisés et conservés. Hors ligne, les
+seuls fichiers du niveau suffisent pour jouer avec les peintures. Si
+un fichier manque ou si le décodage échoue, le rendu classique prend
+le relais. Le jeu libère les URL temporaires en quittant le niveau
+ou en cas d’échec. La réparation de l’application peut vider ce cache.
+Il se reconstitue à la prochaine ouverture avec réseau.
+En cas de remplissage incomplet, une nouvelle tentative a lieu après
+30 secondes, au retour du réseau ou à la prochaine visite du jeu.
+
+Après modification des dessins, exécuter `node scripts/ferraille-manifest.js`
+et versionner `src/games/ferraille/manifest.ts`. Pour comparer les builds,
+utiliser les mêmes dépendances et la même date dans les deux copies
+(`export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct origin/main)`
+avant `npm run build`). Sinon, les noms locaux minifiés peuvent varier.
+Depuis la branche de travail,
+`node scripts/check-ferraille-precache.js <dist-de-origin-main>` vérifie
+l’exclusion des dessins et compare les deux service workers et leur
+bibliothèque Workbox, en ignorant uniquement la liste du précache.
+
+Le nom du cache associe la date de publication du build (date du commit
+quand `SOURCE_DATE_EPOCH` est fourni) à l’empreinte du lot. Après un
+remplissage complet, seules les générations antérieures et les anciens
+caches vérifiés sans date sont supprimés. Deux publications de même date
+coexistent, quel que soit l’ordre d’ouverture des onglets.
+Le catalogue anime le compagnon dans la halle à partir de `vignette.webp`.
+En mouvements réduits, la première image reste fixe même si le WebP
+arrive après le dessin classique. Le sélecteur partage une bande de
+dix icônes de thème ou de gardien, `niveaux.webp` (71 814 octets).
+Chaque cellule de 128 × 96 pixels occupe 32 × 24 pixels CSS jusqu’à
+la densité 4. Les quatre thèmes précèdent les six gardiens dans l’ordre
+de la campagne.
+Chaque entrée charge les trois pages du premier lot, le commun,
+le thème, le gardien éventuel et la seule page du lot 4 de l’ami choisi.
+Le chargeur fusionne les ancres et les
+montages des lots nécessaires par nom. Le premier chargement du jeu
+représente de 3 123 950 à 3 620 206 octets selon le niveau, hors cache
+et hors menus. La simulation attend le décodage. Une page absente,
+incomplète ou un délai de 12 secondes déclenche le rendu classique.
+Le jeu vérifie aussi les empreintes du build à chaque chargement, y compris
+sur une réponse réseau directe. Les JSON des atlas, ancres et montages
+sont lus et les WebP décodés à partir des octets vérifiés. Une empreinte
+absente ou différente, ou une pose sans pièce, déclenche le repli classique.
+Chaque projectile hostile, missile compris, porte un centre lumineux
+dessiné indépendamment de la texture.
+Avant installation, le chargeur vérifie les pièces des poses et les noms
+utilisés directement par le dessinateur pour les tirs, avertissements,
+sols, machines et obstacles. Rejouer après un échec relance le chargement.
+Pendant un redimensionnement très court, les plaques du décor classique
+gardent au moins leur largeur nominale.
+La sortie annule la demande en cours et libère la réserve et ses textures
+avant le chargement suivant. Les textures vectorielles sont réutilisées
+entre redémarrages classiques et libérées avant le retour aux peintures.
+
+Après 300 ms d’attente, le compagnon choisi court sur le fond du thème.
+La barre avance à chaque page décodée et le texte mesure 17 px au minimum.
+Les commandes ont une finition métallique dès la demande. Une nouvelle
+demande annule le délai précédent. En mouvements réduits la pose est fixe.
+Les panneaux de départ, de pause, de résultat et de sélection reprennent
+le métal sombre et les rivets du bandeau en conservant les boutons du jeu.
+En paysage, la caméra ménage une place au héros victorieux à côté du
+résultat quand la largeur disponible entre panneau et commandes le permet.
+
+La caméra suit les pieds jusqu’au seuil de chute (y = 340, semelles à
+362 debout), même pendant les secousses et le changement de zoom en duel.
+En portrait, elle réserve aussi le sommet de la tête en saut. Les éclats
+du gardien restent à leur abscisse et se rabattent au bord du terrain
+si nécessaire, même en mouvements réduits. Les rejeux des 30 niveaux
+contrôlent les coins des images tournées en 360 × 262, 360 × 320,
+390 × 676 et 390 × 844, avec l’orientation portrait de la fenêtre.
+Sur la plaque des munitions, trois chiffres tiennent entre les rivets
+avec une hauteur de 16 px au minimum. La cabane à palmier reste dans la
+jungle. Derrière les autres cages abritées, le fort du désert, l’usine
+nocturne ou le four de la halle occupent le même emplacement.
+
+Les bandes lointaines sont désaturées. Le ciel se raccorde sur 220 pixels
+avec des bords prolongés dans la marge de l’atlas. Les périodes partagent
+une limite entière à l’écran. Le détourage des feuillages conserve une arête
+nette. Les sols et les plateformes suivent les rectangles du moteur.
+
+Les vides dans la rangée 16 découvrent les parois du terrain. Sous
+le pont d’essai du niveau 13, le sol de la rangée 17 reste visible
+après effondrement. Les fosses mortelles ont deux bords brisés, des
+parois assombries et une lueur au fond, ambrée dans le désert, violette
+la nuit, rouge en usine et turquoise dans la jungle. Les parcours avec
+lave montrent des remous au fond. La lave qui monte suit toujours la
+hauteur du piège simulé.
+
+Le décor dispose de 1 024 images réutilisables en usine et en jungle,
+1 536 dans le désert et la nuit. La scène réserve en plus 384 images
+aux machines et aux objets, puis 768 au combat, dont les 48 tirs possibles
+et les annonces. En cas de saturation, le remplissage profond du sol
+se simplifie en premier. Les images restent plafonnées à un pixel physique
+par pixel source. Le zoom reste positif et la largeur logique ne dépasse
+pas 8 192 unités, même pendant un redimensionnement.
+
+Le bandeau et les icônes habillent les zones tactiles existantes.
+Les trois plaques restent visibles pendant les messages de dégât, de reprise,
+de bonus et de fin. Le texte garde son emplacement sous les plaques.
+Le texte peint mesure 16 px CSS en portrait et de 16 à 22 px CSS en paysage.
+Le bandeau réserve en portrait trois lignes et, en duel, la jauge.
+Les six chiffres du score et les deux ou trois chiffres du compteur gardent
+au moins 16 px CSS opaques sans chevauchement aux densités de 1 à 4
+sur les six formats du test caméra. À densité 4, les 94 lignes opaques
+de chaque chiffre occupent 16,92 px CSS sur la plaque de 225 px.
+La cause des dégâts et l’arme perdue prennent temporairement la priorité
+sur le nom du gardien. Le Super-tir reste indiqué avec son délai en secondes
+ou la mention « prêt ». Le bandeau indique l’arme, les
+munitions, la phase et l’état OUVERT ou BLINDÉ du gardien. Le score
+et les vies ont un équivalent textuel accessible. Une flèche et un cœur
+signalent au bord du champ un gardien encore distant.
+Pendant les ticks 0 à 119, la ligne visible présente le nom du gardien,
+le titre du niveau et son mécanisme. Les dégâts restent prioritaires.
+À la prise d’un bonus ou au passage d’un point de contrôle, une bordure
+claire épouse le champ visible et s’efface en 300 ms. Elle est absente
+en mouvements réduits.
+La pause dispose d’une cible de 48 pixels au minimum.
+
+Les cinq amis utilisent le centre des semelles comme origine. La course
+interpole les membres sur 500 ms et corrige la hauteur selon le contour
+de la botte en appui. Le moteur fait naître le tir dans le corps du héros.
+La bouche du canon se place sur la trajectoire passant par le centre du tir.
+Le temps simulé pilote les poses et les impacts. Le mode mouvements réduits
+fige les cycles décoratifs et conserve les déplacements physiques.
+
+En paysage, la caméra suit les pieds sur les sauts et les étages. Elle
+se décale vers les tirs qui arrivent dans le dos. La hauteur debout de
+Boubou, des semelles au sommet de la tête, atteint 72 px en 844 × 390,
+101 px en 1 024 × 768 à densité triple (141 à densité double) et 128 px
+dans les 1 280 × 696 de jeu du bureau. En portrait tactile, la caméra réserve 304 unités de terrain, dont
+108 derrière le héros. Ni l’apparition ni la disparition d’un ennemi ou
+d’un projectile ne changent ce cadre pendant le parcours. En portrait hors duel, la hauteur
+debout à l’entrée atteint au moins 56 px CSS opaques, des semelles au
+sommet de la tête. La mesure exclut jusqu’à trois lignes transparentes
+sur les 304 lignes de la pose de référence des cinq amis.
+Le dessin rejoint progressivement l’échelle de duel lors de l’approche.
+En duel, le plancher demandé reste de 46 px. La projection verticale
+commune au terrain, aux tirs et aux acteurs limite alors la hauteur de
+référence à 1,95 fois celle de la boîte debout.
+
+Dans les deux orientations, le centre lumineux et le dessin d’un tir
+hostile partent à l’ordonnée physique projetée. Les tirs qui touchent,
+les ondes au sol et les bombes verticales la conservent. Seul un tir
+passant au-dessus de la boîte et dont le centre rencontrerait la tête
+peinte peut être relevé. Une approche rectiligne le raccorde au sommet
+de la tête avec un pixel physique de garde. Les annonces et les impacts
+restent aux coordonnées du moteur.
+
+En mouvements réduits, la presse de démonstration reste ouverte.
+La presse dangereuse conserve sa fermeture au pas 100 et sa réouverture
+au pas 145 de chaque cycle de 180 pas.
+
+Le test du rendu peint compare un tir juste au-dessus de la boîte à un
+contact sur les 30 niveaux, debout et accroupi, y compris en véhicule.
+Au niveau 30, la salve haute du Réacteur passe au-dessus du cadre entier
+de la tête de Boubou aux pas 1031 à 1034 du rejeu arrêté au pas 867 puis
+poursuivi en tirant. Sur les six formats du test caméra, avec ou sans
+mouvements réduits, la marge minimale au pas 1033 est d’un pixel physique
+entre le centre du plasma et le sommet de la tête, soit un tiers de pixel
+CSS à densité 3.
+En usine, des poutres sombres se fondent dans
+la brume au-dessus de la verrière. Les 80 premiers pixels source de la
+halle assurent la transition. Les chaînes de la poche de
+fonderie remontent jusqu’au bord supérieur. Le bouclier dessine une bulle
+translucide autour du personnage.
+
+Au départ et à la reprise, le terrain apparaît pendant 200 ms avant la
+simulation, ou 450 ms en wagonnet. Les commandes brèves reçues pendant
+le décodage et cet aperçu restent mémorisées jusqu’au premier pas de jeu.
+La rotation, la perte de focus et la perte du contexte WebGL annulent
+les pressions en attente et les commandes maintenues.
+Une perte du contexte WebGL suspend Ferraille. Après restauration, le
+joueur reprend explicitement la partie. La tourelle annonce sa salve dès
+1 200 ms de charge, le tireur dès 450 ms et le drone dès 640 ms. La
+caméra anticipe les tirs dans le dos et garde le sol visible en saut.
+Sur les trente parcours, le test rejoue les commandes enregistrées
+(graine 28, sans super-tir), cinq variantes et une attente en arène.
+Le minimum de visibilité continue avant les pertes de vie par ennemi ou
+projectile atteint 733 ms en portrait, 700 ms en paysage sur téléphone,
+700 ms sur tablette et 700 ms sur bureau. Le test exige 700 ms et compte la charge visible suivie du
+projectile. Le vol seul peut durer 50 ms au contact de la tourelle.
+Les chutes et les pièges de terrain sont hors de cette mesure.
+
+Les six gardiens ont une boîte de 76 × 94 posée à y = 256. Son bord
+gauche précède la sortie de 100, 100, 100, 96, 60 et 48 unités dans
+l’ordre des arènes. La porte peinte laisse au moins 14 unités derrière
+la boîte avant son point de référence. Les anciennes sauvegardes
+conservent leurs dimensions. Les 180 séquences de commandes gagnent
+toujours. L’intégration du désert et de la nuit modifie les témoins des
+18 rejeux des niveaux 10, 20 et 30. La marge horizontale minimale entre
+la droite du héros et la gauche de ces gardiens vaut 162, 103,8 et 151,2
+unités respectivement.
+
+En paysage, le gardien apparaît à moins de 350 unités,
+avant l’activation à 330 unités. La caméra réserve la place des deux arcs
+de Tenaille et de la colonne de bombes du Scarabombe. Le cadrage de
+Tenaille tient compte des limites des commandes tactiles, des marges de
+sécurité, du rayon de l’éclat arrière et des secousses. En 844 × 390, la
+hauteur minimale debout pendant ce recul atteint 51 px aux niveaux 5, 10 et 20,
+53 px aux 15 et 30 et 50 px au 25. En 568 × 320 et 667 × 375, la pose
+debout conserve au moins 46 px grâce à son échelle indépendante du terrain.
+Le cadrage vertical réserve la tête entière au sommet du saut, y compris
+en wagonnet et avec les cinq unités de secousse.
+L’approche peut commencer à 1 100 unités. En portrait, le champ doit
+déjà contenir le gardien à 700 unités. Le paysage réserve aussi la place
+du tir à distance quand le cœur est ouvert. Le zoom varie au plus de 1 %
+par pas à 60 Hz en jeu continu. Si nécessaire, la caméra s’ouvre immédiatement
+pour garder le gardien entier et les dangers proches dans le champ.
+Au chargement, à la rotation ou après la perte d’une vie, le premier
+cadre est calculé à la position courante, sans interpolation depuis la
+vue précédente. Pendant le recul hors de portée, la caméra
+attend 90 pas depuis le dernier élargissement et la fin de la protection
+avant de resserrer le cadre. En mouvements réduits, les parcours avec
+gardien commencent avec un champ élargi pour éviter le zoom hors duel.
+En paysage, les deux directions du regard utilisent alors la même ancre.
+Sans gardien, elle reste fixe et la caméra réserve 118 unités derrière
+le héros et 194 devant lui dès le départ. Sur les parcours avec gardien,
+son déplacement ordinaire se limite à une unité de terrain par pas.
+
+Le test Node `ferraille-camera.test.ts` vérifie les 30 victoires à graine
+28 sans Super-tir sur 390 × 844, 412 × 915, 844 × 390, 915 × 412,
+568 × 320 et 667 × 375. Il mesure le cadre final après les limites du
+terrain, y compris lors des rotations en partie et des retours au point
+de contrôle. Il vérifie les ennemis et tirs hostiles à 60 unités ou moins
+sur chaque axe, ainsi que les deux bras du gardien. Les changements de
+vie et d’orientation sont vérifiés séparément du jeu continu.
+Hors duel, il tolère au plus deux allers-retours de plus de 10 % par minute.
+Pour comparer avec l’ancienne caméra, cette fréquence inclut le début de
+l’approche jusqu’à 830 unités en portrait et 460 en paysage. Chaque
+aller-retour réunit deux variations opposées entre extrêmes successifs.
+Les témoins de fin de rejeu doivent rester identiques.
+
+Les six duels sont contrôlés à 110 unités à l’arrêt, 240 en approche,
+330 à l’activation, au contact et après le passage devant le gardien.
+Quand le héros recule avec le cœur ouvert, le cadrage suit aussi les
+tirs encore capables de l’atteindre. Les images réellement dessinées
+sont contrôlées à chaque pas sur les 30 parcours, notamment lors des
+victoires à distance des niveaux 20 et 30.
+Sur les trois phases, les coins des pièces peintes de la tête, du torse,
+des bras, du cœur ou de sa plaque et les éclats d’annonce restent dans
+le champ en 390 × 844. Les débris éjectés peuvent en sortir.
+
+Hauteurs en pixels CSS du gardien et de Boubou debout au début du duel,
+pour une vue initialisée à 110 unités du bord gauche du gardien, hors halo et étincelle. Les mesures
+proviennent des poses et des projections de la scène sous Node.
+
+| Format | Densité | Éventreur, Pilon, Faucheuse, Tenaille / héros | Scarabombe, Réacteur / héros |
+| --- | ---: | ---: | ---: |
+| 390 × 844 | 3 | 139 / 60 sauf Tenaille 122 / 55 | 122 / 55 |
+| 844 × 390 | 3 | 169 / 72 | 135 / 60 |
+| 1024 × 768 | 3 | 169 / 76 | 169 / 76 |
+| 1280 × 800 | 1 | 346 / 128 | 282 / 126 |
+
+La Faucheuse lève ses faux dès le début du cycle et lance cinq lames
+entre 200 et 1 000 ms, toutes les 200 ms, à 14 unités sous le haut de
+la boîte. Le Pilon lance les deux ondes au sol à y = 250. Un, deux puis
+trois écrous sur la cuirasse du Réacteur distinguent les phases, même
+sans couleur. Le plasma part à 14/36 de la hauteur, puis viennent les
+ondes et enfin les bombes. Le dessin du tir dépend de son origine
+physique, même après un changement de phase. En portrait, des éclats
+annoncent les trois largages dans le champ du héros.
+
+Pour les cinq gardiens autres que la Faucheuse, une étincelle apparaît dès 120 ms, la pose d’annonce à 300 ms et l’attaque
+à 600 ms. La salve de l’Éventreur part à 14/36 de la hauteur depuis le haut.
+Les bras déployés restent derrière la cuirasse. Au tir, la bouche du canon
+de l’Éventreur rejoint le centre de départ de la salve. Les pinces et les
+lance-bombes envoient un éclat vers les points de départ définis par rapport
+au héros. Les projectiles peints ont un centre lumineux de quatre unités
+de diamètre dans une boîte de contact de quatre unités de côté.
+
+En portrait au niveau 25, les deux éclats annoncent les ondes à gauche et
+à droite du héros en même temps que Tenaille. Le cadre suit l’onde de
+gauche pendant l’ouverture. Il prolonge le sol au-delà de la porte si
+nécessaire pour montrer le point de départ à droite. À 390 × 844,
+le test en arène mesure au moins 867 ms après arrondi entre l’annonce
+et le choc, à l’arrêt et en courant dans les deux sens.
+
+Dès le largage, chaque bombe a un triangle pointé vers le sol à l’aplomb
+de son centre sur la rangée 16. Le repère remonte au-dessus des commandes.
+Hors champ, une flèche horizontale indique le côté de la chute. Les deux
+rendus partagent cette projection, y compris au niveau 30.
+
+En 844 × 390 à densité 3, à 110 unités du gardien au repos, le test sous
+Node compte les images et les rectangles de fond. Il additionne leurs
+rectangles englobants découpés à l’écran, transparence comprise. Cette
+estimation exclut le bouclier vectoriel, le HUD et les commandes. Le fond
+uni couvre seulement les rangées découvertes par le ciel et la halle.
+
+| Duel | Dessins avant | Après | Écrans remplis avant | Après |
+| --- | ---: | ---: | ---: | ---: |
+| Éventreur | 225 | 213 | 2,76 | 1,96 |
+| Scarabombe | 244 | 244 | 4,26 | 3,71 |
+| Tenaille | 244 | 232 | 2,73 | 1,93 |
+| Pilon | — | 214 | — | 2,37 |
+| Faucheuse | — | 235 | — | 2,46 |
+| Réacteur | — | 256 | — | 2,18 |
+
+Une jauge orange sur métal sombre suit les PV du gardien. La plaque
+fermée laisse place à un cœur dont l’opacité alterne entre 100 % et 50 %
+tous les 12 ticks. En mouvements réduits, le cœur reste à 100 %.
+De 1 200 à 2 400 ms, le cœur et son halo signalent l’ouverture de toute
+la boîte aux tirs. La grenade et le Super-tir mesurent la distance au
+point le plus proche de cette boîte. Chaque changement de phase éjecte une plaque une seule fois.
+La victoire est enregistrée immédiatement. La destruction se joue sur
+965 ms avant le panneau de résultat. En mouvements réduits, l’épave
+apparaît sans secousse ni projection de pièces.
+
+Avec `?test=1`, le crochet `window.__FERRAILLE_TEST__` expose `mode()`
+pendant et après chargement (`loading`, `painted`, `classic`). La méthode
+`images()` donne les pièces peintes visibles et leurs positions.
+La commande `window.__FERRAILLE_TEST__.duel(5)` (ou 10, 15, 20, 25, 30) charge
+l’arène sans ennemis secondaires, équipe le bouclier et relance le temps
+réel avec tir et esquives automatiques. La victoire de démonstration
+ne modifie pas la sauvegarde. Lire `duelFrame()` sans appeler `advance`
+pour suivre `ticks`, la pose `action` (idle, warning, attack, hit, plates,
+destruction) et les millisecondes de destruction `elapsed`.
+
+La cascade reçoit 24 % de brume, la lisière et les ruines 48 %, les
+machines de fond 59 % (teinte `#d9f4f3`). Avion, temple et moulin alternent
+aussi au 14. Sur les pixels d’alpha ≥ 240, on calcule la luminance moyenne
+de chaque dessin après mélange puis linéarisation sRGB. La moyenne des
+écarts absolus entre les trois motifs et trois acteurs (tête de Boubou,
+tourelle et kamikaze au repos) passe de 0,091 à 0,175 en jungle et de
+0,103 à 0,181 en usine (four, collecteur et poche). Les tirs du héros ont
+une traînée et un éclair de bouche. La fumée derrière les acteurs s’efface
+en 130 ms au plus. Les collisions restent celles du moteur.
+
+Aux niveaux 12, 17, 23 et 28, Boubou conduit un char, CaliRoux un buggy
+roux, Pestouille un hélico, Tutu une moto rose et Lumi un jet. Les huit
+poses de conduite durent 55 ms chacune. La coque passe devant les jambes.
+Le buste, la tête et l’arme dépassent. Par rapport à la pose de conduite
+d’origine, le char et la moto mesurent 1,65 fois leur largeur, le buggy
+1,70 fois, l’hélico 1,80 fois et le jet 2 fois, dans la limite d’un pixel
+physique par pixel source. Les roues et les chenilles touchent le sol.
+L’hélico et le jet le survolent de peu, rotor et flamme visibles.
+Les ennemis, tirs et bonus passent devant le véhicule. En saut, la poussière
+disparaît et le pilote reprend sa pose aérienne. Les collisions restent
+identiques pour les cinq amis.
+
+L’arme renforcée accompagne le tir simple, la conduite et chaque super-tir.
+À pied, les autres munitions gardent leur arme hors super-tir. Le bambou,
+les feuilles, les flammes, la fleur et l’arc-en-ciel distinguent les cinq
+décharges. Le faisceau part du centre du héros, couvre 80 unités devant lui
+et 32 de part et d’autre en hauteur, puis disparaît en 300 ms.
+Le changement d’ami libère la page précédente avant le décodage de la suivante.
+
+Les quatre lots totalisent 6 219 934 octets, soit 6 398 970 octets avec
+les deux aperçus sur 7 000 000 autorisés. Les surfaces RGBA sans mipmaps
+incluent les atlas et la bande d’icônes du sélecteur,
+hors caches du navigateur, tampons GPU et textures partagées. Le plafond
+est de 60 000 000 octets par niveau. Le panneau et les cinq commandes utilisent
+directement les régions des atlas décodés, sans copie sur des canevas ni
+réduction particulière au niveau 30. En 844 × 390, le bandeau mesure
+315 pixels CSS à densité 2 et 300 à densité 3. Chaque région affichée
+reste dans ses dimensions source en pixels physiques. Les atlas du désert
+et de la nuit conservent les trois motifs séparés et la bande d’avant-plan.
+Le montage lointain redondant et les trois éléments déjà assemblés dans
+la bande ont été retirés. La vignette temporaire de chargement
+est retirée à l’entrée en jeu.
+
+| Niveaux | Octets décodés |
+|---|---:|
+| 1–4, 21–24, 29 | 54 120 232 |
+| 5, 25 | 56 481 448 |
+| 6–9, 26 | 52 649 552 |
+| 10 | 55 406 052 |
+| 11–14, 27 | 44 573 168 |
+| 15 | 46 934 384 |
+| 16–19, 28 | 52 579 184 |
+| 20 | 55 423 376 |
+| 30 | 56 863 872 |
+
+### Rendu classique et repli
+
+La scène crée les dessins classiques uniquement en cas de repli. Les six textures du thème affiché sont cuites à l'entrée dans le niveau, puis réutilisées tant que le thème, le cadrage (portrait ou plein écran) et la densité ne changent pas. Un seul thème est gardé en mémoire ; changer de thème, ou de cadrage par rotation, remplace ces six textures. Aucune texture n'est cuite pendant une partie à écran constant. Le crochet `__FERRAILLE_TEST__.bake()` l'expose, et les captures du catalogue la joignent.
 
 ### Direction visuelle — passes 112 et 114
 
@@ -2617,6 +3020,44 @@ Saut, Tir, Niveaux et Recommencer, les tailles minimales et l'absence de scroll.
 Chromium seul, un worker et fixture commune échouant sur toute erreur JS ou
 `console.error`. Captures play/level30/won/lost pour bureau et mobile.
 
+
+### Ferraille — correspondance du rendu peint avec le terrain
+
+La projection applique le zoom et la densité de l’écran aux deux axes.
+Aucune pièce ne dépasse sa taille source en pixels physiques. Les pièces
+répétées se partagent la largeur ou la hauteur manquante. Un liseré ambre
+et un voile orangé couvrent la surface dangereuse du piston et de la lave,
+y compris les ajours des images. Ils restent fixes en mouvements réduits et
+sont absents des démonstrations sans dégâts.
+
+| Mécanisme | Repère contrôlé dans le rendu peint |
+| --- | --- |
+| Convoyeur | Les rouleaux se rejoignent sur les 96 unités de sol. |
+| Piston | Du pas 100 au pas 144 du cycle, le sabot touche le sol. Les fûts répétés atteignent le sommet de la boîte de 64 × 78. À l’ouverture, le sabot remonte avec le montage. |
+| Pont fragile | Les trois dalles centrales de x+32 à x+80 perdent leur opacité au pas 36. La marche de démonstration reste à y=272. |
+| Ascenseur | Le bas de la cabine suit le centre du plateau sur ses 56 unités de course. |
+| Chaîne | La suspension suit le centre du plateau oscillant et rejoint sa surface. |
+| Porte | La grille couvre sans interruption les 82 unités au-dessus du sol de x+45 à x+64 jusqu’au 18e pas de tir vers le haut. |
+| Mur secret | Le mur couvre les mêmes 82 unités de hauteur jusqu’au 30e pas de tir. Les débris sont translucides. |
+| Caisse | La face gauche suit x+24 plus la poussée. La caisse devient translucide en fin de course. |
+| Tour | Le support en retrait rejoint la tourelle centrée en x+97. |
+| Cabane | La cage en x+44 passe à l’état ouvert et atténué après libération. |
+| Projecteur | Le faisceau indique l’activité de la sentinelle. Le contact dangereux appartient à la sentinelle et à ses tirs. |
+| Aiguillage | Les rails pleins s’arrêtent au bord des tuiles porteuses. La branche oblique est translucide. |
+| Vent | Le ventilateur en retrait indique la poussée vers la gauche. |
+| Lave | La crête reste à y=296−valeur sur les 96 unités du module. Seules les rangées immergées ondulent. Le danger commence au pas 101. |
+| Conduit | Le plafond couvre y=224 à 240 et laisse libres les 16 unités jusqu’au sol. |
+| Tremplin | Les ressorts s’appuient uniquement sur les tuiles de sol présentes. |
+
+La fosse garde ses bords sur les tuiles manquantes. Les six types d’ennemis
+actifs et les tirs hostiles portent une teinte de contact projetée aux
+dimensions physiques, même lorsque la densité limite la taille du dessin.
+Le drapeau est ancré sur l’abscisse du point de contrôle.
+
+En véhicule, pour les cinq pilotes et les six armes, le côté du canon
+suit celui du tir, même en marche avant avec la commande vers la gauche.
+La grenade part à ±170 unités par seconde horizontalement et à −260
+verticalement avant gravité. Le canon tient compte de la projection verticale.
 
 ### Corrections de la passe 104
 

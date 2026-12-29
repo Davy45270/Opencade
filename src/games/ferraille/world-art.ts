@@ -2,17 +2,29 @@ import type Phaser from 'phaser';
 import { actionArt, type FighterView } from '../../characters/arcade-art';
 import type { CharacterId, Primitive } from '../../characters/model';
 import { PALETTES } from '../../engines/ferraille/appearance';
+import { BLEED, WORLD_SCALE } from './plan';
+import { DecorCache } from './decor-cache';
 import { scenery } from './scenery';
 type G = Phaser.GameObjects.Graphics;
 /** Drawing shared by the scene and the catalogue thumbnail (one source, no drift). */
-export const VIEW = { scale: 2.6, worldTop: 112, width: 360, height: 640 };
+export const VIEW = { scale: WORLD_SCALE, worldTop: 112, width: 360, height: 640 };
 /** Six baked parallax parts per theme: the far plate, three skyline bands, the street, the foreground. */
 export const DECOR_PARTS = 6;
 export function decorWidth(part: number): number { return part >= 1 && part <= 3 ? (104 - (part - 1) * 12) * 2 : part === 5 ? 152 : 360; }
 export function decorFactor(part: number): number { return part === 5 ? .7 : [.15, .3, .55][part - 1] ?? 0; }
-export function decorKey(theme: string, part: number): string { return `ferraille-118-${theme}-${String(part)}`; }
-export function decorPart(g: G, theme: string, part: number): void {
-    if (part === 0) { g.fillStyle(PALETTES[theme === 'furnace' ? 'factory' : theme as keyof typeof PALETTES][0]); g.fillRoundedRect(0, 0, 360, 640, 16); }
+/** Left edges of the repeated plates covering the field and its margins, at one scale for both axes. */
+export function decorTiles(part: number, camera: number, span: number, margin: number, scale = 1): number[] {
+    const width = decorWidth(part), phase = camera * decorFactor(part), edges: number[] = [];
+    for (let x = Math.floor((phase - margin / scale) / width) * width - phase; x < (span + margin) / scale; x += width) edges.push(x * scale);
+    return edges;
+}
+export function decorKey(theme: string, part: number, bleed = false): string { return `ferraille-118-${theme}-${String(part)}${bleed ? '-wide' : ''}`; }
+export function decorPart(g: G, theme: string, part: number, bleed = false): void {
+    if (part === 0) {
+        g.fillStyle(PALETTES[theme === 'furnace' ? 'factory' : theme as keyof typeof PALETTES][0]);
+        if (bleed) g.fillRect(0, VIEW.worldTop - BLEED, VIEW.width, VIEW.height - VIEW.worldTop + 2 * BLEED);
+        else g.fillRoundedRect(0, 0, VIEW.width, VIEW.height, 16);
+    }
     scenery(g, theme === 'furnace' ? 23 : 0, 0, 0, true, theme, part);
 }
 /** One solid tile; `cap` for the top row of a block. */
@@ -47,4 +59,37 @@ export function fighterGait(id: CharacterId, view: 'marche' | 'gauche' | 'tir', 
         list.splice(0, list.length, ...fighterBody(id, 'tir').filter(p => !(p.kind === 'ellipse' && p.y >= 162 && p.ry <= 17)), ...feet);
     }
     return list;
+}
+
+// The fallback owns its six baked layers until the next theme or painted level.
+const current = new WeakMap<Phaser.Textures.TextureManager, { id: string; keys: string[] }>();
+export class SceneryCache extends DecorCache {
+    // A restart can reuse the baked layers, even after its image pool is gone.
+    static release(manager: Phaser.Textures.TextureManager): void {
+        for (const key of current.get(manager)?.keys ?? []) manager.remove(key);
+        current.delete(manager);
+    }
+    reserve(span: number): void {
+        let capacity = 0;
+        for (let part = 0; part < DECOR_PARTS; part++) capacity += Math.ceil((span + 2 * BLEED) / decorWidth(part)) + 1;
+        while (this.images.length < capacity) this.images.push(this.scene.add.image(0, 0, '__WHITE').setVisible(false));
+    }
+    prepare(theme: string, wide: boolean, zoom: number, dpr: number): string[] {
+        const density = wide && zoom * dpr > 1 ? 2 : 1;
+        const id = theme + String(wide) + String(density);
+        const manager = this.scene.textures, previous = current.get(manager);
+        if (previous?.id === id) return previous.keys;
+        if (previous) {
+            for (const image of this.images) image.setTexture('__WHITE');
+            for (const key of previous.keys) manager.remove(key);
+        }
+        const keys = Array.from({ length: DECOR_PARTS }, (_, part) => {
+            const plate = wide && part === 0;
+            const key = decorKey(theme, part, plate) + '@' + String(density) + 'x';
+            this.bake(key, decorWidth(part), VIEW.height + (plate ? BLEED : 0), g => { decorPart(g, theme, part, plate); }, density);
+            return key;
+        });
+        current.set(manager, { id, keys });
+        return keys;
+    }
 }

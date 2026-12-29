@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "game": "opencade",
-  "registryCommit": "c4a678f8abd812e3f10d7e9cb7f8fd31fb0697cc",
+  "registryCommit": "f6bdbaa4f0bb605ea09c2115f28f3496293a82bd",
   "assets": [
     {
       "assetId": "asset-style-style-0004",
@@ -45,11 +45,11 @@
     },
     {
       "assetId": "asset-codegenerated-scene-0015",
-      "assetVersion": "6",
+      "assetVersion": "16",
       "path": "src/games/ferraille/scene.ts",
       "role": "sprite",
       "scene": "docs/characters-games-4-validation.json",
-      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+      "sha256": "598a27e55bb2dc47ff9de43f2ee8f09f0cac83e2dbdf835870b7885828a1c032"
     },
     {
       "assetId": "asset-codegenerated-scene-0019",
@@ -341,11 +341,11 @@
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "13",
+      "assetVersion": "18",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/check-derapage-screen.js",
-      "sha256": "b14e3bac32389f0d22dde0daabea7acb96e8187f3ea429fde204b4f78e8b400d"
+      "sha256": "4323c4ab8fbebfa2ef577d589bf91c98d3483591d63156aea46d5ee6b358b2f2"
     },
     {
       "assetId": "asset-codegenerated-art-0002",
@@ -405,11 +405,11 @@
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "13",
+      "assetVersion": "18",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/collier-scene-oracles.js",
-      "sha256": "b14e3bac32389f0d22dde0daabea7acb96e8187f3ea429fde204b4f78e8b400d"
+      "sha256": "4323c4ab8fbebfa2ef577d589bf91c98d3483591d63156aea46d5ee6b358b2f2"
     },
     {
       "assetId": "asset-codegenerated-scene-0011",
@@ -429,11 +429,11 @@
     },
     {
       "assetId": "asset-codegenerated-scene-0015",
-      "assetVersion": "6",
+      "assetVersion": "16",
       "path": "src/games/ferraille/scene.ts",
       "role": "sprite",
       "scene": "scripts/ferraille-scene-checks.js",
-      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+      "sha256": "598a27e55bb2dc47ff9de43f2ee8f09f0cac83e2dbdf835870b7885828a1c032"
     },
     {
       "assetId": "asset-codegenerated-scene-0017",
@@ -461,11 +461,11 @@
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "13",
+      "assetVersion": "18",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/gourmandises-presentation-oracles.js",
-      "sha256": "b14e3bac32389f0d22dde0daabea7acb96e8187f3ea429fde204b4f78e8b400d"
+      "sha256": "4323c4ab8fbebfa2ef577d589bf91c98d3483591d63156aea46d5ee6b358b2f2"
     },
     {
       "assetId": "asset-codegenerated-gourmandises-presentation-oracle-0001",
@@ -564,28 +564,20 @@
       "sha256": "94987543a220c2481b65cc7b7b58a41bf210bb1ff3854b8d1f95b9edde2029f5"
     },
     {
-      "assetId": "asset-codegenerated-thumbnails-spec-0001",
-      "assetVersion": "3",
-      "path": "tests/e2e/thumbnails.spec.ts",
-      "role": "sprite",
-      "scene": "scripts/test-e2e-impact.js",
-      "sha256": "f45fcd8f62ff02c24649f1f0bc1f7476f93b04ef9929ed9ce5aa477e05e8b94c"
-    },
-    {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "13",
+      "assetVersion": "18",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/test-e2e-impact.js",
-      "sha256": "b14e3bac32389f0d22dde0daabea7acb96e8187f3ea429fde204b4f78e8b400d"
+      "sha256": "4323c4ab8fbebfa2ef577d589bf91c98d3483591d63156aea46d5ee6b358b2f2"
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "13",
+      "assetVersion": "18",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/validate-action-scenes.js",
-      "sha256": "b14e3bac32389f0d22dde0daabea7acb96e8187f3ea429fde204b4f78e8b400d"
+      "sha256": "4323c4ab8fbebfa2ef577d589bf91c98d3483591d63156aea46d5ee6b358b2f2"
     },
     {
       "assetId": "asset-codegenerated-scene-0001",
@@ -605,19 +597,19 @@
     },
     {
       "assetId": "asset-codegenerated-scene-0015",
-      "assetVersion": "6",
+      "assetVersion": "16",
       "path": "src/games/ferraille/scene.ts",
       "role": "sprite",
       "scene": "scripts/validate-briqueterie-scene.js",
-      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+      "sha256": "598a27e55bb2dc47ff9de43f2ee8f09f0cac83e2dbdf835870b7885828a1c032"
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "13",
+      "assetVersion": "18",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/validate-briqueterie-scene.js",
-      "sha256": "b14e3bac32389f0d22dde0daabea7acb96e8187f3ea429fde204b4f78e8b400d"
+      "sha256": "4323c4ab8fbebfa2ef577d589bf91c98d3483591d63156aea46d5ee6b358b2f2"
     },
     {
       "assetId": "asset-codegenerated-scene-0014",
@@ -637,19 +629,19 @@
     },
     {
       "assetId": "asset-codegenerated-scene-0015",
-      "assetVersion": "6",
+      "assetVersion": "16",
       "path": "src/games/ferraille/scene.ts",
       "role": "sprite",
       "scene": "scripts/validate-ferraille-levels.js",
-      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+      "sha256": "598a27e55bb2dc47ff9de43f2ee8f09f0cac83e2dbdf835870b7885828a1c032"
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "13",
+      "assetVersion": "18",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/validate-finger.js",
-      "sha256": "b14e3bac32389f0d22dde0daabea7acb96e8187f3ea429fde204b4f78e8b400d"
+      "sha256": "4323c4ab8fbebfa2ef577d589bf91c98d3483591d63156aea46d5ee6b358b2f2"
     },
     {
       "assetId": "asset-codegenerated-scene-0019",
@@ -661,19 +653,19 @@
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "13",
+      "assetVersion": "18",
       "path": "src/style.css",
       "role": "style",
       "scene": "scripts/validate-pass76.js",
-      "sha256": "b14e3bac32389f0d22dde0daabea7acb96e8187f3ea429fde204b4f78e8b400d"
+      "sha256": "4323c4ab8fbebfa2ef577d589bf91c98d3483591d63156aea46d5ee6b358b2f2"
     },
     {
       "assetId": "asset-codegenerated-arcade-phaser-0001",
-      "assetVersion": "1",
+      "assetVersion": "2",
       "path": "src/characters/arcade-phaser.ts",
       "role": "dessin-code",
       "scene": "src/characters/arcade-phaser.ts",
-      "sha256": "7f8a6256c0dd83997071b28d7070f3cb364589716742c474911e395c94b9f7fd"
+      "sha256": "bdfd77f1cddd99122153325ed1661bf91466d7f4027435c8002eb3cbd5a6f124"
     },
     {
       "assetId": "asset-codegenerated-panel-0001",
@@ -1933,19 +1925,19 @@
     },
     {
       "assetId": "asset-codegenerated-decor-cache-0001",
-      "assetVersion": "1",
+      "assetVersion": "2",
       "path": "src/games/ferraille/decor-cache.ts",
       "role": "dessin-code",
       "scene": "src/games/ferraille/decor-cache.ts",
-      "sha256": "77c5aa34a161dde7be28460d66b651ce002869763738eb2a704b40cfa8139a86"
+      "sha256": "5876c7b9b4dec05d4162c0f5756a7ec4301a80ba9ff5838742da1ce71d54b698"
     },
     {
       "assetId": "asset-codegenerated-scene-0015",
-      "assetVersion": "6",
+      "assetVersion": "16",
       "path": "src/games/ferraille/scene.ts",
       "role": "dessin-code",
       "scene": "src/games/ferraille/scene.ts",
-      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+      "sha256": "598a27e55bb2dc47ff9de43f2ee8f09f0cac83e2dbdf835870b7885828a1c032"
     },
     {
       "assetId": "asset-codegenerated-scene-0016",
@@ -3149,19 +3141,19 @@
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "13",
+      "assetVersion": "18",
       "path": "src/style.css",
       "role": "style",
       "scene": "src/main.ts",
-      "sha256": "b14e3bac32389f0d22dde0daabea7acb96e8187f3ea429fde204b4f78e8b400d"
+      "sha256": "4323c4ab8fbebfa2ef577d589bf91c98d3483591d63156aea46d5ee6b358b2f2"
     },
     {
       "assetId": "asset-style-style-0009",
-      "assetVersion": "13",
+      "assetVersion": "18",
       "path": "src/style.css",
       "role": "style",
       "scene": "src/shell/app.ts",
-      "sha256": "b14e3bac32389f0d22dde0daabea7acb96e8187f3ea429fde204b4f78e8b400d"
+      "sha256": "4323c4ab8fbebfa2ef577d589bf91c98d3483591d63156aea46d5ee6b358b2f2"
     },
     {
       "assetId": "asset-image-opencadkid-0002",
@@ -3237,27 +3229,27 @@
     },
     {
       "assetId": "asset-codegenerated-scene-0015",
-      "assetVersion": "6",
+      "assetVersion": "16",
       "path": "src/games/ferraille/scene.ts",
       "role": "sprite",
       "scene": "tests/fixtures/ferraille-validation-104.json",
-      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+      "sha256": "598a27e55bb2dc47ff9de43f2ee8f09f0cac83e2dbdf835870b7885828a1c032"
     },
     {
       "assetId": "asset-codegenerated-scene-0015",
-      "assetVersion": "6",
+      "assetVersion": "16",
       "path": "src/games/ferraille/scene.ts",
       "role": "sprite",
       "scene": "tests/fixtures/ferraille-validation-105.json",
-      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+      "sha256": "598a27e55bb2dc47ff9de43f2ee8f09f0cac83e2dbdf835870b7885828a1c032"
     },
     {
       "assetId": "asset-codegenerated-scene-0015",
-      "assetVersion": "6",
+      "assetVersion": "16",
       "path": "src/games/ferraille/scene.ts",
       "role": "sprite",
       "scene": "tests/fixtures/ferraille-validation-115.json",
-      "sha256": "15082df7f2ccdd777ee38fac94185970d2cbc004b5bd49f2865c931e2b0c586e"
+      "sha256": "598a27e55bb2dc47ff9de43f2ee8f09f0cac83e2dbdf835870b7885828a1c032"
     },
     {
       "assetId": "asset-image-camion-0002",

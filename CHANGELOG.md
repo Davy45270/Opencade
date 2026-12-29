@@ -5,6 +5,122 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Ferraille — En portrait hors duel, les cinq amis mesurent au moins 56 px visibles à l’entrée. Le score, les munitions et le texte du bandeau restent lisibles à partir de 16 px CSS.
+- Ferraille — Les tirs partent du canon à leur hauteur physique. Seuls les tirs passant au-dessus de la boîte du héros peuvent être relevés pour dégager sa tête. En mouvements réduits, la presse de démonstration reste ouverte et les presses dangereuses continuent leur cycle.
+
+- Dans Ferraille, les tirs qui passent au-dessus du héros dégagent sa tête en portrait et en paysage, y compris accroupi ou en véhicule. La salve haute du Réacteur reste visible au-dessus de lui sur les petits écrans avec mouvements réduits.
+
+- Dans Ferraille, le cadrage portrait reste stable quand un tir ou un ennemi disparaît. Après rotation ou perte de vie, la caméra se place directement sur le héros et garde le gardien visible à portée de tir. En mouvements réduits, le zoom reste fixe hors duel et le changement de regard ne déplace plus la vue.
+
+- Dans Ferraille, le héros debout mesure au moins 46 px en duel sur les petits écrans paysage. Sa tête reste visible en haut des sauts, même pendant les secousses.
+
+- Dans Ferraille, le piston peint couvre toute la zone d’écrasement à haute densité. La lave, les appuis et les contacts dangereux suivent les limites du terrain et des acteurs.
+- La cabine suit le plateau de l’ascenseur. Les cinq pilotes peuvent viser à gauche en véhicule avec les grenades.
+
+- Dans Ferraille, les cinq véhicules agrandis passent devant les jambes du pilote. Les ennemis, tirs et bonus restent au premier plan.
+- Dans Ferraille, les annonces laissent les trois plaques visibles et le texte en place.
+- Dans Ferraille, chaque ami a son véhicule, son arme renforcée et son
+  effet de super-tir. Le jeu charge uniquement l’atlas de l’ami choisi.
+- Ferraille présente les six gardiens et leur parcours pendant les 120
+  premiers ticks, sauf lorsqu’un message de dégâts prend la priorité.
+- En duel peint, une jauge indique les PV du gardien. Le cœur exposé
+  clignote, sauf en mouvements réduits.
+- Les bonus et points de contrôle éclairent de nouveau le bord du terrain
+  peint, sauf en mouvements réduits.
+- Les dix icônes du choix des niveaux conservent leurs détails jusqu’à
+  la densité 4.
+
+- Ferraille couvre le terrain avec le fond du nouveau thème dès le début
+  du chargement. Après 300 ms, une barre orange sur métal sombre indique
+  la progression.
+
+- Ferraille gère désormais ses dessins hors ligne sans modifier le
+  service worker commun. Le jeu vérifie et répare chaque fichier.
+  Un niveau déjà en cache reste peint hors ligne, même si les
+  autres niveaux n’ont pas fini de se télécharger.
+
+- Ferraille — Chaque tir hostile a un centre lumineux. Le jeu vérifie les
+  peintures avant de les utiliser et revient au rendu classique si le lot
+  est altéré ou une pose vide. En portrait court, le sommet du saut et
+  les annonces des gardiens restent visibles. Un ancien onglet conserve
+  le cache des publications plus récentes.
+
+- Ferraille — Le héros reste visible jusqu’au seuil de chute. Les abris
+  des otages suivent le thème du niveau et les munitions à trois chiffres
+  tiennent sur leur plaque.
+
+- Ferraille — En portrait, la salve haute du Réacteur passe au-dessus de
+  la tête du héros. Les annonces de Tenaille dégagent le joystick.
+  Le bandeau peint affiche les dégâts et le délai du Super même en duel,
+  avec un texte de 16 px minimum. Une interruption annule les commandes
+  en attente et la vignette fixe ne change plus après son premier dessin.
+- Ferraille — Un atlas incomplet déclenche le repli classique, qui supporte
+  les fenêtres très basses. Le téléchargement hors ligne attend la visite
+  du jeu ou l’installation de l’application, vérifie chaque fichier et
+  réessaie après une erreur.
+
+- Ferraille — Le héros et les tirs restent visibles quand le décor sature.
+  La caméra suit les gardiens à longue portée et garde un zoom positif au
+  redimensionnement. Le bandeau indique à nouveau l’arme, la phase et
+  l’ouverture du cœur. Les largages restent annoncés en mouvements réduits.
+- Ferraille — Les commandes brèves pendant le chargement et l’aperçu sont
+  conservées. La perte du contexte WebGL met le jeu en pause. Le retour
+  aux peintures libère les textures classiques. Un atlas manquant ne
+  bloque plus l’installation hors ligne du catalogue.
+
+- Ferraille — Les fosses ont des bords cassés et des parois qui plongent
+  dans l’ombre. La brume ou la lave éclaire le fond. Le ciel du désert et
+  de la ville de nuit se prolonge en dégradé sur tablette et en portrait.
+  Les duels des niveaux 10, 20 et 30 tiennent sous 56 Mo
+  de textures avec le bandeau en pleine résolution.
+
+- Ferraille — En portrait, les six gardiens et leurs annonces restent
+  visibles pendant le duel, même au recul maximal. Après 300 ms de
+  chargement, le compagnon court au-dessus de la barre de progression.
+  Les panneaux et les boutons reprennent le métal riveté du bandeau.
+  Le niveau 30 affiche les mêmes détails que les autres niveaux.
+
+- Ferraille — Les trente niveaux sont peints, du désert à la ville de nuit.
+  Le Pilon, la Faucheuse et le Réacteur rejoignent les gardiens géants.
+  Les écrous du Réacteur indiquent sa phase sans dépendre de la couleur.
+  Le cadrage suit les attaques dans le dos. La vignette et le choix des
+  niveaux reprennent les dessins du jeu.
+
+- Ferraille — Les trois gardiens peints lèvent leurs armes avant le tir.
+  Un repère suit chaque bombe jusqu’au sol, avec une flèche si elle sort
+  du champ, y compris au niveau 30. En portrait, la brume remplace le
+  reflet du toit et Boubou mesure 56 px debout face à Tenaille sur un
+  écran de 390 × 844.
+
+- Ferraille — L’Éventreur, le Scarabombe et Tenaille dépassent désormais
+  deux fois la hauteur du héros. Le cœur lumineux annonce leur vulnérabilité.
+  Le bouclier entoure le héros et la verrière de l’usine rejoint le haut
+  de l’écran en portrait.
+
+- Ferraille — Les dix-sept niveaux de jungle et d’usine sont peints et
+  disponibles hors ligne. Les ruines alternent, les machines suivent leur
+  cycle et la caméra recule en arène. L’Éventreur, le Scarabombe et Tenaille
+  annoncent leurs attaques et perdent des plaques au fil du combat.
+
+- Ferraille, niveau 14 — En paysage, la caméra se rapproche et suit les
+  sauts et les tirs dans le dos. Les tourelles annoncent leur salve.
+  La brume éclaircit les ruines, les tirs laissent une traînée et la
+  fumée passe derrière les personnages. Le ciel se prolonge en portrait.
+
+- Ferraille accueille les cinq amis peints dans Jungle mécanique, au niveau 14.
+  Les machines, les robots, les tirs, le décor et les commandes partagent
+  ce nouveau dessin. Le niveau reste disponible hors ligne et reprend son
+  apparence classique si une image manque.
+
+- Ferraille occupe tout l’écran en paysage tactile et toute la largeur sur
+  ordinateur. Le héros reste dégagé pendant les sauts et près de la porte.
+  Le bandeau compact dégage la chute des bombes. La caméra accompagne les
+  demi-tours et montre les deux côtés du tir croisé.
+  Les commandes se superposent au décor en paysage et laissent place à l’aide
+  clavier au bureau. Le portrait tactile conserve sa disposition.
+  Le décor garde ses proportions sur les tablettes et les fenêtres hautes, et
+  ses animations restent calées sur lui.
+
 - Démineur : **330 grilles** au lieu de 230. Les 230 premières restent inchangées et la progression sauvegardée reste valable. Les cent nouvelles, toutes plus difficiles que la grille 230, se résolvent depuis leur ouverture en lisant un ou deux chiffres à la fois, sans jamais deviner. Les six thèmes reviennent par blocs de cinq grilles, avec un nouveau dessin de mines toutes les quatre grilles, du parasol à l’astronaute. La liste des niveaux passe à trente-trois onglets de dix.
 
 - Empilo affiche les étoiles et les records par strate et propose trois crans de difficulté,
