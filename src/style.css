@@ -392,6 +392,10 @@ button:active:not(:disabled), .joystick:active { transform: scale(.94); }
    and the ranking as a list. */
 body.derapage #result { background: #172d44; width: min(340px, 92%); padding: 10px 12px; }
 body.derapage #result h2 { margin: 4px 0 6px; }
+/* The podium and the table outgrow a phone screen with browser bars: the way forward stays in view while they scroll. */
+body.derapage #result:not([hidden]) { display: flex; flex-direction: column; align-items: center; overflow-y: auto; touch-action: pan-y; padding-bottom: 0; }
+body.derapage #result > * { flex: none; }
+body.derapage #result > .primary { order: 1; position: sticky; bottom: 8px; margin: 8px 0; box-shadow: 0 0 0 8px #172d44; }
 #result .pistouille-podium { display: block; width: min(250px, 100%); height: auto; aspect-ratio: 400 / 260; margin: 0 auto 6px; }
 #result-scores:has(.pistouille-stats) { margin: 0 0 4px; }
 .pistouille-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

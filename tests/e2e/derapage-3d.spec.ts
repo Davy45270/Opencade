@@ -121,6 +121,14 @@ test('Y07 arrivée pilotée et panneau commun aux deux vues',async({page})=>{
         await expect(page.locator('#result-scores')).toContainText('Classement');
         await expect(page.locator('#next-level')).toBeVisible();
         await expect(page.locator('#replay-level')).toBeVisible();
+        // A phone with its browser bars, upright then on its side: the way forward is on screen without scrolling.
+        const size=page.viewportSize();
+        if(!size) throw new Error('Taille absente');
+        for(const small of [{width:390,height:600},{width:844,height:340}]) {
+            await page.setViewportSize(small);
+            await expect(page.locator('#next-level')).toBeInViewport({ratio:1});
+        }
+        await page.setViewportSize(size);
         results.push({title:await page.locator('#result-title').textContent(),scores:await page.locator('#result-scores').innerText()});
     }
     // The first finish sets the circuit record, the second only equals it: the badge is the one difference.
