@@ -1,6 +1,5 @@
 import type Phaser from 'phaser';
-import { required } from '../../engines/derapage/access';
-import { onShortcut, kartFootprint, type Track, type Vec } from '../../engines/derapage/track';
+import { kartFootprint, type Track, type Vec } from '../../engines/derapage/track';
 import { clipNear } from './ground3d';
 
 type Graphics=Phaser.GameObjects.Graphics;
@@ -76,29 +75,4 @@ export function paintedPole(g:Graphics,p:Vec & {scale:number},color:number,direc
     g.fillPoints([flag(.18,6.7),flag(1.65,6),flag(.18,5.3)],true);
 }
 
-/** Shared miter at each joint, including the seam of a lap. */
-export function railEdge(t:Track,i:number,side:number,offset:number):Vec {
-    const a=kartFootprint(t,(i+95)%96,'ramp'), b=kartFootprint(t,i,'ramp');
-    const r=side*(required(t.widths[i])/2+(t.circuit.theme.urban ? 1.8 : 3)+offset)/(1+a.nx*b.nx+a.ny*b.ny);
-    return {x:b.a.x+(a.nx+b.nx)*r,y:b.a.y+(a.ny+b.ny)*r};
-}
-
-type Rail = { inside:Vec[]; outside:Vec[]; shadow:Vec[]; color:number };
-const rails=new WeakMap<Track,Rail[]>();
-export function railSections(t:Track):Rail[] {
-    const cached=rails.get(t);
-    if(cached) return cached;
-    const sections:Rail[]=[];
-    for(const [i,wall] of t.walls.entries()) {
-        if(!wall) continue;
-        for(const side of [-1,1]) {
-            const pair=(d:number)=>[railEdge(t,i,side,d),railEdge(t,(i+1)%96,side,d)];
-            const inside=pair(0);
-            if(inside.some(p=>onShortcut(t,p))) continue;
-            sections.push({inside,outside:pair(.42),shadow:[...pair(-.45),...pair(.9).reverse()],
-                color:i%3 ? t.circuit.theme.decor : t.circuit.theme.border});
-        }
-    }
-    rails.set(t,sections);
-    return sections;
-}
+export { railEdge, railSections } from './rails';

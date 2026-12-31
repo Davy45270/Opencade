@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, openSync, closeSync }
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Engine } from '../src/engines/derapage/engine';
 import { nearest } from '../src/engines/derapage/track';
-import { clipNear, decodeDistance, encodeDistance, GROUND_FRAGMENT, groundField, meadowMaterials, SDF_RANGE } from '../src/games/derapage/ground3d';
+import { clipNear, decodeDistance, encodeDistance, GROUND_FRAGMENT, tourShader, groundField, meadowMaterials, SDF_RANGE } from '../src/games/derapage/ground3d';
 import { BEHIND, groundPolygon, projectPoint, setCameraHeight, CAMERA_HEIGHT } from '../src/games/derapage/view3d';
 
 describe('sol 3D par champ de distance', () => {
@@ -380,7 +380,7 @@ it('timber and dirt jumps have grain and a bright lip at takeoff',async()=>{
 
 // Optional workstation probe. CI also checks the actual atlas in the canvas screenshot.
 describe('offscreen GLES pixels',()=>{
-    let samples:number[][]=[];
+    const samples:number[][]=[],bridge:number[][]=[];
     function probePixels() {
         const dir=mkdtempSync(join(tmpdir(),'derapage-gl-'));
         try {
@@ -394,15 +394,17 @@ describe('offscreen GLES pixels',()=>{
             if(check.status!==0) return 'compilation EGL/GLES impossible — '+check.stderr.toString();
             execFileSync('cc',['tests/derapage-ground.c',...flags],{stdio:['ignore','pipe','pipe']});
             const shader=join(dir,'ground.frag');
-            writeFileSync(shader,GROUND_FRAGMENT);
-            const fd=openSync(shader,'r');
-            const result=spawnSync(probe,{stdio:[fd,'pipe','pipe'],encoding:'utf8',
-                env:{...process.env,EGL_PLATFORM:'surfaceless',LIBGL_ALWAYS_SOFTWARE:'1'}});
-            closeSync(fd);
-            if(result.status===4 || result.status===5) return 'contexte EGL hors écran indisponible';
-            if(result.error) throw result.error;
-            if(result.status!==0) throw new Error('GLES probe failed '+String(result.status)+result.stderr);
-            samples=result.stdout.trim().split('\n').map(line=>line.split(' ').map(Number));
+            for(const [fragment,rows] of [[GROUND_FRAGMENT,samples],[tourShader(0),bridge]] as const) {
+                writeFileSync(shader,fragment);
+                const fd=openSync(shader,'r');
+                const result=spawnSync(probe,{stdio:[fd,'pipe','pipe'],encoding:'utf8',
+                    env:{...process.env,EGL_PLATFORM:'surfaceless',LIBGL_ALWAYS_SOFTWARE:'1'}});
+                closeSync(fd);
+                if(result.status===4 || result.status===5) return 'contexte EGL hors écran indisponible';
+                if(result.error) throw result.error;
+                if(result.status!==0) throw new Error('GLES probe failed '+String(result.status)+result.stderr);
+                rows.push(...result.stdout.trim().split('\n').map(line=>line.split(' ').map(Number)));
+            }
         } finally { rmSync(dir,{recursive:true}); }
     }
     let reason:string|undefined;
@@ -412,6 +414,10 @@ describe('offscreen GLES pixels',()=>{
             if(reason) process.stderr.write('Saut des tests GLES — '+reason+'\n');
         }
         if(reason) ctx.skip(reason);
+    });
+    it('keeps the stripe visible across both material transitions on the bridge',()=>{
+        expect(bridge).toHaveLength(17*3);
+        for(const rgb of bridge) expect(rgb).toEqual([240,125,22]);
     });
     it('replaces blue asphalt with orange inside an active disk',()=>{
         expect(samples.slice(0,2)).toEqual([[240,125,22],[32,48,96]]);
@@ -477,4 +483,27 @@ it('projects the kit rail cap above its shadow only on walled sections',async()=
     draw();
     expect(paint.has(0xd47c5c)).toBe(false);
     expect(paint.has(0x23162e)).toBe(false);
+});
+
+it('reuses distance and patch textures across race seeds and invalidates them on another circuit',async()=>{
+    const {Ground3d}=await import('../src/games/derapage/ground3d');
+    const {MeadowAtlas}=await import('../src/games/derapage/meadow-atlas');
+    const uploads:string[]=[];
+    const textures={
+        get:()=>({get:()=>({cutX:0,cutY:0,cutWidth:32,cutHeight:32,source:{width:64,height:64}})}),
+        exists:()=>false,
+        addUint8Array:(name:string,data:Uint8Array)=>{
+            uploads.push(name);
+            if(name.endsWith('mark')) {
+                const alpha=new Set(data.filter((_,i)=>i%4===3));
+                expect(alpha.size).toBeGreaterThan(100);
+            }
+        },
+    };
+    const ground=new Ground3d({textures} as never),palette=new MeadowAtlas({} as never,'panda').palette;
+    ground.ready(new Engine(0,28).track,palette);
+    ground.ready(new Engine(0,73).track,palette);
+    expect(uploads).toEqual(['derapage-ground-field','derapage-ground-mark']);
+    ground.ready(new Engine(6,28).track,palette);
+    expect(uploads).toHaveLength(4);
 });

@@ -121,8 +121,12 @@ test('G01 G03 G12 guidage clavier souris doigt, tir auto sauvé et pause', async
     } else await page.keyboard.down('Space');
     try {
         expect((await read(page))?.firing).toBe(true);
-        await page.evaluate(() => { window.__ESSAIM_TEST__?.advance(100); });
-        const shot = await read(page);
+        // The weapon may still be cooling down from the previous shot.
+        let shot = await read(page);
+        for (let step = 0; step < 2 && (shot?.fired ?? 0) <= beforeFire; step++) {
+            await page.evaluate(() => { window.__ESSAIM_TEST__?.advance(100); });
+            shot = await read(page);
+        }
         expect(shot?.fired ?? 0).toBeGreaterThan(beforeFire);
         if (shot?.weapons.some(w => w.kind === 'beam')) {
             expect(shot.beam).toBe(true); expect(shot.heat).toBeGreaterThan(0);

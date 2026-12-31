@@ -6,27 +6,27 @@
       "game": "ferraille",
       "index": 13,
       "name": "Jungle mécanique",
-      "feature": "Tourelles, plateformes, camp dans les bambous",
+      "feature": "Tour à tourelle, ascenseur, vent, cabane et chaîne dans le camp",
       "passed": true,
-      "ms": 520.1505570000002
+      "ms": 82.41361600000005
     },
     {
       "code": "R02",
       "game": "ferraille",
       "index": 5,
       "name": "Forteresse oubliée",
-      "feature": "Étages, ascenseurs et passage supérieur à récompense",
+      "feature": "Ascenseur, conduit bas, convoyeur, tremplin et chaînes",
       "passed": true,
-      "ms": 77.4299860000001
+      "ms": 46.54788000000008
     },
     {
       "code": "R03",
       "game": "ferraille",
       "index": 23,
       "name": "Usine infernale",
-      "feature": "Robots blindés, convoyeurs et fosses volcaniques",
+      "feature": "Convoyeur, lave montante, piston, mur secret et rails ; robots blindés",
       "passed": true,
-      "ms": 231.9198719999997
+      "ms": 49.95554800000002
     },
     {
       "code": "A01",
@@ -35,7 +35,7 @@
       "name": "Festin de Boubou",
       "feature": "Deux bambous et un bao dans la grille",
       "passed": true,
-      "ms": 161.4531350000002
+      "ms": 79.80471499999999
     },
     {
       "code": "A02",
@@ -44,7 +44,7 @@
       "name": "Tourbillon d'automne",
       "feature": "Briques mobiles, miroirs inclinés et portails",
       "passed": true,
-      "ms": 20.1555129999997
+      "ms": 110.71441300000015
     },
     {
       "code": "A03",
@@ -53,7 +53,7 @@
       "name": "Constellations",
       "feature": "Étoiles, portails et obstacles indestructibles",
       "passed": true,
-      "ms": 110.75331899999992
+      "ms": 302.9310210000001
     },
     {
       "code": "G01",
@@ -62,7 +62,7 @@
       "name": "Ceinture de bambou",
       "feature": "Astéroïdes verts, formation en pince et mines",
       "passed": true,
-      "ms": 76.7618910000001
+      "ms": 238.08926599999995
     },
     {
       "code": "G02",
@@ -71,7 +71,7 @@
       "name": "Nébuleuse écarlate",
       "feature": "Chasseurs rapides, météores et tirs en éventail",
       "passed": true,
-      "ms": 36.58872999999994
+      "ms": 83.99390300000005
     },
     {
       "code": "G03",
@@ -80,7 +80,7 @@
       "name": "Royaume des étoiles",
       "feature": "Anneaux concentriques et gardien à deux phases",
       "passed": true,
-      "ms": 119.23154999999997
+      "ms": 234.39329300000009
     },
     {
       "code": "K01",
@@ -89,7 +89,7 @@
       "name": "Bambou Express",
       "feature": "Raccourci étroit derrière la cascade et ponts de bois",
       "passed": true,
-      "ms": 1885.313137
+      "ms": 1934.6855159999998
     },
     {
       "code": "K02",
@@ -98,7 +98,7 @@
       "name": "Feuilles Folles",
       "feature": "Feuilles glissantes et tunnel dans la forêt orange",
       "passed": true,
-      "ms": 837.5763699999998
+      "ms": 1266.8818580000002
     },
     {
       "code": "K03",
@@ -107,7 +107,7 @@
       "name": "Volcan Turbo",
       "feature": "Lave, tremplin et pont effondré avec contournement lent",
       "passed": true,
-      "ms": 1006.3997199999994
+      "ms": 1596.9730359999994
     }
   ],
   "before": {

@@ -5,11 +5,11 @@ import { sceneryTheme, scenerySprites } from './scenery';
 // David's drawn trees (06/11): side views for the 3D panels (they always face the camera), top views for the top view.
 // Generated with the textures: size in px. Side views are anchored at the foot of the drawing (bottom centre).
 export const TREE_SPRITES = {
-    feuillu_side: { w: 156, h: 160 }, feuillu_side_far: { w: 62, h: 64 }, feuillu_top: { w: 144, h: 144 },
-    cerisier_side: { w: 135, h: 160 }, cerisier_side_far: { w: 54, h: 64 }, cerisier_top: { w: 144, h: 144 },
-    erable_side: { w: 136, h: 160 }, erable_side_far: { w: 55, h: 64 }, erable_top: { w: 144, h: 144 },
-    pommier_side: { w: 144, h: 160 }, pommier_side_far: { w: 57, h: 64 }, pommier_top: { w: 144, h: 144 },
-    sapin_side: { w: 128, h: 160 }, sapin_side_far: { w: 51, h: 64 }, sapin_top: { w: 144, h: 144 },
+    feuillu_side: { w: 156, h: 160 }, feuillu_side_far: { w: 62, h: 64 }, feuillu_top: { w: 192, h: 192 },
+    cerisier_side: { w: 135, h: 160 }, cerisier_side_far: { w: 54, h: 64 }, cerisier_top: { w: 192, h: 192 },
+    erable_side: { w: 136, h: 160 }, erable_side_far: { w: 55, h: 64 }, erable_top: { w: 192, h: 192 },
+    pommier_side: { w: 144, h: 160 }, pommier_side_far: { w: 57, h: 64 }, pommier_top: { w: 192, h: 192 },
+    sapin_side: { w: 128, h: 160 }, sapin_side_far: { w: 51, h: 64 }, sapin_top: { w: 192, h: 192 },
     palmier_side: { w: 149, h: 160 }, palmier_side_far: { w: 59, h: 64 }, palmier_top: { w: 192, h: 192 },
     // The bamboo of the reference sheet has no top view: Bambou Express keeps its vector bamboo seen from above.
     bambou_side: { w: 94, h: 160 }, bambou_side_far: { w: 38, h: 64 },
@@ -77,9 +77,9 @@ export function drawnTrees(t: Track): readonly DrawnTree[] {
     }
     cache.set(t, items); return items;
 }
-/** Side panel of a tree in the 3D view by its height on screen: the far reduction below 80 px. */
+/** Side panel of a tree in the 3D view by its height in screen pixels: the 64 px reduction only while it stays within twice its size. */
 export function treePanel(essence: Essence, height: number): TreeSpriteKey {
-    return height < 80 ? `${essence}_side_far` : `${essence}_side`;
+    return height <= 128 ? `${essence}_side_far` : `${essence}_side`;
 }
 // Keep the maximum crown inside TREE_CLEARANCE, independent of the kart artwork.
 export const KART_HEIGHT_3D = 3.68;
@@ -88,6 +88,9 @@ const vary = (radius: number): number => .95 + .05 * Math.min(1, Math.max(0, rad
 export const treeCrown = (tree: { radius: number }): number => 23.1 * vary(tree.radius);
 /** Height of the side view in 3D, in world units (times the perspective scale on screen). */
 export const treeHeight = (tree: { radius: number }): number => 3.5 * KART_HEIGHT_3D * vary(tree.radius);
+
+/** Drawn height of a side view: past two screen pixels per painted one, a very near tree stops growing. */
+export const treeShown = (height: number, zoom: number): number => Math.min(height, 2 * 160 / zoom);
 
 /** Top view of a tree, or null when David drew none (bamboo). */
 export function treeTop(essence: Essence): TreeSpriteKey | null {

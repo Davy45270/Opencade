@@ -38,7 +38,7 @@ for (const game of games) test(`P-${game} doigt bruité : niveaux 1 et 10`, asyn
         if (game !== 'bubble') await finger.press(['#resume']);
         for (const level of (game === 'serpentin' ? [0, 9, 13] : [0, 9])) {
             await page.evaluate(({ game, level }) => {
-                if (game === 'derapage') { window.__DERAPAGE_TEST__?.loadLevel(level, 28); window.__DERAPAGE_TEST__?.advance(0); }
+                if (game === 'derapage') { window.requireDerapage().loadLevel(level, 28); window.requireDerapage().advance(0); }
                 else if (game === 'bubble') { window.__BUBBLE_TEST__?.loadLevel(level, 28); window.__BUBBLE_TEST__?.advance(0); }
                 else { window.__SERPENTIN_TEST__?.loadLevel(level, 454); window.__SERPENTIN_TEST__?.advance(0); } // Also retain room 14 (prey and portals).
             }, { game, level });
@@ -94,7 +94,7 @@ for (const game of games) test(`P-${game} doigt bruité : niveaux 1 et 10`, asyn
                     const observedAt = Date.now(); // informative loop period only, never an oracle
                     if (previousObservation !== undefined) periods.push(observedAt - previousObservation);
                     previousObservation = observedAt;
-                    const state = await page.evaluate(() => window.__DERAPAGE_TEST__?.read()); if (!state) throw new Error('race');
+                    const state = await page.evaluate(() => window.requireDerapage().read());
                     expect(state.character.id).toBe(character); clock.observe(state); if (state.status !== 'playing') break;
                     const horizon = clock.horizon / 1000;
                     const predicted = structuredClone(state), kart = predicted.karts[0];
@@ -104,16 +104,16 @@ for (const game of games) test(`P-${game} doigt bruité : niveaux 1 et 10`, asyn
                         await finger.release(); down = false; await finger.press(['#derapage-special']); special = true;
                         continue; // Reobserve after the extra reaction interval.
                     }
-                    if (!down) { touches.push(await canvasTouch(180, 480, 'touchStart')); down = true; }
-                    touches.push(await canvasTouch(180 + Math.cos(heading) * 80, 480 + Math.sin(heading) * 80, 'touchMove'));
+                    if (!down) { touches.push(await canvasTouch(110, 480, 'touchStart')); down = true; }
+                    touches.push(await canvasTouch(110 + Math.cos(heading) * 80, 480 + Math.sin(heading) * 80, 'touchMove'));
                 }
                 await finger.release(); expect(special).toBe(true);
                 decisions.push({ loopPeriodMs: { mean: periods.reduce((sum, ms) => sum + ms, 0) / Math.max(1, periods.length), max: Math.max(0, ...periods), samples: periods.length } });
-                const race = await page.evaluate(() => window.__DERAPAGE_TEST__?.read());
-                expect(race?.karts[0]?.lap, 'la course doit finir trois tours').toBe(3);
-                if (level === 0) expect(race?.order[0], 'victoire au niveau 1').toBe(0);
+                const race = await page.evaluate(() => window.requireDerapage().read());
+                expect(race.karts[0]?.lap, 'la course doit finir trois tours').toBe(3);
+                if (level === 0) expect(race.order[0], 'victoire au niveau 1').toBe(0);
             }
-            const final = await page.evaluate(game => game === 'derapage' ? window.__DERAPAGE_TEST__?.read() : game === 'bubble' ? window.__BUBBLE_TEST__?.read() : window.__SERPENTIN_TEST__?.read(), game);
+            const final = await page.evaluate(game => game === 'derapage' ? window.requireDerapage().read() : game === 'bubble' ? window.__BUBBLE_TEST__?.read() : window.__SERPENTIN_TEST__?.read(), game);
             await finger.attach(info, `stepped-${game}-${String(level + 1)}.json`);
             const canvasErrors = (touches as { missed: boolean }[]).filter(t => t.missed).length;
             results.push({ level: level + 1, timeMs: finger.elapsed - started, clock: 'stepped', decisions, touches, entries: finger.entries.slice(entries), touchErrors: finger.entries.slice(entries).filter(e => e.missed).length + canvasErrors, victory: final?.status === 'won', final });

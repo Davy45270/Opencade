@@ -60,9 +60,10 @@ test('Pistouille hors ligne dès la première course, deux vues et record local'
     try {
         await page.reload();
         await page.getByRole('button',{name:/^Pistouille/}).click();
+        await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
         await page.locator('#resume').click();
-        await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(0));
-        await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.read().kartViews.some(key=>key.endsWith('_top')));
+        await page.evaluate(()=>{ window.requireDerapage().advance(0); });
+        await page.waitForFunction(()=>window.requireDerapage().read().kartViews.some(key=>key.endsWith('_top')));
         const toggle=async ():Promise<void>=>{
             const mobile=await page.evaluate(()=>matchMedia('(pointer: coarse), (width < 600px)').matches);
             if(mobile) await page.locator('#pause').click();
@@ -70,11 +71,11 @@ test('Pistouille hors ligne dès la première course, deux vues et record local'
             if(mobile) await page.locator('#pause').click();
         };
         await toggle();
-        await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__?.read().horizon));
+        await page.waitForFunction(()=>Boolean(window.requireDerapage().read().horizon));
         await toggle();
-        await page.evaluate(()=>{window.__DERAPAGE_TEST__?.scenario('lap'); document.querySelector<HTMLElement>('#game canvas')?.focus();});
+        await page.evaluate(()=>{window.requireDerapage().scenario('lap'); document.querySelector<HTMLElement>('#game canvas')?.focus();});
         await page.keyboard.down('ArrowRight');
-        await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(1500));
+        await page.evaluate(()=>{ window.requireDerapage().advance(1500); });
         await page.keyboard.up('ArrowRight');
         await page.reload();
         expect(await page.evaluate(()=>Object.keys((JSON.parse(localStorage.getItem('arcade-lab:derapage:v1') ?? '{}') as {circuitRecords?:Record<string,number>}).circuitRecords ?? {}).length)).toBeGreaterThan(0);

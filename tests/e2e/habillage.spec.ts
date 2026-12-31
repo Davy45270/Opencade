@@ -12,12 +12,13 @@ for (const [index, id] of ids.entries()) {
         }, id);
         await preferTop(page);
         await page.goto('/?test=1#/derapage');
+        await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
         await page.locator('#resume').click();
-        await page.evaluate(() => { window.__DERAPAGE_TEST__?.loadLevel(0, 28); });
-        expect(await page.evaluate(() => window.__DERAPAGE_TEST__?.read().character.id)).toBe(id);
+        await page.evaluate(() => { window.requireDerapage().loadLevel(0, 28); });
+        expect(await page.evaluate(() => window.requireDerapage().read().character.id)).toBe(id);
         // The mascots drive David's drawn karts; the vector kart is only drawn until their chunk loads. The player's kart
         // is drawn first (kart 0), so it must be the chosen mascot's drawn kart.
-        await expect.poll(() => page.evaluate(() => window.__DERAPAGE_TEST__?.read().kartViews[0])).toBe(`${id}_top`);
+        await expect.poll(() => page.evaluate(() => window.requireDerapage().read().kartViews[0])).toBe(`${id}_top`);
         await page.locator('#game canvas').screenshot({ path: info.outputPath(`habillage-derapage-${id}.png`) });
     });
     test(`habillage-bubble-${id}`, async ({ page }, info) => {

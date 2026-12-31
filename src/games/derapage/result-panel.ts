@@ -6,15 +6,19 @@ export interface RaceResult {
     cupRaces?: number | undefined;
     total: string;
     bestLap: string;
+    /** The last lap against the best one before it, already formatted; absent after a single lap. The race clocks
+     *  are hidden once the race is over, so the panel keeps it. */
+    lastGap?: { text: string; faster: boolean } | undefined;
     record: string;
     newRecord: boolean;
     order: readonly number[];
     drivers: readonly (CharacterId | undefined)[];
 }
 /** The three result lines (label, value) then the ranking, one line per kart: the player's kart is marked. */
-export function resultLines(r: RaceResult): { stats: [string, string][]; ranking: { place: number; name: string; you: boolean; colour: string }[] } {
+export function resultLines(r: RaceResult): { stats: [string, string][]; gap: { text: string; colour: string } | null; ranking: { place: number; name: string; you: boolean; colour: string }[] } {
     return {
         stats: [['Temps total', r.total], ['Meilleur tour', r.bestLap], ['Record du circuit', r.record]],
+        gap: r.lastGap ? { text: `Dernier tour ${r.lastGap.text}`, colour: r.lastGap.faster ? '#80efac' : '#ff9b9b' } : null,
         ranking: r.order.map((id, i) => {
             const driver = r.drivers[id], livery = driver ? liveries[driver] : undefined;
             return { place: i + 1, name: livery?.name ?? `Kart ${String(id + 1)}`, you: id === 0, colour: livery?.body ?? '#8899aa' };
@@ -29,12 +33,17 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
 };
 /** Fills the result paragraph: a row of three tiles, then the ranking as a list (phrasing elements, the host is a `p`). */
 export function renderResult(host: HTMLElement, r: RaceResult): void {
-    const { stats, ranking } = resultLines(r);
+    const { stats, gap, ranking } = resultLines(r);
     const tiles = make('span', 'pistouille-stats');
     for (const [label, value] of stats) {
         const tile = make('span', 'pistouille-stat');
         tile.append(make('span', 'pistouille-label', label), make('strong', 'pistouille-value', value));
         if (label === 'Record du circuit' && r.newRecord) tile.append(make('span', 'pistouille-new', 'Nouveau record !'));
+        if (label === 'Meilleur tour' && gap) {
+            const line = make('span', 'pistouille-gap', gap.text);
+            line.style.color = gap.colour;
+            tile.append(line);
+        }
         tiles.append(tile);
     }
     const list = make('span', 'pistouille-ranking');
@@ -90,7 +99,7 @@ export function drawPodium(context: CanvasRenderingContext2D, r: RaceResult, kar
         context.restore();
     }
     // Steps: 2nd on the left, 1st in the middle, 3rd on the right.
-    const steps = [{ rank: 1, x: 140, h: 78, face: '#f2c13d', top: '#ffe07a' }, { rank: 0, x: 20, h: 54, face: '#b9c3cf', top: '#e3e9f0' }, { rank: 2, x: 260, h: 38, face: '#d08a52', top: '#f0b07e' }];
+    const steps = [{ rank: 1, x: 140, h: 78, face: '#f2c13d', top: '#ffe07a' }, { rank: 0, x: 20, h: 68, face: '#b9c3cf', top: '#e3e9f0' }, { rank: 2, x: 260, h: 58, face: '#d08a52', top: '#f0b07e' }];
     for (const step of steps) {
         const id = r.order[step.rank === 1 ? 0 : step.rank === 0 ? 1 : 2];
         if (id === undefined) continue;
@@ -99,13 +108,15 @@ export function drawPodium(context: CanvasRenderingContext2D, r: RaceResult, kar
         context.beginPath(); context.roundRect(step.x, y, 120, step.h + 6, 8); context.fill(); context.stroke();
         context.fillStyle = step.top; context.fillRect(step.x + 3, y + 3, 114, 9);
         const place = step.rank === 1 ? '1' : step.rank === 0 ? '2' : '3';
-        context.font = '700 30px system-ui, sans-serif'; context.textAlign = 'center'; context.textBaseline = 'middle';
-        context.lineWidth = 6; context.strokeText(place, step.x + 60, y + Math.min(step.h / 2 + 6, 40));
-        context.fillStyle = '#ffffff'; context.fillText(place, step.x + 60, y + Math.min(step.h / 2 + 6, 40));
+        // The podium is at least 130 CSS pixels wide: 50 units make 16 of them.
+        context.font = '700 50px system-ui, sans-serif'; context.textAlign = 'center'; context.textBaseline = 'middle';
+        context.lineWidth = 6; context.strokeText(place, step.x + 60, y + Math.min(step.h / 2 + 5, 44));
+        context.fillStyle = '#ffffff'; context.fillText(place, step.x + 60, y + Math.min(step.h / 2 + 5, 44));
         // The kart on its step, the winner larger.
         const height = step.rank === 1 ? 110 : 88, image = driver ? kart(driver) : undefined;
         if (image) {
-            const w = image instanceof HTMLImageElement ? image.naturalWidth : 76, h = image instanceof HTMLImageElement ? image.naturalHeight : 84;
+            const [w, h] = image instanceof HTMLImageElement ? [image.naturalWidth, image.naturalHeight]
+                : image instanceof HTMLCanvasElement ? [image.width, image.height] : [76, 84];
             const width = height * w / h;
             context.imageSmoothingQuality = 'high';
             context.drawImage(image, step.x + 60 - width / 2, y - height + 4, width, height);
@@ -117,9 +128,9 @@ export function drawPodium(context: CanvasRenderingContext2D, r: RaceResult, kar
             // A tag over the player's kart.
             const tagY = y - height - 6;
             context.fillStyle = '#64e4cc'; context.strokeStyle = ink; context.lineWidth = 3;
-            context.beginPath(); context.roundRect(step.x + 36, tagY - 22, 48, 22, 8); context.fill(); context.stroke();
+            context.beginPath(); context.roundRect(step.x + 4, tagY - 48, 112, 48, 12); context.fill(); context.stroke();
             context.beginPath(); context.moveTo(step.x + 54, tagY); context.lineTo(step.x + 60, tagY + 7); context.lineTo(step.x + 66, tagY); context.fill();
-            context.fillStyle = '#10202a'; context.font = '700 15px system-ui, sans-serif'; context.fillText('TOI', step.x + 60, tagY - 10);
+            context.fillStyle = '#10202a'; context.font = '700 50px system-ui, sans-serif'; context.fillText('TOI', step.x + 60, tagY - 22);
         }
     }
     context.restore();

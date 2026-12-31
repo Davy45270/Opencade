@@ -71,7 +71,7 @@ for (const viewport of windows) for (const id of ids) {
                 expect(button.scrollWidth, `M02b ${button.id} largeur`).toBeLessThanOrEqual(button.clientWidth);
                 expect(button.scrollHeight, `M02b ${button.id} hauteur`).toBeLessThanOrEqual(button.clientHeight);
             }
-            if (m.buttons.length) expect([...new Set(m.buttons.map(button => button.fontSize))], 'M02b police commune').toEqual([id === 'derapage' ? '14px' : '16px']);
+            if (m.buttons.length) expect([...new Set(m.buttons.map(button => button.fontSize))], 'M02b police commune').toEqual(['16px']);
             for (const target of m.targets) { expect(target.width).toBeGreaterThanOrEqual(44); expect(target.height).toBeGreaterThanOrEqual(44); }
             for (const c of m.controls) {
                 expect(c.receivesPointer, c.id).toBe(true);

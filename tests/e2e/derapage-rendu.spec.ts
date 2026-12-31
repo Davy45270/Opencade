@@ -11,23 +11,25 @@ async function open3d(page: Page): Promise<void> {
     await page.goto('/?test=1#/derapage');
     await page.waitForFunction(() => Boolean(window.__DERAPAGE_TEST__));
     await page.locator('#resume').tap();
-    await page.waitForFunction(() => window.__DERAPAGE_TEST__?.view().active === '3d');
+    await page.waitForFunction(() => window.requireDerapage().view().active === '3d');
 }
 
-/** Puts the player alone on a quiet stretch of the meadow circuit, heading along the road, and measures the frame. */
-async function measure(page: Page): Promise<Measures> {
-    await page.evaluate(() => {
-        const hook = window.__DERAPAGE_TEST__;
-        if (!hook) throw new Error('crochet');
-        hook.loadLevel(0, 28); hook.advance(0);
-        const t = hook.read().track, a = t.points[53], b = t.points[54];
+// Beyond the bridge and the third capsule, the gardens start at 63.
+// Course 7 has the same asphalt, with a straight before the pad at 61.
+const gardens = { level: 0, index: 65, sky: 'pres' };
+const ordinary = { level: 6, index: 51, sky: 'lot1' };
+async function measure(page: Page, sample = gardens): Promise<Measures> {
+    await page.evaluate(({ level, index }) => {
+        const hook = window.requireDerapage();
+
+        hook.loadLevel(level, 28); hook.advance(0);
+        const t = hook.read().track, a = t.points[index], b = t.points[index + 1];
         if (!a || !b) throw new Error('piste');
         hook.pose(0, a.x, a.y, Math.atan2(b.y - a.y, b.x - a.x));
-    });
-    // Materials and the cup's horizon arrive in their own chunks.
-    await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().loading===false);
-    await page.evaluate(() => { window.__DERAPAGE_TEST__?.advance(0); });
-    await page.waitForTimeout(200);
+    }, sample);
+    await page.waitForFunction(()=>!window.requireDerapage().view().loading);
+    await page.evaluate(() => { window.requireDerapage().advance(0); });
+    await page.waitForFunction(key => window.requireDerapage().read().horizon?.key === key, sample.sky);
     const canvas = page.locator('#game canvas');
     const box = await canvas.boundingBox(); expect(box).not.toBeNull();
     const shot = await page.screenshot({ clip: { x: box?.x ?? 0, y: box?.y ?? 0, width: box?.width ?? 360, height: box?.height ?? 640 } });
@@ -48,27 +50,30 @@ test('R01 rendu 3D au DPR 3 : canvas aux pixels physiques, sol par le shader Web
 test('R02 bords de route continus, chaussée texturée, moitié basse occupée', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile-chromium');
     await open3d(page);
-    const m = await measure(page);
-    await info.attach('mesures-rendu-3d', { body: JSON.stringify(m, null, 2), contentType: 'application/json' });
-    await page.screenshot({ path: `test-results/screenshots/derapage-rendu-3d-${info.project.name}.png` });
-    // Enough rows of road between the horizon and the kart for the measures to mean something.
-    expect(m.rows).toBeGreaterThan(300);
-    expect(m.edges).toBeGreaterThan(100);
-    // No step: each edge stays within 2 CSS px of the line through its neighbouring rows (± 5 CSS px).
-    expect(m.edgeStep).toBeLessThanOrEqual(2);
-    // Robust luminance spread inside the painted asphalt.
-    expect(m.roadDeviation).toBeGreaterThanOrEqual(3.8);
-    // The lower half is road or scenery: at least 90 % of its 8 × 8 CSS px blocks are not one flat colour.
-    expect(m.lowerFilled).toBeGreaterThanOrEqual(.9);
+    for (const sample of [gardens, ordinary]) {
+        const m = await measure(page, sample);
+        await info.attach(`mesures-rendu-3d-${sample.sky}`, { body: JSON.stringify(m, null, 2), contentType: 'application/json' });
+        await page.screenshot({ path: `test-results/screenshots/derapage-rendu-3d-${sample.sky}-${info.project.name}.png` });
+        expect(m.renderer).toBe('shader');
+        // Enough rows of road between the horizon and the kart for the measures to mean something.
+        expect(m.rows).toBeGreaterThan(300);
+        expect(m.edges).toBeGreaterThan(100);
+        // No step: each edge stays within 2 CSS px of the line through its neighbouring rows (± 5 CSS px).
+        expect(m.edgeStep).toBeLessThanOrEqual(2);
+        // Robust luminance spread inside the painted asphalt.
+        expect(m.roadDeviation).toBeGreaterThanOrEqual(3.8);
+        // The lower half is road or scenery: at least 90 % of its 8 × 8 CSS px blocks are not one flat colour.
+        expect(m.lowerFilled).toBeGreaterThanOrEqual(.9);
+    }
 });
 
 /** The sky band as drawn, in CSS px from the top of the page: HUD text bottom, drawing top, horizon line, drawing size. */
 async function skyBand(page: Page, level: number): Promise<{ text: number; top: number; horizon: number; width: number; height: number; key: string }> {
-    await page.evaluate(lv => { const hook = window.__DERAPAGE_TEST__; hook?.loadLevel(lv, 28); hook?.advance(0); }, level);
-    await page.waitForFunction(() => Boolean(window.__DERAPAGE_TEST__?.read().horizon));
-    await page.evaluate(() => { window.__DERAPAGE_TEST__?.advance(0); });
+    await page.evaluate(lv => { const hook = window.requireDerapage(); hook.loadLevel(lv, 28); hook.advance(0); }, level);
+    await page.waitForFunction(() => Boolean(window.requireDerapage().read().horizon));
+    await page.evaluate(() => { window.requireDerapage().advance(0); });
     return page.evaluate(() => {
-        const sky = window.__DERAPAGE_TEST__?.read().horizon, canvas = document.querySelector<HTMLCanvasElement>('#game canvas');
+        const sky = window.requireDerapage().read().horizon, canvas = document.querySelector<HTMLCanvasElement>('#game canvas');
         if (!sky || !canvas) throw new Error('ciel');
         const box = canvas.getBoundingClientRect(), unit = box.height / 640;
         const lines = [...document.querySelectorAll<HTMLElement>('[data-derapage-hud] span')].filter(span => span.textContent && getComputedStyle(span).display !== 'none');
@@ -89,7 +94,7 @@ test('R03 ciel 3D : le dessin d\'horizon occupe la bande sous le HUD, à ses pro
         expect(band.horizon).toBeGreaterThan(band.text);
         expect(band.width / band.height).toBeCloseTo(2044 / 724, 6);
         const box = await page.locator('#game canvas').boundingBox();
-        expect(band.height).toBeCloseTo(Math.min(724/3,212*(box?.height ?? 640)/640),5);
+        expect(band.height).toBeCloseTo(Math.min(2*724/3,212*(box?.height ?? 640)/640),5);
         expect(band.horizon).toBeCloseTo((box?.y ?? 0) + 212 * (box?.height ?? 640) / 640, 6);
     }
     // The wide canvas requires more copies, with the same proportions.
@@ -111,15 +116,15 @@ test('R03 ciel 3D : le dessin d\'horizon occupe la bande sous le HUD, à ses pro
  */
 async function groundTones(page: Page, level: number, index: number): Promise<{ road: number; ground: number; samples: number }> {
     await page.evaluate(({ level, index }) => {
-        const hook = window.__DERAPAGE_TEST__;
-        if (!hook) throw new Error('crochet');
+        const hook = window.requireDerapage();
+
         hook.loadLevel(level, 28); hook.advance(0);
         const t = hook.read().track, a = t.points[index], b = t.points[(index + 1) % t.points.length];
         if (!a || !b) throw new Error('piste');
         hook.pose(0, a.x, a.y, Math.atan2(b.y - a.y, b.x - a.x));
     }, { level, index });
-    await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().loading===false);
-    await page.evaluate(() => { window.__DERAPAGE_TEST__?.advance(0); });
+    await page.waitForFunction(()=>!window.requireDerapage().view().loading);
+    await page.evaluate(() => { window.requireDerapage().advance(0); });
     await page.waitForTimeout(200);
     const box = await page.locator('#game canvas').boundingBox(); expect(box).not.toBeNull();
     const shot = await page.screenshot({ clip: { x: box?.x ?? 0, y: box?.y ?? 0, width: box?.width ?? 360, height: box?.height ?? 640 }, scale: 'css' });
@@ -158,12 +163,12 @@ test('R04 sol du shader : chaussée sombre dans un tunnel, sol éclairci sur les
     test.setTimeout(180_000);
     await open3d(page);
     // Circuit 5: its tunnel starts at the second control point and runs seven segments (tests/derapage-ground3d.test.ts).
-    const tunnel = await page.evaluate(() => { window.__DERAPAGE_TEST__?.loadLevel(4, 28); return Math.floor(96 / (window.__DERAPAGE_TEST__?.read().track.circuit.controls.length ?? 1)); });
+    const tunnel = await page.evaluate(() => { window.requireDerapage().loadLevel(4, 28); return Math.floor(96 / (window.requireDerapage().read().track.circuit.controls.length)); });
     const inside = await groundTones(page, 4, tunnel + 1), outside = await groundTones(page, 4, (tunnel + 40) % 96);
     // Circuit 17, in the forest: its highest and its lowest point.
     const [high, low] = await page.evaluate(() => {
-        window.__DERAPAGE_TEST__?.loadLevel(16, 28);
-        const t = window.__DERAPAGE_TEST__?.read().track; if (!t) throw new Error('piste');
+        window.requireDerapage().loadLevel(16, 28);
+        const t = window.requireDerapage().read().track;
         const h = t.points.map((_, i) => t.heights[i] ?? 0);
         return [h.indexOf(Math.max(...h)), h.indexOf(Math.min(...h))];
     });

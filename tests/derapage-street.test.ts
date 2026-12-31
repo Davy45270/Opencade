@@ -1,0 +1,209 @@
+import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
+import type Phaser from 'phaser';
+import { afterEach, expect, test } from 'vitest';
+import { required } from '../src/engines/derapage/access';
+import { Engine } from '../src/engines/derapage/engine';
+import { at } from '../src/engines/derapage/track';
+import { groundField } from '../src/games/derapage/ground3d';
+import { meadowKey, type Atlas } from '../src/games/derapage/meadow-atlas';
+import { station, tours } from '../src/games/derapage/places';
+import { StreetPass } from '../src/games/derapage/street-gl';
+import { tourBatches } from '../src/games/derapage/tour-view';
+import { setCameraHeight, tourCamera } from '../src/games/derapage/view3d';
+import { alphaMask } from './derapage-alpha';
+
+afterEach(()=>{ setCameraHeight(7); });
+const width=844*640/390;
+function course(level:number) {
+    const track=new Engine(level,28).track,tour=required(tours[level]);
+    groundField(track,1024,true,tour);
+    const sheets=new Map<string,Atlas>(),masks=new Map<string,Buffer>();
+    for(const page of ['piste',...tour.places.map(p=>p.page)]) {
+        const path='public/derapage/'+tour.folder+'/'+page;
+        sheets.set(page,JSON.parse(readFileSync(path+'.json','utf8')) as Atlas);
+        if(page!=='piste' || tour.frost) masks.set(meadowKey(page),alphaMask(path+'.webp'));
+    }
+    function frame(s:number,degrees:number) {
+        tourCamera(width,tour.camera);
+        const a=at(track,s-.5),b=at(track,s+.5);
+        const camera={...at(track,s),angle:Math.atan2(b.y-a.y,b.x-a.x)+degrees*Math.PI/180};
+        return tourBatches(track,tour,sheets,camera,s,width,0,false,390*3/640,2.565)
+            .filter(b=>b.depth>3 && b.depth<100);
+    }
+    return {track,tour,sheets,masks,frame};
+}
+
+// Consume the actual interleaved vertices, texture bindings and depth mask.
+// White scenery over black measures the contribution of the covered scene.
+function raster({sheets,masks}:ReturnType<typeof course>,cols:number,rows:number) {
+    const pixels=new Float32Array(cols*rows),depths=new Float32Array(cols*rows);
+    const seen=new Array<string>(cols*rows),strength=new Float32Array(cols*rows);
+    let write=true,page='',data=new Float32Array(0);
+    const events=new EventEmitter();
+    let buffers=0,programs=0,testing=false,buffer:unknown,program:unknown;
+    let ordered=true,submitted=0;
+    const fades:number[]=[];
+    const gl=new Proxy({
+        DEPTH_TEST:1,
+        enable:(mode:number)=>{ if(mode===1) testing=true; },
+        disable:(mode:number)=>{ if(mode===1) testing=false; },
+        createBuffer:()=>++buffers,deleteBuffer:()=>{ buffers--; },
+        createProgram:()=>++programs,deleteProgram:()=>{ programs--; },
+        bindBuffer:(_:number,id:unknown)=>{ buffer=id; },
+        useProgram:(id:unknown)=>{ program=id; },
+        isContextLost:()=>false,isProgram:()=>true,createShader:()=>({}),getProgramParameter:()=>true,
+        depthMask:(value:boolean)=>{write=value;},
+        bindTexture:(_:number,key:string)=>{page=key;},
+        bufferData:(_:number,v:Float32Array<ArrayBuffer>)=>{data=v;},
+        drawArrays:()=>{
+            const mask=required(masks.get(page));
+            const {frames,meta:{size:{w,h}}}=required(sheets.get(page.slice(meadowKey('').length)));
+            const boxes=Object.entries(frames);
+            for(let j=0;j<data.length;j+=42) {
+                const v=(i:number)=>required(data[j+i]);
+                const x=v(0),X=v(14),a=v(4),b=v(18),alpha=v(5);
+                const cx=w*(v(2)+v(16))/2,cy=h*(v(3)+v(10))/2;
+                const name=page+(boxes.find(([,{frame:f}])=>cx>=f.x && cx<f.x+f.w && cy>=f.y && cy<f.y+f.h)?.[0] ?? '');
+                if(!testing || (write ? alpha<1 || submitted>0 : alpha!==fades[submitted++])) ordered=false;
+                for(let i=Math.max(0,Math.round(Math.min(x,X)));i<Math.min(cols,Math.round(Math.max(x,X)));i++) {
+                    const u=(i+.5-x)/(X-x),z=1/((1-u)/a+u/b);
+                    if(z<2 || !Number.isFinite(z)) continue;
+                    const t=u*z/b,tx=Math.floor(w*(v(2)*(1-t)+v(16)*t));
+                    const y=v(1)*(1-u)+v(15)*u,Y=v(8)*(1-u)+v(22)*u;
+                    for(let r=Math.max(0,Math.round(y));r<Math.min(rows,Math.round(Y));r++) {
+                        const k=r*cols+i;
+                        if(z>required(depths[k])) continue;
+                        const ty=Math.floor(h*(v(3)+(v(10)-v(3))*(r+.5-y)/(Y-y)));
+                        if(required(mask[ty*w+tx])<128) continue;
+                        if(write) depths[k]=z;
+                        seen[k]=name;
+                        strength[k]=alpha;
+                        pixels[k]=alpha+(1-alpha)*required(pixels[k]);
+                    }
+                }
+            }
+        },
+    },{get:(target,key)=>(Reflect.get(target,key) as unknown) ?? (()=>{})});
+    const object={
+        setSize(){return this;},setOrigin(){return this;},setDepth(){return this;},setVisible(){},destroy(){},
+        render:()=>{},
+    };
+    const scene={add:{extern:()=>object},textures:{get:(key:string)=>({source:[{glTexture:{webGLTexture:key}}]})}};
+    const pass=new StreetPass(scene as unknown as Phaser.Scene);
+    const renderer=Object.assign(events,{gl});
+    const draw=(batches:Parameters<StreetPass['draw']>[0])=>{
+        submitted=0;
+        fades.length=0;
+        for(const b of batches.filter(b=>(b.alpha ?? 1)<1).sort((a,b)=>a.depth-b.depth)) {
+            for(let j=0;j<b.vertices.length;j+=16) fades.push(Math.fround(required(b.alpha)));
+        }
+        pass.draw(batches);
+        pixels.fill(0);depths.fill(Infinity);seen.fill('');strength.fill(1);
+        Reflect.apply(object.render,object,[renderer,{width:cols,height:rows},{
+            getX:(x:number)=>(x-180)*cols/width+cols/2,getY:(_:number,y:number)=>y*rows/640,
+        }]);
+        if(submitted!==fades.length) ordered=false;
+        return pixels.slice();
+    };
+    return {
+        draw,
+        // Which painting is in front, pixel by pixel.
+        owners:()=>({names:seen.slice(),alpha:strength.slice()}),
+        check:()=>{
+            expect(ordered).toBe(true);
+            expect([program,buffer,testing,write]).toEqual([null,null,false,true]);
+            expect([programs,buffers]).toEqual([1,1]);
+            events.emit('losewebgl');
+            programs=buffers=0;
+            draw([]);
+            expect([programs,buffers]).toEqual([1,1]);
+            pass.destroy();
+            expect([programs,buffers,events.listenerCount('losewebgl')]).toEqual([0,0,0]);
+        },
+    };
+}
+
+test.each([[2,68.5,-.197,40],[23,75.25,-.207,-40],[28,4.75,.308,0]] as const)(
+    'crossing fade on course %i at %f', (level,index,delta,angle)=>{
+        const c=course(level),{draw,check}=raster(c,844,390);
+        let s=station(c.track,index)+delta;
+        if(level===28) {
+            const post=at(c.track,station(c.track,3.65));
+            for(let i=0;i<5;i++) {
+                const a=at(c.track,s-.5),b=at(c.track,s+.5),p=at(c.track,s);
+                const yaw=Math.atan2(b.y-a.y,b.x-a.x);
+                s+=8+(post.x-p.x)*Math.cos(yaw)+(post.y-p.y)*Math.sin(yaw);
+            }
+        }
+        const a=draw(c.frame(s-.0005,angle)),b=draw(c.frame(s+.0005,angle));
+        let changed=0;
+        for(const [i,p] of a.entries()) if(Math.abs(p-required(b[i]))>.9) changed++;
+        console.log({level,changed});
+        expect(changed).toBeLessThanOrEqual(.005*a.length);
+        check();
+    });
+
+test.each([[0,17,-6.392],[0,95,14.12]] as const)(
+    'an oblique arch never swaps with its neighbours on course %i at %f', (level,index,angle)=>{
+        const c=course(level),{draw,owners}=raster(c,844,390);
+        let worst=0,a:ReturnType<typeof owners>|undefined;
+        // Consecutive views, so that no depth crossing falls between two.
+        for(let d=-2;d<=2;d+=.04) {
+            draw(c.frame(station(c.track,index)+d,angle));
+            const b=owners();
+            if(!a) { a=b; continue; }
+            let changed=0;
+            // A painting that is still fading in only counts for its opacity.
+            for(const [i,name] of b.names.entries()) if(name!==a.names[i])
+                changed+=Math.min(required(a.alpha[i]),required(b.alpha[i]));
+            worst=Math.max(worst,changed/b.names.length);
+            a=b;
+        }
+        expect(worst).toBeLessThanOrEqual(.03);
+    },120000);
+
+test.each([0,2,23,28])('all spans fade continuously on course %i',level=>{
+    const c=course(level);
+    const {draw,check}=raster(c,211,98);
+    let peak=0;
+    // Straddle the distance cutoff of every overhead span. Keep the
+    // displacement subpixel, so normal camera motion cannot hide a pop.
+    for(const place of c.tour.places) for(const [index,,,,range] of place.crossings) {
+        const end=station(c.track,index),post=at(c.track,end),far=(range ?? (c.tour.facades ? 30 : 45))+8;
+        let lo=end-far,hi=end;
+        const outside=(s:number)=>{
+            const p=at(c.track,s);
+            return Math.hypot(p.x-post.x,p.y-post.y)>far;
+        };
+        while(!outside(lo) && lo>end-c.track.length) lo-=1;
+        if(!outside(lo)) throw new Error('Missing crossing approach');
+        for(let i=0;i<24;i++) {
+            const mid=(lo+hi)/2;
+            if(outside(mid)) lo=mid;
+            else hi=mid;
+        }
+        for(let turn=-50;turn<=50;turn+=10) {
+            const a=draw(c.frame(lo,turn)),b=draw(c.frame(hi,turn));
+            let changed=0;
+            for(let i=0;i<a.length;i++) if(Math.abs(required(a[i])-required(b[i]))>.5) changed++;
+            peak=Math.max(peak,changed/a.length);
+        }
+    }
+    console.log({level,peak});
+    expect(peak).toBeLessThanOrEqual(.005);
+    check();
+},120000);
+
+test.each([0,2,23,28])('paintings read left to right on course %i',level=>{
+    const c=course(level);
+    for(const s of c.track.distances.slice(0,c.track.points.length)) for(let turn=-50;turn<=50;turn+=5) {
+        for(const {plane,rail,vertices:v} of c.frame(s,turn)) {
+            if(rail || plane?.wall) continue;
+            for(let j=0;j<v.length;j+=16) {
+                if((required(v[j+8])-required(v[j]))*(required(v[j+10])-required(v[j+2])) < -1e-8)
+                    throw new Error(['Mirrored',plane?.site,s,turn].join(' '));
+            }
+        }
+    }
+},120000);

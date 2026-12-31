@@ -69,8 +69,8 @@ export const mobileCases: { name: string; run(check: Check): void }[] = [
     { name:'Z42 joystick relatif, zone morte, reprise et boutons', run(check) {
         check(analogSteer(6)===0 && analogSteer(23)===.5 && analogSteer(40)===1 && analogSteer(-40)===-1,'commande analogique : zone morte 6 px, pleine déflexion 40 px');
         for (const scale of [.5,.8,1.1]) for (const x of [20,180,340]) for (const y of [320,480,620]) {
-            check(acceptsThumb(true,y*scale,0,640*scale,true),'pose partout dans la moitié basse');
-            check(!acceptsThumb(false,y*scale,0,640*scale,true),'boutons exclus par la cible canvas');
+            check(acceptsThumb(true,y*scale,0,640*scale,96),'pose partout dans la moitié basse');
+            check(!acceptsThumb(false,y*scale,0,640*scale,96),'boutons exclus par la cible canvas');
             const thumb=beginThumb(9,x*scale,y*scale);
             moveThumb(thumb,thumb.x+10,thumb.y); check(thumbDirection(thumb)===undefined,'zone morte 10 px CSS');
             moveThumb(thumb,thumb.x,thumb.y-40); check(thumbDirection(thumb)===-Math.PI/2 && thumbIntensity(thumb)===1,'pleine déflexion à 40 px CSS');
@@ -78,7 +78,8 @@ export const mobileCases: { name: string; run(check: Check): void }[] = [
             const resumed=beginThumb(11,thumb.x+20,thumb.y-10); check(thumbDirection(resumed)===undefined,'reprise après Élan : nouvelle origine');
             moveThumb(resumed,resumed.x+40,resumed.y); check(thumbDirection(resumed)===0,'aucun cap perdu après reprise');
         }
-        check(!acceptsThumb(true,95,0,640,true),'HUD exclu');
+        check(!acceptsThumb(true,95,0,640,96),'HUD exclu');
+        check(acceptsThumb(true,1,0,640,0),'pose jusqu’en haut quand la course remplit l’écran');
     } },
     ...Array.from({length:30},(_,level)=>({ name:`Z43 plafond herbe circuit ${String(level+1)}`, run(check: Check) {
         const e=new Engine(level),t=e.track;

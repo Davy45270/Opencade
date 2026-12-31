@@ -1,12 +1,15 @@
+import { pendingTextures } from './retire-texture';
 import { driverPage, meadowKey } from './meadow-atlas';
 import { Meadow, MEADOW_HEIGHT, playerScale } from './meadow';
+import { portraits, type Mood } from './portraits';
+import { patience, settledWithin } from './offline';
 import { fallbackScenery } from './landscape';
+import { dropFall, fallTexture, placeFall } from './waterfall';
 import { pine } from './pine';
 import { cupOrder, portraitCupBadge, PORTRAIT_FONT } from './hud';
-import { gridSlot } from '../../engines/derapage/engine';
 import { fingerProof } from './finger';
 import { sceneryKinds, sceneryDrawing, type SceneryKind } from './scenery';
-import { frameReport, gateMark, BEHIND, CAMERA_HEIGHT, FOCAL, HORIZON, setCameraHeight, chaseAngle, Cadence, draw3d, projectPoint, screenHeading, type RenderCost } from './view3d';
+import { FAR, gridMark, waterfall, frameReport, gateMark, tourCamera, BEHIND, CAMERA_HEIGHT, FOCAL, HEIGHT, HORIZON, setCameraHeight, chaseAngle, Cadence, draw3d, projectPoint, screenHeading, type RenderCost } from './view3d';
 import { beginThumb, moveThumb, thumbDirection, thumbIntensity, acceptsThumb, type Thumb } from './joystick';
 import { RoadLayer, inView } from './road';
 import { Ground3d, groundShaderAvailable, type GroundMaterials } from './ground3d';
@@ -20,20 +23,20 @@ import { GameCharacter } from '../../characters/game';
 import { bonusEmblem, emblems, liveries, vehicleDrawing, type Emblem } from '../../characters/arcade-art';
 import { drawList, ids, expressions, type CharacterId } from '../../characters/model';
 import { ArcadePaint } from '../../characters/arcade-phaser';
-import { bonusIcon, bonusTexture, pickupPanel, type BonusSpriteKey } from './bonus-sprites';
+import { bonusSize, bonusIcon, bonusTexture, pickupPanel, type BonusSpriteKey } from './bonus-sprites';
 import { groundOf, horizonLeft, horizonOf, horizonTexture, horizonWidth, type Ground, type Horizon } from './horizon-sprites';
 import { DECOR_SPRITES, RAMP_GROUND, RAMP_SPRITES, decorPanel, decorTexture, decorTop, drawnDecor, isDecor, rampTexture, rampTiles, type DecorSpriteKey, type RampSpriteKey } from './decor-sprites';
 import { drawPodium, renderResult, resultLines, type RaceResult } from './result-panel';
 import { PARIS_SPRITES, isParis, parisPanel, parisTexture, parisTop, type ParisSpriteKey } from './paris-sprites';
-import { TREE_SPRITES, drawnTrees, treeCrown, treeEssence, treeHeight, treePanel, treeTexture, treeTop, type TreeSpriteKey } from './tree-sprites';
-import { TOP_LENGTH, TOP_FALLBACK, KART_SPRITES, chaseView, chaseYaw, kartSprite, kartTexture, kartView, type KartSpriteKey, type KartView } from './kart-sprites';
+import { TREE_SPRITES, drawnTrees, treeCrown, treeEssence, treeHeight, treePanel, treeShown, treeTexture, treeTop, type TreeSpriteKey } from './tree-sprites';
+import { TOP_LENGTH, TOP_FALLBACK, jumpGrowth, clearScale, leadY, rivalSize, topScale, KART_SPRITES, chaseView, chaseYaw, kartSprite, kartTexture, kartView, type KartSpriteKey, type KartView } from './kart-sprites';
 import { required } from '../../engines/derapage/access';
 import Phaser from 'phaser';
 import { Engine, FIXED_MS, LEVELS } from '../../engines/derapage/engine';
-import { analogSteer, assistedHeading } from '../../engines/derapage/physics';
+import { analogSteer, assistedHeading, type Input } from '../../engines/derapage/physics';
 import { circuitKey } from '../../engines/derapage/circuits';
 import { KART_COUNT } from '../../engines/derapage/race';
-import { nearest, at, boostStrip, type Vec } from '../../engines/derapage/track';
+import { nearest, at, boostStrip, offRoad, type Vec } from '../../engines/derapage/track';
 import { Inputs, renderTouchControls, type TouchButton } from '../../shell/input';
 import { MOBILE_PLAY, nativeKeyTarget, PlaySession } from '../../shell/pause';
 import { setHud } from '../../shell/hud';
@@ -45,6 +48,7 @@ import { sound } from '../../shell/services';
 export function rearView(preference?:'top'|'3d'):boolean {
     return preference!=='top';
 }
+const formatGap = (ms: number): string => `${ms < 0 ? '−' : '+'}${formatTime(Math.abs(ms))}`;
 export function formatTime(ms: number | null): string {
     if (ms === null) return '—';
     const cs = Math.floor(ms / 10);
@@ -66,7 +70,7 @@ export interface DerapageHook {
     overview(enabled: boolean): void;
     checker(): {x:number;y:number} | null;
     fingerReceipts: ReturnType<typeof fingerReceipts>;
-    read(): ReturnType<Engine['snapshot']> & { guide: number | null; miniPlayer: { x: number; y: number; size: number } | null; heldBonus: string | null; kartViews: string[]; bonusViews: string[]; treeViews: string[]; decorViews: string[]; parisViews: string[]; rampViews: string[]; horizon: { key: string; x: number; top: number; width: number; height: number } | null; fingerInput: { paused: boolean; drift:boolean; bonus:number; special:number; thumb: { x: number; y: number; dx: number; dy: number } | null }; character: ReturnType<GameCharacter['snapshot']>; drivers: string[] };
+    read(): ReturnType<Engine['snapshot']> & { guide: number | null; miniPlayer: { x: number; y: number; size: number } | null; heldBonus: string | null; kartViews: string[]; bonusViews: string[]; treeViews: string[]; decorViews: string[]; parisViews: string[]; rampViews: string[]; rampCenter: {x:number;y:number}|null; horizon: { key: string; x: number; top: number; width: number; height: number } | null; fingerInput: { paused: boolean; drift:boolean; bonus:number; special:number; thumb: { x: number; y: number; dx: number; dy: number } | null }; character: ReturnType<GameCharacter['snapshot']>; drivers: string[] };
     loadLevel(i: number, seed?: number): void;
     /** Places a kart (test only): position and heading, simulation frozen, one frame drawn. */
     pose(id: number, x: number, y: number, angle: number): void;
@@ -101,40 +105,100 @@ declare global {
         __DERAPAGE_TEST__?: DerapageHook;
     }
 }
+const paintedFoliage=new Set(['topiaire','bouleau','bambous','pin','peuplier','cypres','saule','epicea','meleze']);
+
 export class DerapageScene extends Phaser.Scene {
     private view3d = false;
     private meadow?:Meadow;
     private loadingArt?:Meadow;
     private readonly summaries: HTMLElement[] = [];
     private deadline?:ReturnType<typeof setTimeout>;
+    private stopWaiting?:()=>void;
     private awaitingRender=false;
     private redrawOnWake=false;
-    private get wantsMeadow():boolean { return this.active3d && !this.overviewMode; }
+    // Render the requested camera under the mask. Only hand control to it
+    // when the frame and counters are presented together.
+    private switchingTo3d=false;
+    private get render3d():boolean { return this.view3d && !this.cadence.fallback; }
+    private get wantsMeadow():boolean { return this.render3d && !this.overviewMode; }
     private get currentArt():boolean { return this.meadow?.level===this.engine.level && this.meadow.hero===this.hero.id; }
     private get painted():boolean { return this.meadow?.ready===true && this.currentArt && this.wantsMeadow; }
     private releaseGrid():void {
         clearTimeout(this.deadline);
+        this.stopWaiting?.();
         this.awaitingRender=false;
+        this.switchingTo3d=false;
         this.session.startBlocked=false;
         if(this.hud) document.body.classList.remove('meadow-loading');
         this.previousFrame=undefined;
     }
+    private get contextLost():boolean {
+        return (this.game.renderer as {contextLost?:boolean}|undefined)?.contextLost===true;
+    }
+    // The clock never starts on a black canvas: while the context is lost,
+    // keep waiting. The first frame after its restoration opens the grid.
+    private releaseWhenVisible():void {
+        clearTimeout(this.deadline);
+        if(this.contextLost) this.deadline=setTimeout(()=>{ this.releaseWhenVisible(); },250);
+        else this.releaseGrid();
+    }
     private blockGrid():void {
         clearTimeout(this.deadline);
+        this.stopWaiting?.();
         this.session.startBlocked=true;
         // Bound the entire wait, including CacheStorage, decode and a suspended render loop.
-        this.deadline=setTimeout(()=>{
+        this.stopWaiting=patience(5000,()=>{
             const pending=this.loadingArt;
             this.loadingArt=undefined;
-            this.releaseGrid();
+            this.releaseWhenVisible();
             if(pending) {
-                pending.destroy();
+                pending.fail();
                 this.frozen=false;
                 if(this.hud) document.body.classList.remove('meadow');
                 if(this.sys.isActive()) this.draw();
                 else this.redrawOnWake=true;
             }
-        },5000);
+        });
+    }
+    private newArt():Meadow {
+        this.ground3d?.release();
+        const art=new Meadow(this,this.hero.id,this.engine.level);
+        const ground=this.ground3d;
+        if(typeof ground?.prepare==='function') art.prepareGround=(tour,signal)=>ground.prepare(this.engine.track,tour,signal);
+        art.onReleaseLandscape=()=>{ if(this.meadow===art) this.ground3d?.release(); };
+        art.onPlacesChanged=()=>{ if(this.meadow===art) this.frozen=false; };
+        return art;
+    }
+    private retryArt(online=false):void {
+        const art=this.meadow;
+        if(!art || !this.currentArt || !this.wantsMeadow) return;
+        if(art.usingFallback && online) {
+            art.reconnect();
+            return;
+        }
+        if(art.state==='failed' || art.usingFallback) {
+            if(!online) {
+                art.destroy();
+                this.meadow=undefined;
+                return;
+            }
+            // Reconnection during a lap must not block the clock or clear input.
+            const next=this.meadow=this.newArt();
+            const settle=patience(5000,()=>{ if(next.state==='loading') next.fail(); });
+            const finish=()=>{
+                settle();
+                if(this.meadow===next) this.frozen=false;
+            };
+            void next.load(this.startPlace()).then(finish,finish);
+        } else if(art.ready && art.variety==='failed') {
+            void art.loadVariety().then(()=>{
+                if(this.meadow===art) this.frozen=false;
+            });
+        }
+    }
+    private startPlace():number|undefined {
+        const kart=this.engine.karts[0];
+        return kart && this.ground3d && typeof this.add.mesh2d==='function' ? nearest(this.engine.track,kart).index : undefined;
     }
     private updateArt():Meadow|undefined {
         const wanted=this.wantsMeadow;
@@ -145,17 +209,19 @@ export class DerapageScene extends Phaser.Scene {
             if(!wanted && !this.hud) this.releaseGrid();
         }
         if(wanted && !this.meadow && typeof Image!=='undefined') {
-            const art=this.meadow=new Meadow(this,this.hero.id,this.engine.level);
+            const art=this.meadow=this.newArt();
             this.redrawOnWake=false;
             this.horizonView=null;
-            this.kartViews=[]; this.treeViews=[]; this.decorViews=[]; this.bonusViews=[]; this.rampViews=[]; this.parisViews=[];
-            this.ground3d?.hide();
+            this.kartViews=[]; this.treeViews=[]; this.decorViews=[]; this.bonusViews=[]; this.rampViews=[]; this.rampCenter=null; this.parisViews=[];
             this.loadingArt=art;
             this.blockGrid();
             this.previousFrame=undefined;
-            this.held.clear();
-            this.thumb=null;
-            this.pointer=this.tilt=0;
+            // Nothing pressed before the start counts; once the race runs, a direction held through a change of view stays held.
+            if(this.engine.time===0) {
+                this.held.clear();
+                this.thumb=null;
+                this.pointer=this.tilt=0;
+            }
             this.heading=undefined;
             this.pendingBonus=false;
             if(this.hud) document.body.classList.add('meadow-loading');
@@ -167,9 +233,15 @@ export class DerapageScene extends Phaser.Scene {
                 if(this.sys.isActive()) this.draw();
                 else this.redrawOnWake=true;
             };
-            void art.load().then(finish,()=>{ art.destroy(); finish(); });
+            // All six pages must be resident before drawing across bends.
+            void art.load(this.startPlace()).then(finish,finish);
         }
         if(this.hud) {
+            if(this.pausePortrait && this.showingPaintedFaces!==this.painted) {
+                this.showingPaintedFaces=this.painted;
+                if(this.painted && !this.faces) void this.loadPortraits();
+                this.refreshPortraits();
+            }
             document.body.classList.toggle('meadow',this.painted || Boolean(this.loadingArt));
             if(!this.loadingArt && this.session.startBlocked && !this.awaitingRender) {
                 this.awaitingRender=true;
@@ -177,6 +249,8 @@ export class DerapageScene extends Phaser.Scene {
                 this.game.events.once('postrender',()=>{
                     this.awaitingRender=false;
                     if(this.loadingArt || !this.session.startBlocked) return;
+                    // Phaser still emits this event when it skipped the drawing.
+                    if(this.contextLost) { this.frozen=false; return; }
                     this.pollPad();
                     this.releaseGrid();
                     if(!this.session.paused) this.previousFrame=this.game.loop.now;
@@ -187,7 +261,7 @@ export class DerapageScene extends Phaser.Scene {
     }
     private cadence = new Cadence();
     private renderCost: RenderCost = { lines: 0, samples: 0, segmentChecks: 0, boostChecks: 0, sprites: 0 };
-    private get active3d(): boolean { return this.view3d && !this.cadence.fallback; }
+    private get active3d(): boolean { return this.render3d && !this.switchingTo3d; }
     private recordedLaps = 0;
     private lapCrossedAt = -Infinity;
     private newRecord = false;
@@ -254,9 +328,16 @@ export class DerapageScene extends Phaser.Scene {
     /** Draws one of David's bonuses once its chunk is loaded; false until then (the vector art stays the fallback). */
     private drawnBonus(key: BonusSpriteKey, x: number, y: number, size: number, depth: number): boolean {
         if (!this.paint || !this.textures.exists(bonusTexture(key))) return false;
-        this.paint.draw(bonusTexture(key), x, y, size, 0, 1, depth);
+        this.paint.draw(bonusTexture(key), x, y, bonusSize(key, size, this.zoom), 0, 1, depth);
         this.bonusViews.push(key);
         return true;
+    }
+    // A collision circle can carry a lamp or a rock. Groves can also
+    // draw trees without a collision circle. Record the actual drawing.
+    private recordScenery(name:string):void {
+        if(!name) return;
+        if(Object.hasOwn(TREE_SPRITES,name+'_side') || paintedFoliage.has(name)) this.treeViews.push(name);
+        else this.decorViews.push(name);
     }
     /** Sprite keys of David's drawn trees in the last frame, for tests. */
     private treeViews: string[] = [];
@@ -267,6 +348,19 @@ export class DerapageScene extends Phaser.Scene {
         return (Object.keys(TREE_SPRITES) as TreeSpriteKey[]).every(key => this.textures.exists(treeTexture(key)));
     }
     /** Draws one of David's trees, anchored at its foot (side view) or centred (top view). */
+    /** Measured on the page once per course, size and view, never during the race: a phone's safe areas move the buttons. */
+    private buttonScale():number {
+        const last=this.clearance;
+        if(last && last.track===this.engine.track && last.width===this.canvasWidth && last.height===this.canvasHeight) return last.scale;
+        const rects=['special','bonus','drift'].flatMap(id=>document.querySelector(`#derapage-${id}`)?.getBoundingClientRect() ?? []).filter(r=>r.width>0);
+        // No button on the page yet: measure at the next picture.
+        if(!rects.length) return Infinity;
+        const box=this.game.canvas.getBoundingClientRect(), unit=box.height/640;
+        if(!(unit>0)) return Infinity;
+        const scale=Math.min(...rects.map(r=>clearScale({x:180+(r.left+r.width/2-box.left-box.width/2)/unit,y:(r.top+r.height/2-box.top)/unit,half:r.width/2/unit},this.engine.track)));
+        this.clearance={scale,track:this.engine.track,width:this.canvasWidth,height:this.canvasHeight};
+        return scale;
+    }
     private drawnTree(key: TreeSpriteKey, x: number, y: number, height: number, rotation: number, depth: number, top: boolean): void {
         const s = TREE_SPRITES[key];
         let texture = treeTexture(key);
@@ -306,6 +400,7 @@ export class DerapageScene extends Phaser.Scene {
     }
     /** Sprite keys of David's boost ramps in the last frame, for tests. */
     private rampViews: string[] = [];
+    private rampCenter:{x:number;y:number}|null=null;
     /** Their own pool: up to six ramps across the road, four quarters each in 3D, a few strips in sight. */
     private rampPaint?: ArcadePaint;
     private static readonly QUARTERS = ['rampe_0', 'rampe_1', 'rampe_2', 'rampe_3'] as const;
@@ -324,7 +419,6 @@ export class DerapageScene extends Phaser.Scene {
     /** David's horizon in the 3D sky (lazy chunk per cup): two abutting copies that scroll with the heading. */
     // Optional: scene checks build the scene from its prototype, without field initialisers.
     private skyImages?: Phaser.GameObjects.Image[];
-    private horizonLoads?: Set<Horizon>;
     /** Horizon, screen x of its left copy and its band (top, width, height) in the last frame, null while the flat sky shows; for tests. */
     private horizonView: { key: string; x: number; top: number; width: number; height: number } | null = null;
     /**
@@ -335,18 +429,19 @@ export class DerapageScene extends Phaser.Scene {
     private get skyTop(): number {
         if (!this.touchPlay || this.landscape) return this.hudTop;
         const css = this.zoom / this.dpr;
-        return Math.min(this.hudTop, (4 + 3 * 1.05 * PORTRAIT_FONT + 2) / css);
+        return Math.min(this.hudTop, this.barHeight + (4 + 3 * 1.05 * PORTRAIT_FONT + 2) / css);
     }
-    private loadHorizon(key: Horizon): void {
-        const loads = this.horizonLoads ??= new Set();
-        if (loads.has(key)) return;
-        loads.add(key);
-        void import('./horizon-atlas').then(({ loaders }) => loaders[`./horizons/${key}.webp`]?.()).then(url => {
-            if (!url || !this.sys.isActive() || this.textures.exists(horizonTexture(key))) return;
-            this.load.image(horizonTexture(key), url);
-            this.load.once('complete', () => { if (this.sys.isActive()) { this.draw(); if(this.engine.status!=='playing') this.panels(true); } });
+    private readonly horizonLoads=new Set<Horizon>();
+    /** Another circuit, another horizon: fetch it on the first draw that needs it. */
+    private loadHorizon(key:Horizon):void {
+        if(this.horizonLoads.has(key)) return;
+        this.horizonLoads.add(key);
+        void import('./horizon-atlas').then(({loaders})=>loaders[`./horizons/${key}.webp`]?.()).then(url=>{
+            if(!url || !this.sys.isActive() || this.textures.exists(horizonTexture(key))) return;
+            this.load.image(horizonTexture(key),url);
+            this.load.once('complete',()=>{ if(this.sys.isActive()) this.draw(); });
             this.load.start();
-        }).catch(() => undefined);
+        }).catch(()=>undefined);
     }
     /**
      * Covers the flat sky with the horizon of the cup once it is loaded; the flat sky stays the fallback.
@@ -363,7 +458,7 @@ export class DerapageScene extends Phaser.Scene {
             images[i] = image;
             image.setTexture(texture).setOrigin(0, 0).setPosition(left + i * width, top).setDisplaySize(width, height).setDepth(1.5).setVisible(true);
         }
-        this.horizonView = { key, x: origin, top, width, height };
+        this.horizonView = { key, x: left, top, width, height };
         return true;
     }
     private ground3d?: Ground3d;
@@ -393,21 +488,26 @@ export class DerapageScene extends Phaser.Scene {
         return colors;
     }
     /** The 3D ground by the shader once its materials are loaded; false keeps the Graphics ground (fallback). */
-    private drawGround(t: Engine['track'], camera: { x: number; y: number; angle: number }, left: number, width: number): boolean {
+    private drawGround(t: Engine['track'], camera: { x: number; y: number; angle: number }, left: number, width: number,kartHalf:number): boolean {
         const ground = this.ground3d;
         if (!ground) return false;
         if(this.painted && this.meadow) {
             const grass=this.meadow.grass;
-            if(!ground.ready(t,this.meadow.palette)) return false;
-            ground.draw(t,camera,{left,width,horizon:HORIZON,heightFocal:MEADOW_HEIGHT*FOCAL,focal:FOCAL,behind:BEHIND,zoom:this.zoom,skyFade:0},
+            const atlas=this.meadow;
+            // Keep room for a later retry of the largest optional sheet.
+            const bytes=atlas.memory()+(atlas.tour || atlas.variety==='ready' ? 0 : 1947*650*4);
+            if(!ground.ready(t,atlas.palette,atlas.tour,atlas.sheets.get('piste')?.shadows,bytes)) return false;
+            ground.draw(t,camera,{left,width,horizon:HORIZON,heightFocal:(640*.78-HORIZON)*BEHIND,focal:FOCAL,behind:BEHIND,zoom:this.zoom,skyFade:0,kartHalf},
                 {top:grass,high:grass,haze:grass});
             return true;
         }
+        if(this.meadow?.state==='loading' || pendingTextures(this.textures)) return false;
         const theme = groundOf(t);
         if (this.groundMaterials?.theme !== theme) {
             const pending: { theme: Ground; materials?: GroundMaterials } = { theme };
             this.groundMaterials = pending;
             void materials(theme).then(images => {
+                if(this.groundMaterials!==pending) return;
                 const grass = images.get('herbe');
                 const outer = groundCanvas(theme === 'falaises' ? 'quais' : theme, grass);
                 pending.materials = { road: required(images.get('bitume')), ground: outer, inner: theme === 'quais' && grass ? grass : theme === 'falaises' ? groundCanvas('falaises') : outer, kerb: images.get('vibreur') };
@@ -434,22 +534,28 @@ export class DerapageScene extends Phaser.Scene {
     private get landscape() { return this.touchPlay && this.wideLandscape; }
     private get hudTop() {
         if(this.painted) return 0;
-        if (this.touchPlay) return 96;
+        // Four lines of readouts under the bar need a little more on a short phone.
+        if (this.touchPlay) return this.landscape ? 96 : Math.max(96,this.barHeight+(6+4*1.05*PORTRAIT_FONT)*this.dpr/this.zoom);
         return this.canvasWidth/this.dpr>=1000 ? Math.min(96,60*this.dpr/this.zoom) : 96;
     }
+    /** Upright phones: the race runs under the 52 px bar holding the pause, its readouts start below. */
+    private get barHeight():number { return !this.painted && this.touchPlay && !this.landscape ? 52*this.dpr/this.zoom : 0; }
     private get area() { return { x:this.left, y:this.hudTop, width:this.width, height:640-this.hudTop }; }
     private get mapBox() {
         if(this.painted) {
             const unit=this.dpr/this.zoom;
-            return {x:360-this.left-106*unit,y:52*unit,width:100*unit,height:54*unit};
+            // Beside the pause button on a wide screen, below it on an upright phone.
+            const wide=this.width>640,y=(wide ? 3 : 52)*unit;
+            return {x:360-this.left-(wide ? 158 : 106)*unit,y,width:100*unit,height:Math.min(54*unit,96-y)};
         }
-        const unit=this.landscape ? this.dpr/this.zoom : this.touchPlay ? .75 : this.hudTop/96;
+        const y=this.barHeight;
+        const unit=this.landscape ? this.dpr/this.zoom : this.touchPlay ? Math.min(.75,(this.hudTop-y)/96) : this.hudTop/96;
         const x=this.landscape ? this.left : 360-this.left-106*unit;
-        return {x,y:0,width:106*unit,height:96*unit};
+        return {x,y,width:106*unit,height:96*unit};
     }
     private get bonusBox() {
         const box=this.mapBox, unit=box.height/96;
-        return {x:this.landscape ? box.x+box.width+4*unit : box.x-48*unit,y:26*unit,width:44*unit,height:44*unit};
+        return {x:this.landscape ? box.x+box.width+4*unit : box.x-48*unit,y:box.y+26*unit,width:44*unit,height:44*unit};
     }
     private canvasRect?:DOMRect;
     /** Canvas pixels per CSS pixel: the device pixel ratio when the shell draws at the screen's resolution (zoom 1/DPR). */
@@ -459,8 +565,9 @@ export class DerapageScene extends Phaser.Scene {
     }
     private resizeView(): void {
         this.canvasRect=undefined;
+        this.clearance=undefined;
         const w=this.game.canvas.width || 360, h=this.game.canvas.height || 640, dpr=this.dpr;
-        // Same test as the landscape media query of style.css: the canvas no longer spans the 92 px control column.
+        // Same test as the landscape media query of style.css.
         const screenWidth=window.innerWidth || w/dpr;
         this.wideLandscape=screenWidth>=740 && screenWidth>(window.innerHeight || h/dpr+92);
         this.zoom=h/640;
@@ -472,6 +579,9 @@ export class DerapageScene extends Phaser.Scene {
     private pointer = 0;
     private thumb: Thumb | null = null;
     private cameraFixed = true;
+    private isUpright():boolean { return window.innerHeight>=window.innerWidth; }
+    private upright=true;
+    private clearance:{scale:number;track:Engine['track'];width:number;height:number}|undefined;
     private assistance = true;
     private heading: number | undefined;
     /** Screen angle of the back-to-track arrow, null while on the road. */
@@ -501,18 +611,54 @@ export class DerapageScene extends Phaser.Scene {
     constructor(private session = new PlaySession(true)) {
         super('derapage');
         // The shell already listens for Start before Phaser calls create.
-        if(typeof Image!=='undefined' && rearView(this.progress.save.view)) this.blockGrid();
+        this.session.startOnRelease=true;
+        if(typeof Image!=='undefined') this.session.startBlocked=true;
     }
     private pausePortrait?:HTMLCanvasElement;
     private resultPortrait?:HTMLCanvasElement;
-    private panelPortrait(panel:string,expression:'joie'|'triste'|'dodo'):HTMLCanvasElement {
-        const canvas=document.createElement('canvas');
-        canvas.width=canvas.height=120;
-        canvas.className='race-portrait';
+    private faces?:Awaited<ReturnType<typeof portraits>>;
+    private portraitController=new AbortController();
+    private showingPaintedFaces=false;
+    private setupPortraits():void {
+        this.pausePortrait=this.panelPortrait('#pause-panel','dodo');
+        this.portraitController=new AbortController();
+        this.inputs.cleanup(()=>{
+            this.portraitController.abort();
+            this.showingPaintedFaces=false;
+            this.pausePortrait?.remove();
+            this.resultPortrait?.remove();
+        });
+    }
+    private async loadPortraits():Promise<void> {
+        const {signal}=this.portraitController;
+        try {
+            const faces=await portraits(this.hero.id,signal);
+            if(signal.aborted) return;
+            this.faces=faces;
+            this.refreshPortraits();
+        } catch { /* Keep the drawn face if the optional page is unavailable. */ }
+    }
+    private refreshPortraits():void {
+        if(this.pausePortrait) this.paintPortrait(this.pausePortrait,'dodo');
+        if(this.resultPortrait && this.engine.status!=='playing')
+            this.paintPortrait(this.resultPortrait,this.engine.status==='won' ? 'joie' : 'triste');
+    }
+    private paintPortrait(canvas:HTMLCanvasElement,expression:Mood):void {
+        const face=this.painted && this.faces?.[expression];
+        const size=face ? face.width : 120;
+        if(canvas.width===size && canvas.dataset.expression===expression) return;
+        canvas.width=canvas.height=size;
         canvas.dataset.expression=expression;
-        canvas.setAttribute('aria-hidden','true');
         const context=canvas.getContext('2d');
-        if(context) renderCharacter(context,drawList(this.hero.id,'face',expression,'repos',0,'reduce'),0,0,120);
+        if(!context) return;
+        if(face) context.drawImage(face,0,0);
+        else renderCharacter(context,drawList(this.hero.id,'face',expression,'repos',0,'reduce'),0,0,size);
+    }
+    private panelPortrait(panel:string,expression:Mood):HTMLCanvasElement {
+        const canvas=document.createElement('canvas');
+        canvas.className='race-portrait';
+        canvas.setAttribute('aria-hidden','true');
+        this.paintPortrait(canvas,expression);
         document.querySelector(panel)?.append(canvas);
         return canvas;
     }
@@ -528,7 +674,8 @@ export class DerapageScene extends Phaser.Scene {
                 this.resultPortrait=this.panelPortrait('#result',this.engine.status==='won' ? 'joie' : 'triste');
             }
             const s = this.engine.snapshot(), drivers = [this.hero.id, ...this.rivals.map(r => r.id)];
-            const result: RaceResult = { cupRaces: s.cup.order.length ? s.cup.races : undefined, total: formatTime(s.timing.raceMs), bestLap: formatTime(s.timing.bestLapMs), record: formatTime(this.progress.save.circuitRecords?.[circuitKey(this.engine.level)] ?? null), newRecord: this.newRecord, order: s.order, drivers };
+            const gap = s.timing.lastLapDeltaMs;
+            const result: RaceResult = { cupRaces: s.cup.order.length ? s.cup.races : undefined, total: formatTime(s.timing.raceMs), bestLap: formatTime(s.timing.bestLapMs), lastGap: gap===null ? undefined : { text: formatGap(gap), faster: gap<0 }, record: formatTime(this.progress.save.circuitRecords?.[circuitKey(this.engine.level)] ?? null), newRecord: this.newRecord, order: s.order, drivers };
             // The podium of the race with the drawn karts (the chunk is loaded by then), redrawn only when the result changes.
             const front = (id: CharacterId): CanvasImageSource | undefined => {
                 if(this.painted) {
@@ -569,16 +716,19 @@ export class DerapageScene extends Phaser.Scene {
     private resetRun(): void {
         this.previousFrame = undefined;
         this.soundFrame = 0;
+        // Every new attempt starts behind the kart, whatever the previous one was looking at.
+        this.chase = undefined;
+        this.playerView = undefined;
+        this.heading = undefined;
+        this.lapCrossedAt = -Infinity;
         this.meadow?.reset();
-        if(this.painted) this.traces=[];
+        this.traces=[];
         this.previousHits=[];
     }
     private start(i: number, seed?: number, fresh = false): void {
         this.resetRun();
         this.recordedLaps = 0;
-        this.chase=undefined; this.frozen=false;
-        this.playerView = undefined;
-        this.lapCrossedAt = -Infinity;
+        this.frozen=false;
         this.newRecord = false;
         this.manual = false;
         this.held.clear();
@@ -589,27 +739,111 @@ export class DerapageScene extends Phaser.Scene {
         this.traces = [];
         this.progress.start(i, fresh);
         this.engine.loadLevel(i, seed, fresh);
+        this.retryArt();
         this.selecting = false;
         this.panels();
         if(this.session.startBlocked || (this.wantsMeadow && !this.currentArt)) this.draw();
     }
     private measureCadence(intervals: number[]): void {
         for (const interval of intervals) this.cadence.add(interval);
-        if (this.cadence.fallback) { this.thumb = null; this.heading = undefined; this.pointer = 0; }
+    }
+    // Keep the offline chunks out of the catalogue. Enqueue their images
+    // before Phaser enters create, even if the first view is painted.
+    preload():void {
+        const loader=this.load;
+        const batch=new Phaser.Loader.File(loader,{type:'fallback',key:'derapage',cache:false});
+        batch.load=()=>{
+            const queue=(name:(key:string)=>string,files:Record<string,string>)=>{
+                if(!loader.isLoading()) return;
+                for(const [key,url] of Object.entries(files)) {
+                    const texture=name(key);
+                    if(!this.textures.exists(texture)) loader.image(texture,url);
+                }
+            };
+            // A chunk that never answers must not keep the race from opening: the drawings in hand are enough.
+            void settledWithin(5000,[
+                import('./kart-atlas').then(({sprites})=>{ queue(kartTexture,sprites); }),
+                import('./bonus-atlas').then(({sprites})=>{ queue(bonusTexture,sprites); }),
+                import('./tree-atlas').then(({sprites})=>{ queue(treeTexture,sprites); }),
+                import('./decor-atlas').then(({sprites,paris,ramps})=>{
+                    queue(decorTexture,sprites);
+                    queue(parisTexture,paris);
+                    queue(rampTexture,ramps);
+                }),
+                import('./horizon-atlas').then(({loaders})=>{
+                    // Only the horizon of this race; the others wait for their own.
+                    const key=horizonOf(this.engine.track);
+                    return loaders[`./horizons/${key}.webp`]?.().then(url=>{ queue(()=>horizonTexture(key),{[key]:url}); });
+                }),
+            ]).then(()=>{ if(loader.isLoading()) loader.nextFile(batch,true); });
+        };
+        loader.addFile(batch);
+    }
+    // The top view and the fallback use a separate set of textures.
+    private prepareFallback?:()=>void;
+    private loadFallback():void {
+        this.prepareFallback=undefined;
+        if(!this.paint) return;
+        for (const id of ids) for (const expression of expressions) this.kartTextures.set(`${id}-${expression}`, this.paint.texture(`kart-${id}-${expression}`, vehicleDrawing(id, 'dessus', expression)));
+        for(const id of ids) for(const expression of expressions) if(expression!=='concentre') {
+            const key=id+'-'+expression;
+            this.portraits.set(key,this.paint.texture('portrait-'+key,drawList(id,'face',expression,'repos',0,'reduce')));
+        }
+        for (const id of ids) for (const expression of expressions) this.rearTextures.set(`${id}-${expression}`, this.paint.texture(`rear-${id}-${expression}`, vehicleDrawing(id, 'arriere', expression)));
+        for (const kind of sceneryKinds) this.sceneryTextures.set(kind,this.paint.texture(`roadside-${kind}`, sceneryDrawing(kind)));
+        for (const kind of Object.keys(emblems) as Emblem[]) this.emblemTextures.set(kind, this.paint.texture(`emblem-${kind}`, emblems[kind], 80));
+    }
+    private dirty=true;
+    /** A frozen scene still gets Phaser render passes. With a single camera,
+     * leave the presented canvas untouched until something changes. */
+    private keepStillFrame():void {
+        const renderer=this.sys.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
+        const config=renderer.config as {clearBeforeRender:boolean};
+        const camera=this.cameras.main;
+        let skipped=false;
+        const before=()=>{
+            if(this.dirty || !this.painted || !this.unchanged() || this.session.startBlocked ||
+                !camera.visible || !config.clearBeforeRender || Boolean(renderer.snapshotState.callback)) return;
+            skipped=true;
+            config.clearBeforeRender=false;
+            camera.visible=false;
+        };
+        const after=()=>{
+            if(skipped) {
+                camera.visible=true;
+                config.clearBeforeRender=true;
+                skipped=false;
+            }
+            this.dirty=false;
+        };
+        const restore=()=>{ after(); this.dirty=true; };
+        renderer.on('prerenderclear',before);
+        renderer.on('postrender',after);
+        renderer.on('restorewebgl',restore);
+        this.inputs.cleanup(()=>{
+            restore();
+            renderer.off('prerenderclear',before);
+            renderer.off('postrender',after);
+            renderer.off('restorewebgl',restore);
+        });
     }
     create(): void {
         this.previousFrame = undefined;
+        this.inputs.on(window,'online',()=>{ this.retryArt(true); });
+        this.upright=this.isUpright();
         this.inputs.on(window,'resize',()=>{
             this.canvasRect=undefined; this.frozen=false;
-            if(!this.painted) return;
+            // The address bar comes and goes under a steering finger: only turning the phone moves the buttons away.
+            const turned=this.upright!==this.isUpright();
+            this.upright=this.isUpright();
+            if(!this.painted || !turned) return;
             if(this.touchPlay) this.held.delete('drift');
             if(this.thumb) { this.thumb=null; this.heading=undefined; this.pointer=0; this.held.delete('steering'); }
         });
         this.inputs.on(window,'gamepadconnected',()=>{ this.padConnected=true; });
         this.inputs.on(window,'gamepaddisconnected',()=>{ this.padButtons=0; this.padX=this.padY=0; this.padDrift=false; });
         this.hudContent = '';
-        this.pausePortrait=this.panelPortrait('#pause-panel','dodo');
-        this.inputs.cleanup(()=>{ this.pausePortrait?.remove(); this.resultPortrait?.remove(); });
+        this.setupPortraits();
         for(const target of ['#pause-title','#status','#result-scores']) {
             const summary=document.createElement('p');
             summary.className='meadow-summary';
@@ -628,6 +862,8 @@ export class DerapageScene extends Phaser.Scene {
         refreshView(); document.querySelector('#game-menu')?.append(view);
         this.inputs.on(view, 'click', event => {
             if((event as MouseEvent).detail>0) view.blur();
+            this.switchingTo3d=!this.view3d && !this.overviewMode;
+            this.clearance=undefined;
             this.chase=undefined; this.view3d = this.cadence.fallback || !this.view3d; this.cadence = new Cadence(this.cadence.automatic);
             this.progress.save.view = this.view3d ? '3d' : 'top';
             writeSave(browserStorage(), this.progress.save, 'derapage');
@@ -645,6 +881,10 @@ export class DerapageScene extends Phaser.Scene {
             this.cameraFixed = saved?.camera !== 'rotating';
             this.assistance = saved?.assist !== false;
         } catch { /* Use the accessible default for invalid preferences. */ }
+        // After a click, the keys go back to the kart: a focused button would keep them.
+        this.inputs.on(document.querySelector('#game-menu'), 'click', event => {
+            if((event as MouseEvent).detail>0) (event.target as Partial<HTMLElement> | null)?.closest?.('button')?.blur();
+        });
         for (const kind of ['camera', 'assist'] as const) {
             const button = document.createElement('button');
             button.id = `derapage-${kind}`;
@@ -658,7 +898,7 @@ export class DerapageScene extends Phaser.Scene {
             });
             this.inputs.cleanup(() => { button.remove(); });
         }
-        const cleanup = (): void => { this.inputs.dispose(); this.road?.destroy(); this.ground3d?.destroy(); this.ground3d = undefined; this.paint?.destroy(); this.treePaint?.destroy(); this.decorPaint?.destroy(); this.parisPaint?.destroy(); this.rampPaint?.destroy(); for (const image of this.kartImages) image.destroy(); this.kartImages = []; for (const image of this.skyImages ?? []) image.destroy(); this.skyImages = undefined; this.kartImageCount = 0; for (const prop of this.props3d) prop.destroy(); this.props3d = []; this.propCount = 0; this.hud3d?.destroy(); this.hud3d = undefined; this.resultArt?.remove(); this.resultArt = undefined; document.body.classList.remove('derapage'); delete window.__DERAPAGE_TEST__; this.hud?.remove(); sound.stop(); };
+        const cleanup = (): void => { this.groundMaterials=undefined; this.inputs.dispose(); this.road?.destroy(); this.ground3d?.destroy(); this.ground3d = undefined; this.paint?.destroy(); this.treePaint?.destroy(); this.decorPaint?.destroy(); this.parisPaint?.destroy(); this.rampPaint?.destroy(); for (const image of this.kartImages) image.destroy(); this.kartImages = []; for (const image of this.skyImages ?? []) image.destroy(); this.skyImages = undefined; this.kartImageCount = 0; for (const prop of this.props3d) prop.destroy(); this.props3d = []; this.propCount = 0; this.hud3d?.destroy(); this.hud3d = undefined; this.resultArt?.remove(); this.resultArt = undefined; document.body.classList.remove('derapage'); delete window.__DERAPAGE_TEST__; this.hud?.remove(); sound.stop(); };
         this.events.once('shutdown', cleanup);
         this.events.once('destroy', cleanup);
         this.background = this.add.graphics().setDepth(-1);
@@ -671,44 +911,8 @@ export class DerapageScene extends Phaser.Scene {
         this.treePaint = new ArcadePaint(this, 128);
         this.decorPaint = new ArcadePaint(this, 64);
         this.parisPaint = new ArcadePaint(this, 96);
-        for (const id of ids) for (const expression of expressions) this.kartTextures.set(`${id}-${expression}`, this.paint.texture(`kart-${id}-${expression}`, vehicleDrawing(id, 'dessus', expression)));
-        for(const id of ids) for(const expression of expressions) if(expression!=='concentre') {
-            const key=id+'-'+expression;
-            this.portraits.set(key,this.paint.texture('portrait-'+key,drawList(id,'face',expression,'repos',0,'reduce')));
-        }
-        // The drawn karts arrive in their own chunk; until then the vector kart of each mascot is drawn.
-        void import('./kart-atlas').then(({ sprites }) => {
-            if (!this.sys.isActive()) return;
-            for (const [key, url] of Object.entries(sprites)) if (!this.textures.exists(kartTexture(key))) this.load.image(kartTexture(key), url);
-            this.load.once('complete', () => { if (this.sys.isActive()) { this.draw(); if(this.engine.status!=='playing') this.panels(true); } });
-            this.load.start();
-        }).catch(() => undefined);
-        // David's bonuses (capsule, comet, tornado, cloud, bubble), same pattern: the vector art until their chunk arrives.
-        void import('./bonus-atlas').then(({ sprites }) => {
-            if (!this.sys.isActive()) return;
-            for (const [key, url] of Object.entries(sprites)) if (!this.textures.exists(bonusTexture(key))) this.load.image(bonusTexture(key), url);
-            this.load.once('complete', () => { if (this.sys.isActive()) this.draw(); });
-            this.load.start();
-        }).catch(() => undefined);
-        // David's trees, same pattern: the vector trees until their chunk arrives.
-        void import('./tree-atlas').then(({ sprites }) => {
-            if (!this.sys.isActive()) return;
-            for (const [key, url] of Object.entries(sprites)) if (!this.textures.exists(treeTexture(key))) this.load.image(treeTexture(key), url);
-            this.load.once('complete', () => { if (this.sys.isActive()) this.draw(); });
-            this.load.start();
-        }).catch(() => undefined);
-        // David's props (barrier, crate, direction sign), same pattern: the vector props until their chunk arrives.
-        void import('./decor-atlas').then(({ sprites, ramps, paris }) => {
-            if (!this.sys.isActive()) return;
-            for (const [key, url] of Object.entries(sprites)) if (!this.textures.exists(decorTexture(key))) this.load.image(decorTexture(key), url);
-            for (const [key, url] of Object.entries(paris)) if (!this.textures.exists(parisTexture(key))) this.load.image(parisTexture(key), url);
-            for (const [key, url] of Object.entries(ramps)) if (!this.textures.exists(rampTexture(key))) this.load.image(rampTexture(key), url);
-            this.load.once('complete', () => { if (this.sys.isActive()) this.draw(); });
-            this.load.start();
-        }).catch(() => undefined);
-        for (const id of ids) for (const expression of expressions) this.rearTextures.set(`${id}-${expression}`, this.paint.texture(`rear-${id}-${expression}`, vehicleDrawing(id, 'arriere', expression)));
-        for (const kind of sceneryKinds) this.sceneryTextures.set(kind,this.paint.texture(`roadside-${kind}`, sceneryDrawing(kind)));
-        for (const kind of Object.keys(emblems) as Emblem[]) this.emblemTextures.set(kind, this.paint.texture(`emblem-${kind}`, emblems[kind], 80));
+        this.prepareFallback=()=>{ this.loadFallback(); };
+        if(this.ground3d) this.keepStillFrame();
         this.hud = document.createElement('div');
         this.hud.setAttribute('aria-live', 'off');
         this.hud.dataset.derapageHud = 'true';
@@ -720,8 +924,8 @@ export class DerapageScene extends Phaser.Scene {
         this.inputs.cleanup(()=>{ this.live?.remove(); });
         document.querySelector('#game')?.append(this.hud);
         const action = (id: string, held: boolean): void => {
-            if(this.session.startBlocked) return;
             if (!held) { this.held.delete(id); return; }
+            if(this.session.startBlocked) return;
             if (this.session.state === 'ready')
                 this.session.send('start');
             if (this.session.paused || this.selecting)
@@ -741,11 +945,13 @@ export class DerapageScene extends Phaser.Scene {
         this.inputs.on(mobile, 'change', placeHud);
         placeHud();
         const keys: Record<string, string> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Space: 'drift', ShiftLeft: 'drift', ShiftRight: 'drift', KeyC: 'special', KeyX: 'bonus', ControlLeft: 'bonus', ControlRight: 'bonus' };
+        const resume=document.querySelector('#resume');
         for (const type of ['keydown', 'keyup'])
             this.inputs.on(document, type, event => { const e = event as KeyboardEvent; const id = keys[e.code]; if (id) {
                 if(type==='keyup') { this.held.delete(id); return; }
                 if(this.session.startBlocked || (e.repeat && !this.held.has(id)) || this.session.paused || this.selecting || this.engine.status!=='playing' ||
-                    nativeKeyTarget(e.target)) return;
+                    // The hidden start button can still own focus until layout runs.
+                    (nativeKeyTarget(e.target) && !(e.target===resume && e.code.startsWith('Arrow')))) return;
                 e.preventDefault();
                 action(id, type === 'keydown');
             } });
@@ -759,9 +965,9 @@ export class DerapageScene extends Phaser.Scene {
             this.inputs.on(area, 'pointerdown', event => { const e = event as PointerEvent; if (e.pointerType === 'touch' && this.thumb && e.pointerId !== this.thumb.id && e.target === this.game.canvas) { e.preventDefault(); action('bonus', true); action('bonus', false); } });
             this.inputs.on(area, 'pointerdown', event => {
                 const e=event as PointerEvent;
-                if(this.session.startBlocked || e.pointerType==='mouse' || this.thumb) return;
+                if(this.session.startBlocked || this.session.startingTouch!==null || e.pointerType==='mouse' || this.thumb) return;
                 const rect=this.game.canvas.getBoundingClientRect();
-                if(!acceptsThumb(e.target===this.game.canvas,e.clientY,rect.top,rect.height,this.active3d || this.cameraFixed)) return;
+                if(!acceptsThumb(e.target===this.game.canvas,e.clientY,rect.top,rect.height,this.active3d || this.cameraFixed ? this.hudTop : 0)) return;
                 e.preventDefault();
                 area.setPointerCapture(e.pointerId);
                 this.thumb = beginThumb(e.pointerId,e.clientX,e.clientY);
@@ -784,11 +990,12 @@ export class DerapageScene extends Phaser.Scene {
             keyboard.setAttribute('title',full);
             this.inputs.cleanup(()=>{ keyboard.textContent=full; keyboard.removeAttribute('title'); });
         }
-        for (const [label, run] of [
-            ['Inclinaison (tournante)', () => { void this.enableTilt(); }],
-            ['Souris (tournante)', () => { this.mouseEnabled = !this.mouseEnabled; }],
+        for (const [id, label, run] of [
+            ['derapage-tilt', 'Inclinaison (tournante)', () => { void this.enableTilt(); }],
+            ['derapage-mouse', 'Souris (tournante)', () => { this.mouseEnabled = !this.mouseEnabled; }],
         ] as const) {
             const b = document.createElement('button');
+            b.id = id;
             b.textContent = label;
             b.style.minWidth = b.style.minHeight = '48px';
             help?.append(b);
@@ -803,13 +1010,13 @@ export class DerapageScene extends Phaser.Scene {
         this.inputs.on(document.querySelector('#next-level'), 'click', () => { if (this.progress.state === 'won')
             this.start(this.engine.level + 1); });
         for (const id of ['retry-level', 'replay-level', 'restart'])
-            this.inputs.on(document.querySelector(`#${id}`), 'click', () => { this.resetRun(); this.recordedLaps = 0; this.newRecord = false; this.progress.retry(); this.engine.loadLevel(this.engine.level, this.engine.seed); this.manual = false; this.panels(); });
+            this.inputs.on(document.querySelector(`#${id}`), 'click', () => { this.resetRun(); this.recordedLaps = 0; this.newRecord = false; this.progress.retry(); this.engine.loadLevel(this.engine.level, this.engine.seed); this.retryArt(); this.manual = false; this.panels(); });
         this.game.canvas.tabIndex=-1;
         this.game.canvas.setAttribute('aria-label', this.active3d ? 'Pistouille, vue arrière' : 'Pistouille, vue de dessus');
         if (new URLSearchParams(location.search).get('test') === '1')
             window.__DERAPAGE_TEST__ = {
             ...fingerProof,
-                view: () => ({ loading:this.session.startBlocked, heading:this.chase ?? this.engine.karts[0]?.angle ?? 0, preferred: this.view3d ? '3d' : 'top', active: this.active3d ? '3d' : 'top', fallback: this.cadence.fallback, fps: this.cadence.fps, elapsed: this.cadence.elapsed, cost: this.renderCost, renderer: this.groundDrawn ? 'shader' : 'graphics', groundMemory: this.ground3d?.memory() ?? 0 }),
+                view: () => ({ loading:this.session.startBlocked || Boolean(this.meadow?.loadingPlace), heading:this.chase ?? this.engine.karts[0]?.angle ?? 0, preferred: this.view3d ? '3d' : 'top', active: this.active3d ? '3d' : 'top', fallback: this.cadence.fallback, fps: this.cadence.fps, elapsed: this.cadence.elapsed, cost: this.renderCost, renderer: this.groundDrawn ? 'shader' : 'graphics', groundMemory: this.ground3d?.memory() ?? 0, atlasMemory:this.meadow?.memory() ?? 0 }),
                 cadence: intervals => { this.measureCadence(intervals); this.draw(); },
                 art: () => this.paint?.keys() ?? [],
                 checker:()=>this.checker,
@@ -825,7 +1032,7 @@ export class DerapageScene extends Phaser.Scene {
                 },
                 performance: () => ({ frames: this.game.loop.frame, gameMs: this.engine.time }),
                 fingerReceipts: receipts,
-                read: () => ({ guide: this.guide, miniPlayer: this.miniPlayer, heldBonus: this.heldBonus, kartViews: [...this.kartViews], bonusViews: [...this.bonusViews], treeViews: [...this.treeViews], decorViews: [...this.decorViews], parisViews: [...this.parisViews], rampViews: [...this.rampViews], horizon: this.horizonView && { ...this.horizonView }, fingerInput: { paused: this.session.paused, drift:this.held.has('drift'), ...this.touchActions, thumb: this.thumb ? { x: this.thumb.x, y: this.thumb.y, dx: this.thumb.dx, dy: this.thumb.dy } : null }, ...this.engine.snapshot(), character: this.hero.snapshot(), drivers: [this.hero.id, ...this.rivals.map(r => r.id)] }), loadLevel: (i, seed) => { this.start(i, seed, true); }, pose: (id, x, y, angle) => { const k = this.engine.karts[id]; if (!k) throw new RangeError('Kart inconnu'); Object.assign(k, { x, y, angle, vx: 0, vy: 0 }); this.manual = true; this.chase=undefined; this.draw(); },
+                read: () => ({ guide: this.guide, miniPlayer: this.miniPlayer, heldBonus: this.heldBonus, kartViews: [...this.kartViews], bonusViews: [...this.bonusViews], treeViews: [...this.treeViews], decorViews: [...this.decorViews], parisViews: [...this.parisViews], rampViews: [...this.rampViews], rampCenter:this.rampCenter, horizon: this.horizonView && { ...this.horizonView }, fingerInput: { paused: this.session.paused, drift:this.held.has('drift'), ...this.touchActions, thumb: this.thumb ? { x: this.thumb.x, y: this.thumb.y, dx: this.thumb.dx, dy: this.thumb.dy } : null }, ...this.engine.snapshot(), character: this.hero.snapshot(), drivers: [this.hero.id, ...this.rivals.map(r => r.id)] }), loadLevel: (i, seed) => { this.start(i, seed, true); }, pose: (id, x, y, angle) => { const k = this.engine.karts[id]; if (!k) throw new RangeError('Kart inconnu'); Object.assign(k, { x, y, angle, vx: 0, vy: 0 }); this.manual = true; this.chase=undefined; this.draw(); },
                 advance: ms => {
                     if (!Number.isFinite(ms) || ms < 0) throw new RangeError('Temps invalide');
                     this.manual = true;
@@ -875,6 +1082,7 @@ export class DerapageScene extends Phaser.Scene {
                 },
             };
         this.panels();
+        if(!this.view3d) this.blockGrid();
         this.draw();
     }
     private async enableTilt(): Promise<void> {
@@ -970,7 +1178,8 @@ export class DerapageScene extends Phaser.Scene {
             const dy = Number(this.held.has('down')) - Number(this.held.has('up'));
             this.heading = dx || dy ? Math.atan2(dy, dx) : thumbDirection(this.thumb) ?? (this.padX || this.padY ? Math.atan2(this.padY,this.padX) : undefined);
             if (this.active3d) this.heading = screenHeading(this.heading, this.chase ?? k.angle);
-            this.engine.input({ mode: this.active3d || this.cameraFixed ? 'joystick' : undefined, heading: this.heading, assist: this.assistance, steer: Number(this.held.has('right')) - Number(this.held.has('left')) + this.pointer + this.padX + (this.tiltEnabled ? this.tilt : 0), drift: this.padDrift || this.held.has('drift'), bonus: this.pendingBonus });
+            const input:Input={ mode: this.active3d || this.cameraFixed ? 'joystick' : undefined, heading: this.heading, assist: this.assistance, steer: Number(this.held.has('right')) - Number(this.held.has('left')) + this.pointer + this.padX + (this.tiltEnabled ? this.tilt : 0), drift: this.padDrift || this.held.has('drift'), bonus: this.pendingBonus };
+            this.engine.input(input);
             this.pendingBonus = false;
             // The camera follows each simulated pose, even when a render spans several steps.
             if (this.active3d && ms > 0 && ms <= 3_600_000) {
@@ -985,8 +1194,13 @@ export class DerapageScene extends Phaser.Scene {
                     const before = this.engine.frames;
                     this.engine.step(delta);
                     // Only the engine decides whether a nearly complete tail ticks.
-                    if (this.engine.frames !== before)
+                    if (this.engine.frames !== before) {
                         this.chase = chaseAngle(this.engine.track, k, this.chase ?? k.angle, FIXED_MS);
+                        if(this.painted) for(const kart of this.engine.karts) {
+                            const yaw=kart.id===0 ? chaseYaw(kart,input) : kart.angle-this.chase;
+                            this.meadow?.advanceTurn(kart.id,yaw);
+                        }
+                    }
                 }
             } else this.engine.step(ms);
             if (k.hits > hits) {
@@ -995,8 +1209,7 @@ export class DerapageScene extends Phaser.Scene {
             }
             if (k.boostMs > boost)
                 sound.playEffect('boost');
-            const surface = nearest(this.engine.track, k);
-            const onGrass = !this.engine.track.circuit.theme.urban && surface.distance > required(this.engine.track.widths[surface.index]) / 2;
+            const onGrass = !this.engine.track.circuit.theme.urban && offRoad(this.engine.track, k) > 0;
             if (ms > 0 && this.engine.frames - this.soundFrame > 18) {
                 sound.playEffect(onGrass ? 'grass' : k.driftMs > 0 ? 'drift' : 'engine');
                 this.soundFrame = this.engine.frames;
@@ -1033,6 +1246,31 @@ export class DerapageScene extends Phaser.Scene {
         if(this.engine.status!=='playing') this.panels();
         this.draw();
     }
+    private paintCounters(e:ReturnType<Engine['snapshot']>,crossing='',notice=''):void {
+        const hud=this.hud;
+        if(!hud) return;
+        const rank=e.order.indexOf(0)+1,lap=Math.min(3,required(e.karts[0]).lap+1);
+        const delta=e.timing.lastLapDeltaMs;
+        const values=[String(rank)+(rank===1 ? 'er' : 'e'),'Tour '+String(lap)+'/3',formatTime(e.timing.currentLapMs),
+            crossing,notice,this.newRecord ? 'Nouveau record !' : ''];
+        if(!hud.classList.contains('meadow-hud')) {
+            this.hudContent='';
+            hud.className='meadow-hud';
+            hud.removeAttribute('style');
+            hud.replaceChildren(...values.map(()=>document.createElement('span')));
+            this.game.canvas.setAttribute('aria-label','Pistouille, vue arrière');
+        }
+        hud.style.visibility=this.session.paused || this.selecting || this.engine.status!=='playing' ? 'hidden' : 'visible';
+        values.forEach((value,i)=>{
+            const span=hud.children[i] as HTMLSpanElement;
+            if(span.textContent!==value) span.textContent=value;
+            if(i===3) {
+                if(value) span.dataset.lapDelta='true';
+                else delete span.dataset.lapDelta;
+                span.style.color=delta===null || delta<0 ? '#80efac' : '#ff9b9b';
+            }
+        });
+    }
     private draw(): void {
         const g = this.graphics, background = this.background;
         if (!g || !background)
@@ -1044,16 +1282,27 @@ export class DerapageScene extends Phaser.Scene {
         if(this.thumb) this.canvasRect ??= this.game.canvas.getBoundingClientRect();
         const left=this.left, width=this.width;
         const e = this.engine.snapshot(false), p = required(e.karts[0]), t = e.track, angle = this.cameraFixed ? 0 : -p.angle - Math.PI / 2;
+        // A boundary can replace the fallback atlas. Decide before drawing any layer.
+        const edge=this.render3d ? nearest(t,p) : undefined;
+        if(edge && this.currentArt && this.meadow?.usingFallback) this.meadow.follow(edge.index);
         const meadow=this.updateArt();
-        if(this.loadingArt && !meadow) return;
+        if(this.loadingArt && !meadow) {
+            // Build the counters under the loading mask, even on a frozen frame.
+            this.paintCounters(e);
+            return;
+        }
+        this.dirty=true;
+        if(!meadow) this.prepareFallback?.();
         if(this.layoutTrack!==t || this.mapWidth!==width || this.map?.box.width!==this.mapBox.width || this.map.box.x!==this.mapBox.x) {
             this.layoutTrack=t; this.mapWidth=width;
             this.map=raceMap(t,width,this.mapBox,this.landscape && !meadow,Boolean(meadow));
         }
         const {cx,cy,fit,mini,points}=required(this.map);
         // Preserve road and tyre detail on shallow screens. The camera still scales both axes equally.
-        const scale = this.overviewMode ? fit : 5*Math.min(3,Math.max(1,this.dpr/this.zoom));
-        const project = (x: number, y: number) => this.overviewMode ? { x:180+(x-cx)*fit, y:360+(y-cy)*fit } : ({ x: 180 + ((x - p.x) * Math.cos(angle) - (y - p.y) * Math.sin(angle)) * scale, y: (this.cameraFixed ? 368 : 466) + ((x - p.x) * Math.sin(angle) + (y - p.y) * Math.cos(angle)) * scale });
+        const scale = this.overviewMode ? fit : this.cameraFixed ? Math.min(topScale(this.zoom,this.dpr),this.buttonScale()) : topScale(this.zoom,this.dpr);
+        // No easing: a late camera would let the road slip under the buttons in a turn.
+        const anchor=this.cameraFixed ? leadY(p.angle) : 466;
+        const project = (x: number, y: number) => this.overviewMode ? { x:180+(x-cx)*fit, y:360+(y-cy)*fit } : ({ x: 180 + ((x - p.x) * Math.cos(angle) - (y - p.y) * Math.sin(angle)) * scale, y: anchor + ((x - p.x) * Math.sin(angle) + (y - p.y) * Math.cos(angle)) * scale });
         const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         meadow?.begin(this.zoom,e.frames,reduced);
         g.clear();
@@ -1063,10 +1312,10 @@ export class DerapageScene extends Phaser.Scene {
         this.groundDrawn = false;
         this.paint?.begin(); this.treePaint?.begin(); this.decorPaint?.begin(); this.parisPaint?.begin(); this.rampPaint?.begin();
         for (let i = 0; i < this.kartImageCount; i++) this.kartImages[i]?.setVisible(false);
-        this.kartImageCount = 0; this.kartViews = []; this.bonusViews = []; this.treeViews = []; this.decorViews = []; this.parisViews = []; this.rampViews = [];
+        this.kartImageCount = 0; this.kartViews = []; this.bonusViews = []; this.treeViews = []; this.decorViews = []; this.parisViews = []; this.rampViews = []; this.rampCenter=null;
         for (const image of this.skyImages ?? []) image.setVisible(false);
         this.horizonView = null;
-        const treesReady = this.drawnTreesReady, decorReady = this.drawnDecorReady, parisReady = this.drawnParisReady, rampReady = !meadow && this.drawnRampReady;
+        const treesReady = !meadow && this.drawnTreesReady, decorReady = !meadow && this.drawnDecorReady, parisReady = !meadow && this.drawnParisReady, rampReady = !meadow && this.drawnRampReady;
         for (let i=0;i<this.propCount;i++) this.props3d[i]?.clear().setVisible(false);
         this.propCount = 0;
         this.hud3d?.clear();
@@ -1077,30 +1326,46 @@ export class DerapageScene extends Phaser.Scene {
             this.propCount=propIndex;
             return prop.setDepth(depth).setVisible(true);
         };
-        if (this.active3d) {
+        if (edge) {
             const camera={x:p.x,y:p.y,angle:this.chase ?? p.angle};
-            const edge=nearest(t,p);
-            const dusty=(Boolean(meadow) || !reduced) && !t.circuit.theme.urban && !p.jumpMs && edge.distance>(t.widths[edge.index] ?? 16)/2 && Math.hypot(p.vx,p.vy)>2;
-            this.groundDrawn = this.drawGround(t, camera, left, width);
-            if(meadow) this.horizonView=meadow.sky(width,camera.angle,layer(1.4));
-            const skyDrawn = Boolean(meadow) || this.drawSky(t, reduced ? 0 : camera.angle);
-            if(meadow && this.groundDrawn) {
+            const dusty=(Boolean(meadow) || !reduced) && !t.circuit.theme.urban && !p.jumpMs && offRoad(t,p,edge)>0 && Math.hypot(p.vx,p.vy)>2;
+            const tour=meadow?.tour;
+            if(tour) tourCamera(width,tour.camera);
+            else setCameraHeight(MEADOW_HEIGHT);
+            const kartHalf=meadow && tour ? meadow.kartHalf(playerScale(this.canvasWidth,this.canvasHeight,this.dpr,meadow.driverHeight)) : 2;
+            this.groundDrawn = this.drawGround(t, camera, left, width,kartHalf);
+            if(meadow && tour) {
+                meadow.paintTour(t,camera,edge.along,width,kartHalf,50*this.dpr/this.zoom);
+                this.horizonView={key:tour.folder,x:left,top:0,width,height:HORIZON};
+            } else if(meadow) this.horizonView=meadow.sky(width,camera.angle,layer(1.4));
+            const skyDrawn = Boolean(meadow) || this.drawSky(t, camera.angle);
+            if(!tour && meadow && this.groundDrawn) {
                 // Feather the panorama into this kit's ground haze.
-                const grass=meadow.grass;
-                layer(1.55).fillGradientStyle(grass,grass,grass,grass,0,0,1,1).fillRect(left,HORIZON-10,width,11);
+                const grass=meadow.grass,edgeLayer=layer(1.55);
+                meadow.fringe(edgeLayer,width,camera.angle);
+                edgeLayer.fillGradientStyle(grass,grass,grass,grass,0,0,1,1).fillRect(left,HORIZON-10,width,11);
             }
-            setCameraHeight(meadow ? MEADOW_HEIGHT : this.groundDrawn ? CAMERA_HEIGHT.shader : CAMERA_HEIGHT.graphics);
+            if(!tour) setCameraHeight(meadow ? MEADOW_HEIGHT : this.groundDrawn ? CAMERA_HEIGHT.shader : CAMERA_HEIGHT.graphics);
+            if(!t.circuit.shortcut) dropFall(this.textures);
+            const fall=waterfall(t,camera,this.zoom);
+            const curtain=fall && fallTexture(this.textures,reduced ? 0 : this.sceneTime);
+            if(fall && curtain) {
+                const at=placeFall(fall);
+                this.paint?.draw(curtain,at.x,at.y,at.width,0,fall.alpha,FAR-fall.depth+2,at.height);
+            }
             this.renderCost = draw3d(g,e,(id,x,y,size,rotation,depth) => {
                 const driver = id === 0 ? this.hero : this.rivals[id-1];
                 const k = e.karts[id];
                 if(meadow) {
                     if(driver && k) {
                         const yaw=id===0 ? chaseYaw(k,e.controls) : rotation;
-                        const pose=meadow.kart(k,driver.id,yaw,camera,playerScale(this.canvasWidth,this.canvasHeight,this.dpr,meadow.driverHeight),depth,Boolean(driver.impact),id===0 && dusty);
+                        const pose=meadow.kart(k,driver.id,yaw,camera,playerScale(this.canvasWidth,this.canvasHeight,this.dpr,meadow.driverHeight),depth,Boolean(driver.impact),id===0 && dusty,
+                            e.karts.filter(o=>o.finishMs!==null && o.finishMs<(k.finishMs ?? 0)).length<3);
                         if(pose) this.kartViews.push(driver.id+'_'+pose);
                     }
                     return;
                 }
+                if(id!==0) size=rivalSize(size,this.zoom);
                 const view = id === 0 && k ? (this.playerView = chaseView(k, e.controls, this.playerView)) : kartView(rotation);
                 this.reaction(driver,x,y-size*1.14,Math.min(58,size*.8),depth);
                 if(k) {
@@ -1128,7 +1393,7 @@ export class DerapageScene extends Phaser.Scene {
                 const art = driver && this.rearTextures.get(`${driver.id}-${driver.expression}`);
                 if (art) this.paint?.draw(art,x,y-size/2,size,rotation,1,depth);
             }, layer, (item,a,depth) => {
-                if(meadow) { this.decorViews.push(meadow.prop(item,a,depth)); return; }
+                if(meadow) { this.recordScenery(meadow.prop(item,a,depth)); return; }
                 if (decorReady && isDecor(item.kind)) {
                     // David's prop, its view chosen by the angle between the camera ray and the object (Z47), anchored at its foot.
                     const ray = Math.atan2(item.y - (p.y - Math.sin(camera.angle) * BEHIND), item.x - (p.x - Math.cos(camera.angle) * BEHIND));
@@ -1146,26 +1411,31 @@ export class DerapageScene extends Phaser.Scene {
                 const texture=this.sceneryTextures.get(item.kind);
                 if(texture) this.paint?.draw(texture,a.x,a.y-size/2,size,0,1,depth);
             }, (kind,x,y,size,depth) => {
-                if(!meadow) return this.drawnBonus(pickupPanel(kind,size),x,y-size/2,size,depth);
+                if(!meadow) {
+                    // Capped before it is placed, so a close capsule still stands on the road.
+                    const panel=pickupPanel(kind,size), drawn=bonusSize(panel,size,this.zoom);
+                    return this.drawnBonus(panel,x,y-drawn/2,drawn,depth);
+                }
                 this.bonusViews.push(meadow.pickup(kind,x,y,size,depth));
                 return true;
             }, !treesReady && !meadow ? undefined : (tree,kind,a,depth) => {
                 if(meadow) {
-                    this.treeViews.push(meadow.obstacle(tree,a,depth));
+                    this.recordScenery(meadow.obstacle(tree,a,depth));
                     return true;
                 }
                 // David's side view, facing the camera, about 3.5 kart heights tall (Z46).
                 const essence = treeEssence(t, tree, kind === 'fir' ? 'fir' : 'tree');
                 if (!essence) return false;
                 const height = treeHeight(tree) * a.scale;
-                this.drawnTree(treePanel(essence, height), a.x, a.y, height, 0, depth, false);
+                this.drawnTree(treePanel(essence, height*this.zoom), a.x, a.y, treeShown(height,this.zoom), 0, depth, false);
                 return true;
-            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette);
+            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette,Boolean(tour));
             if(meadow && this.groundDrawn) for(const pad of t.boosts) {
                 const q=projectPoint(pad,camera);
+                if(q && pad===t.boosts[0]) this.rampCenter={x:q.x,y:q.y};
                 if(q && q.y<=640 && q.x>=left && q.x<=left+width) this.rampViews.push('acceleration');
             }
-            meadow?.arch(t.finishLine,camera);
+            if(!tour) meadow?.arch(t.finishLine,camera);
             meadow?.speed(width,p);
             if(!reduced) for(const mark of this.traces) {
                 if(meadow) {
@@ -1179,6 +1449,15 @@ export class DerapageScene extends Phaser.Scene {
                     if(!q || q.y>640) continue;
                     g.fillStyle(0x1a2530,.6); g.fillEllipse(q.x,q.y,.22*q.scale,.6*q.scale);
                 }
+            }
+            // The six painted places of the start, flat on the road.
+            let grid:Phaser.GameObjects.Graphics|undefined;
+            for(let place=0;place<6;place++) {
+                const mark=gridMark(t,place).map(p=>projectPoint(p,camera));
+                const near=mark[1];
+                if(!near || near.scale<3 || !mark.every(p=>p!==null) || mark.every(p=>p.x<left) || mark.every(p=>p.x>360-left)) continue;
+                grid??=layer(1.55).lineStyle(2.2,0xffffff,.92);
+                grid.strokePoints(mark);
             }
             // David's boost ramps on the ground (Z48), under every standing sprite: each tile in four quarters along the
             // road, each quarter laid on its own projected stretch of ground, so the perspective holds (the far quarter
@@ -1326,13 +1605,11 @@ export class DerapageScene extends Phaser.Scene {
             line(left,right,3,t.circuit.theme.border);
             g.fillStyle(0xf7f3e3); g.fillCircle(left.x,left.y,3); g.fillCircle(right.x,right.y,3);
         }
-        for (const kart of e.karts) {
-            const q = gridSlot(t, kart.id), dx = Math.sin(q.angle)*3.3, dy = Math.cos(q.angle)*3.3;
-            const back = { x:q.x-1.3*dy, y:q.y-1.3*dx };
-            const a = project(back.x-dx,back.y+dy), b = project(back.x+dx,back.y-dy);
-            line(a,b,2,0xffffff);
-            line(a,project(back.x-dx+dy,back.y+dy+dx),2,0xffffff);
-            line(b,project(back.x+dx+dy,back.y-dy+dx),2,0xffffff);
+        // Six painted places, whatever the number of drivers.
+        for (let place = 0; place < 6; place++) {
+            const shape = gridMark(t, place).map(p => project(p.x,p.y));
+            if (shape.every(p => p.y < this.hudTop) || shape.every(p => p.y > 640) || shape.every(p => p.x < left) || shape.every(p => p.x > 360-left)) continue;
+            g.lineStyle(2,0xffffff); g.strokePoints(shape);
         }
         if(!reduced) for (const mark of this.traces) {
             const a = project(mark.x, mark.y);
@@ -1361,8 +1638,7 @@ export class DerapageScene extends Phaser.Scene {
                 }
             }
         }
-        const grassEdge=nearest(t,p);
-        if (!t.circuit.theme.urban && grassEdge.distance>required(t.widths[grassEdge.index])/2 && p.jumpMs<=0) {
+        if (!t.circuit.theme.urban && offRoad(t,p)>0 && p.jumpMs<=0) {
             for (let i=0;i<7;i++) {
                 const phase=((artTime/450+i/7)%1), side=i%2 ? 1 : -1;
                 const q=project(p.x-Math.cos(p.angle)*(2+phase*4)-Math.sin(p.angle)*side*phase*2,p.y-Math.sin(p.angle)*(2+phase*4)+Math.cos(p.angle)*side*phase*2);
@@ -1371,7 +1647,8 @@ export class DerapageScene extends Phaser.Scene {
         }
         for (const k of e.karts) {
             const a = project(k.x, k.y);
-            if (a.y < this.hudTop+30 || a.y > 614)
+            // The player always shows; the readouts leave the middle of the picture free.
+            if (k.id!==0 && (a.y < Math.min(this.hudTop+30,150) || a.y > 614))
                 continue;
             g.save();
             const height=k.jumpHeight ?? 0, size=scale/5;
@@ -1387,7 +1664,8 @@ export class DerapageScene extends Phaser.Scene {
                 for (const dx of [-5,0,5]) line(impact,{ x:impact.x+dx,y:impact.y-7 },2,0xffe5a0);
             }
             g.translateCanvas(a.x, a.y - (k.jumpHeight ?? 0) * scale);
-            const jumpScale=1+Math.min(.35,height/3*.35);
+            // A flying kart grows, up to twice its painted pixels on this screen.
+            const jumpScale=jumpGrowth(height,size*this.zoom);
             g.scaleCanvas(jumpScale,jumpScale);
             g.rotateCanvas(k.angle + (this.overviewMode ? 0 : angle));
             if (size!==1) g.scaleCanvas(size,size);
@@ -1440,8 +1718,8 @@ export class DerapageScene extends Phaser.Scene {
             }
         }
         else if(this.landscape) { g.fillRect(left, 0, width, this.hudTop); g.fillStyle(0x101827,.72); g.fillRect(box.x,this.hudTop,box.width,Math.max(0,box.height-this.hudTop)); }
-        else if(this.touchPlay && this.active3d) { g.fillStyle(0x101827,.55); g.fillRoundedRect(box.x+3*unit,3*unit,box.width-6*unit,box.height-6*unit,12*unit); }
-        else if(this.touchPlay) { g.fillStyle(0x101827,.72); g.fillRect(box.x,0,box.width,box.height); }
+        else if(this.touchPlay && this.render3d) { g.fillStyle(0x101827,.55); g.fillRoundedRect(box.x+3*unit,box.y+3*unit,box.width-6*unit,box.height-6*unit,12*unit); }
+        else if(this.touchPlay) { g.fillStyle(0x101827,.72); g.fillRect(box.x,box.y,box.width,box.height); }
         else g.fillRect(left, 0, width, this.hudTop);
         g.lineStyle((meadow ? 3 : 2)*unit, meadow ? 0xb9f9ff : 0x91c6ae);
         g.strokePoints(points, true);
@@ -1481,8 +1759,8 @@ export class DerapageScene extends Phaser.Scene {
             g.fillStyle(0x24324a); g.fillRoundedRect(bonus.x,bonus.y,bonus.width,bonus.height,10*unit);
             g.lineStyle(2*unit,0xffd166); g.strokeRoundedRect(bonus.x,bonus.y,bonus.width,bonus.height,10*unit);
             // David's icon, common to the five mascots; the mascot's emblem until the chunk arrives.
-            if (this.drawnBonus(icon, bonusX, 48*unit, 36*unit, 1001)) this.heldBonus = icon;
-            else { if (key) this.paint?.draw(key, bonusX, 48*unit, 36*unit, 0, 1, 1001); this.heldBonus = kind; }
+            if (this.drawnBonus(icon, bonusX, bonus.y+bonus.height/2, 36*unit, 1001)) this.heldBonus = icon;
+            else { if (key) this.paint?.draw(key, bonusX, bonus.y+bonus.height/2, 36*unit, 0, 1, 1001); this.heldBonus = kind; }
         }
         this.checker=null;
         if(this.overviewMode) {
@@ -1498,13 +1776,13 @@ export class DerapageScene extends Phaser.Scene {
         }
         }
         // Off the road, an arrow points back to the track, a little ahead, in both views.
-        const lost = nearest(t, p), lostOff = lost.distance - required(t.widths[lost.index]) / 2;
+        const lost = nearest(t, p), lostOff = offRoad(t, p, lost);
         this.guide = null;
         if (!this.overviewMode && lostOff > 3 && p.finishMs === null && p.jumpMs <= 0) {
-            const g = this.active3d ? this.hud3d ??= this.add.graphics().setDepth(1000) : required(this.graphics);
+            const g = this.render3d ? this.hud3d ??= this.add.graphics().setDepth(1000) : required(this.graphics);
             const target = at(t, lost.along + 6), world = Math.atan2(target.y - p.y, target.x - p.x);
-            const a = this.active3d ? world - (this.chase ?? p.angle) - Math.PI / 2 : world + angle, kartAt = project(p.x, p.y);
-            const c = this.active3d ? { x: 180, y: meadow ? Math.min(344,460-playerScale(this.canvasWidth,this.canvasHeight,this.dpr,meadow.driverHeight)*512/this.zoom) : 396 } : { x: kartAt.x + Math.cos(a) * 34, y: kartAt.y + Math.sin(a) * 34 };
+            const a = this.render3d ? world - (this.chase ?? p.angle) - Math.PI / 2 : world + angle, kartAt = project(p.x, p.y);
+            const c = this.render3d ? { x: 180, y: meadow ? Math.min(344,460-playerScale(this.canvasWidth,this.canvasHeight,this.dpr,meadow.driverHeight)*512/this.zoom) : 396 } : { x: kartAt.x + Math.cos(a) * 34, y: kartAt.y + Math.sin(a) * 34 };
             const point = (r: number, da: number) => ({ x: c.x + Math.cos(a + da) * r, y: c.y + Math.sin(a + da) * r });
             const shape = [point(22, 0), point(16, 2.3), point(7, 2.6), point(7, -2.6), point(16, -2.3)];
             g.fillStyle(0x101827, .85); g.fillCircle(c.x, c.y, 24);
@@ -1515,7 +1793,7 @@ export class DerapageScene extends Phaser.Scene {
         const s = e;
         const timing = s.timing;
         const delta = timing.lastLapDeltaMs;
-        const crossing = timing.lapTimesMs.length === 0 ? '' : `Écart ${delta === null ? '—' : `${delta < 0 ? '−' : '+'}${formatTime(Math.abs(delta))}`}`;
+        const crossing = timing.lapTimesMs.length === 0 ? '' : `Écart ${delta === null ? '—' : formatGap(delta)}`;
         const place=String(s.order.indexOf(0)+1), lap=String(Math.min(3,p.lap+1));
         const position=`PLACE ${place}/${String(KART_COUNT)} · TOUR ${lap}/3`;
         const notice=(p.noticeMs ?? 0)>0 ? 'Porte manquée +2,0 s' : p.finishMs!==null ? 'Arrivée !' : p.lap===2 ? 'Dernier tour !' : '';
@@ -1523,39 +1801,22 @@ export class DerapageScene extends Phaser.Scene {
         const cup=cupLabel ? `${cupLabel} · ${s.cup.order.map(id=>String(id+1)).join(' › ')}` : '';
         const announcement=`${position} · ${notice} · Bonus ${p.item ?? 'aucun'} ${this.newRecord ? 'Nouveau record !' : ''} ${e.status==='won' ? 'Victoire' : e.status==='lost' ? 'Défaite' : ''}`;
         if(this.live && this.live.textContent!==announcement) this.live.textContent=announcement;
+        const stock=p.specialLap===p.lap ? '0' : '1';
+        // The clocks and the cup stay readable in the pause of every view, the painted race or its fallbacks.
+        if(this.hud && (this.session.paused || e.status!=='playing')) {
+            const round=cupLabel ? portraitCupBadge(Math.min(4,s.cup.races+Number(e.status==='playing')),s.cup.scores[0] ?? 0,s.cup.order) : '';
+            const stats='Score '+String(s.score)+' · Élan '+stock+'/1';
+            const times='Meilleur tour '+formatTime(timing.bestLapMs)+' · Course '+formatTime(timing.raceMs);
+            for(const summary of this.summaries)
+                summary.textContent=[e.status==='playing' ? times : '',round,summary.parentElement?.id==='game-menu' ? '' : stats].filter(Boolean).join(e.status==='playing' ? '\n' : ' ·\n');
+        }
         if(meadow && this.hud) {
-            const hud=this.hud;
-            const stock=p.specialLap===p.lap ? '0' : '1';
-            const values=[place+(place==='1' ? 'er' : 'e'),'Tour '+lap+'/3',formatTime(timing.currentLapMs),
-                crossing,notice,this.newRecord ? 'Nouveau record !' : ''];
-            if(this.session.paused || e.status!=='playing') {
-                const round=cupLabel ? portraitCupBadge(Math.min(4,s.cup.races+Number(e.status==='playing')),s.cup.scores[0] ?? 0,s.cup.order) : '';
-                const stats='Score '+String(s.score)+' · Élan '+stock+'/1';
-                const times='Meilleur tour '+formatTime(timing.bestLapMs)+' · Course '+formatTime(timing.raceMs);
-                for(const summary of this.summaries)
-                    summary.textContent=[e.status==='playing' ? times : '',round,summary.parentElement?.id==='game-menu' ? '' : stats].filter(Boolean).join('\n');
-            }
-            if(!hud.classList.contains('meadow-hud')) {
-                this.hudContent='';
-                hud.className='meadow-hud';
-                hud.removeAttribute('style');
-                hud.replaceChildren(...values.map(()=>document.createElement('span')));
-                this.game.canvas.setAttribute('aria-label','Pistouille, vue arrière');
-            }
-            hud.style.visibility=this.session.paused || this.selecting || e.status!=='playing' ? 'hidden' : 'visible';
-            values.forEach((value,i)=>{
-                const span=hud.children[i] as HTMLSpanElement;
-                if(span.textContent!==value) span.textContent=value;
-                if(i===3) {
-                    if(value) span.dataset.lapDelta='true';
-                    else delete span.dataset.lapDelta;
-                    span.style.color=delta===null || delta<0 ? '#80efac' : '#ff9b9b';
-                }
-            });
+            this.paintCounters(e,crossing,notice);
             const item=document.querySelector<HTMLElement>('#derapage-bonus');
             if(item) {
                 item.dataset.count=p.item ? '1' : '0';
                 item.style.setProperty('--item',p.item ? 'var(--meadow-icone-'+p.item+')' : 'none');
+                for(const axis of ['l','h']) item.style.setProperty('--item-'+axis,p.item ? 'var(--meadow-icone-'+p.item+'-'+axis+')' : '1');
                 item.setAttribute('aria-label','Bonus '+(p.item ?? 'vide'));
             }
             document.querySelector('#derapage-drift')?.classList.toggle('unavailable',p.jumpMs>0 || Math.hypot(p.vx,p.vy)<=9);
@@ -1570,7 +1831,7 @@ export class DerapageScene extends Phaser.Scene {
             const portrait=this.touchPlay && !landscape;
             // CSS pixels: the canvas may hold several physical pixels per CSS pixel.
             const css=this.zoom/this.dpr, cssWidth=this.canvasWidth/this.dpr;
-            const size=this.hudTop*css;
+            const size=(this.hudTop-this.barHeight)*css;
             // Landscape: the HUD fills the canvas top band right of the race map and of the bonus icon.
             const bonus=this.bonusBox, hudLeft=landscape ? Math.ceil((bonus.x+bonus.width-this.left)*css)+8 : 0;
             // Portrait keeps the room of the bonus icon beside the map, so the text never moves when a bonus is picked up.
@@ -1587,7 +1848,7 @@ export class DerapageScene extends Phaser.Scene {
             const stock=`ÉLAN ${p.specialLap===p.lap ? '0' : '1'}/1`;
             const lines = [`TOUR ${formatTime(timing.currentLapMs)}`,`MEILLEUR ${formatTime(timing.bestLapMs)}`,crossing,
                 notice || record, compactCup,`${position} · ${stock}`,`COURSE ${formatTime(timing.raceMs)} · SCORE ${String(s.score)}`,both ? record : ''];
-            const layout=[this.canvasWidth,this.canvasHeight,this.touchPlay,Boolean(p.item),this.active3d,both].join('/');
+            const layout=[this.canvasWidth,this.canvasHeight,this.touchPlay,Boolean(p.item),this.render3d,both].join('/');
             // Portrait: the lap clock is in the top bar; best lap, race time, cup standing and lap delta stay in the band.
             if (portrait) {
                 lines[0]=''; lines[5]=grid && cupLabel ? cupOrder(s.cup.order) : ''; lines[6]=`COURSE ${formatTime(timing.raceMs)}`;
@@ -1598,9 +1859,9 @@ export class DerapageScene extends Phaser.Scene {
                 const resized=!this.hudContent.endsWith('|'+layout);
                 this.hudContent=content;
                 if(resized) {
-                    this.game.canvas.setAttribute('aria-label',`Pistouille : course de karts, vue ${this.active3d ? '3D' : 'de dessus'}`);
+                    this.game.canvas.setAttribute('aria-label',`Pistouille : course de karts, vue ${this.render3d ? '3D' : 'de dessus'}`);
                     hud.style.position='absolute';
-                    hud.style.top='0';
+                    hud.style.top=String(this.barHeight*css)+'px';
                     hud.style.bottom='auto';
                     hud.style.left=String(hudLeft)+'px';
                     hud.style.width=String(available)+'px'; hud.style.height=String(Math.floor(size))+'px';
@@ -1637,7 +1898,7 @@ export class DerapageScene extends Phaser.Scene {
             const unit=this.dpr/this.zoom;
             meadow.sprite('interface','joystick',left+62*unit,640-62*unit,96*unit,999,.5,.5).setAlpha(.72);
         }
-        if ((this.active3d || this.cameraFixed) && this.thumb) {
+        if ((this.render3d || this.cameraFixed) && this.thumb) {
             const rect = required(this.canvasRect), ratio = 640 / rect.height;
             const x = left + (this.thumb.x - rect.x) * ratio, y = (this.thumb.y - rect.y) * ratio;
             const stick=meadow ? this.hud3d ?? g : g;
@@ -1651,7 +1912,23 @@ export class DerapageScene extends Phaser.Scene {
             }
             stick.fillStyle(0x80efac, .9); const reach=Math.max(1,Math.hypot(this.thumb.dx,this.thumb.dy)/40); stick.fillCircle(x + this.thumb.dx / reach * ratio, y + this.thumb.dy / reach * ratio, 7);
         }
-        if (!this.active3d && this.cameraFixed && this.heading !== undefined) {
+        if(this.render3d && this.heading!==undefined) {
+            // The heading asked for, before any assistance, around the kart's body.
+            const a=this.heading-(this.chase ?? p.angle)-Math.PI/2,c=Math.cos(a),s=Math.sin(a);
+            // Both paintings and the drawn fallback stand on the projected ground.
+            const scale=meadow ? playerScale(this.canvasWidth,this.canvasHeight,this.dpr,meadow.driverHeight)/this.zoom : 0;
+            // The arrow itself keeps one size on the glass, whatever the format.
+            const unit=this.dpr/this.zoom;
+            const wide=scale ? 220*scale+8*unit : 36,tall=scale ? 233*scale+8*unit : 36;
+            const middle=HORIZON+HEIGHT*FOCAL/BEHIND-(scale ? 233*scale : 26);
+            const x=180+c*(wide+26*unit),y=middle+s*(tall+26*unit);
+            const arrow=this.hud3d ??= this.add.graphics().setDepth(1000);
+            for(const [thickness,color] of [[9,0x14281e],[4.5,0x80efac]] as const) {
+                arrow.lineStyle(thickness*unit,color); arrow.lineBetween(180+c*wide,middle+s*tall,x,y);
+                for(const side of [-1,1]) arrow.lineBetween(x,y,x-Math.cos(a+side*.6)*14*unit,y-Math.sin(a+side*.6)*14*unit);
+            }
+        }
+        if (!this.render3d && this.cameraFixed && this.heading !== undefined) {
             const q = project(p.x, p.y), a = this.heading;
             const x = q.x + Math.cos(a) * 42, y = q.y + Math.sin(a) * 42;
             g.lineStyle(3, 0x80efac); g.lineBetween(q.x + Math.cos(a) * 22, q.y + Math.sin(a) * 22, x, y);
@@ -1662,7 +1939,7 @@ export class DerapageScene extends Phaser.Scene {
         if(viewButton && viewButton.textContent!==viewLabel) viewButton.textContent=viewLabel;
         this.touchHud(s.order.indexOf(0) + 1, Math.min(3, p.lap + 1), formatTime(timing.currentLapMs), p.specialLap === p.lap ? 0 : 1, p.item != null);
         const indicator = document.querySelector<HTMLElement>('#derapage-steering');
-        if (indicator) { indicator.textContent = this.active3d || this.cameraFixed ? this.thumb ? `Direction ✓ ${String(Math.round(thumbIntensity(this.thumb)*100))} %` : 'Posez le pouce, puis pointez la direction' : `◀ ━ ${this.pointer.toFixed(2)} ━ ▶`; if (this.cadence.fallback) indicator.textContent = 'Vue de dessus : cadence 3D insuffisante'; indicator.setAttribute('aria-valuenow', String(this.pointer)); }
+        if (indicator) { indicator.textContent = this.render3d || this.cameraFixed ? this.thumb ? `Direction ✓ ${String(Math.round(thumbIntensity(this.thumb)*100))} %` : 'Posez le pouce, puis pointez la direction' : `◀ ━ ${this.pointer.toFixed(2)} ━ ▶`; if (this.cadence.fallback) indicator.textContent = 'Vue de dessus : cadence 3D insuffisante'; indicator.setAttribute('aria-valuenow', String(this.pointer)); }
         const status = document.querySelector('#status');
         const statusText=meadow ? 'Score '+String(s.score)+' · Élan '+(p.specialLap===p.lap ? '0' : '1')+'/1' : `Score : ${String(s.score)}${cup ? ` · ${cup}` : ''}`;
         if (status && status.textContent!==statusText) status.textContent=statusText;

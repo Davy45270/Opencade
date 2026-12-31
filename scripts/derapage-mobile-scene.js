@@ -3,6 +3,7 @@ import './ts-loader.js';
 import { registerHooks } from 'node:module';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { leadY } from '../src/games/derapage/kart-sprites.ts';
 import { graphicsFps } from './derapage-cadence-model.js';
 const graphicsProfile=JSON.parse(readFileSync(new URL('../tests/derapage-graphics-budget.json',import.meta.url),'utf8'));
 import { Script } from 'node:vm';
@@ -33,6 +34,10 @@ class Element extends EventTarget {
     after(sibling) { this.nextElementSibling = sibling; }
     setAttribute(k, v) { this.attrs[k] = String(v); } getAttribute(k) { return this.attrs[k] ?? null; } removeAttribute(k) { Reflect.deleteProperty(this.attrs, k); } setPointerCapture() {} remove() {} closest() { return null; }
     getBoundingClientRect() {
+        // The three race buttons, where style.css puts them on a 360 × 640 phone.
+        // Out of the way: the bench measures drawings at the usual scale, the pull back has its own test.
+        const button={'derapage-special':[1206,578,56],'derapage-bonus':[1146,578,56],'derapage-drift':[1266,546,88]}[this.id];
+        if(button) return { x:button[0],y:button[1],left:button[0],top:button[1],width:button[2],height:button[2] };
         const font=Number.parseFloat(this.style.fontSize);
         return { x:0,y:0,left:0,top:0,width:font ? this.textContent.length*font*.55 : 360,height:font ? font*1.1 : 640 };
     }
@@ -52,7 +57,7 @@ function emit(target, type, fields = {}) { const e = new Event(type, { cancelabl
 function tap(id) { const node = elements.get('#' + id); assert(node, id); emit(node, 'pointerdown', { pointerId: 1, pointerType: 'touch' }); emit(node, 'pointerup', { pointerId: 1 }); }
 export async function mount(game, id, verifyActors=true) {
     elements = new Map();
-    for (const name of ['game', 'touch-controls', 'touch-controls .left', 'play-area', 'pause', 'resume', 'restart', 'retry-level', 'replay-level', 'status']) elements.set('#' + name, new Element());
+    for (const name of ['game', 'touch-controls', 'touch-controls .left', 'play-area', 'pause', 'resume', 'restart', 'retry-level', 'replay-level', 'status', 'game-menu']) elements.set('#' + name, new Element());
     const doc = new Element(); doc.querySelector = selector => elements.get(selector) ?? null; doc.createElement = () => new Element(); doc.body = new Element();
     doc.querySelectorAll = () => [];
     globalThis.document = doc; globalThis.window = new Element(); globalThis.HTMLElement = Element; globalThis.window.matchMedia = () => ({ matches: false }); globalThis.location = { search: '?test=1' }; globalThis.matchMedia = () => Object.assign(new EventTarget(), { matches: false });
@@ -82,7 +87,23 @@ export async function mount(game, id, verifyActors=true) {
     };
     const g=newGraphics();
     const textures = new Set(), removedTextures = [], images = [];
-    scene.textures = { exists: key => textures.has(key), remove: key => { removedTextures.push(key); return textures.delete(key); } };
+    const originalKeys = new Map(), postrender = [];
+    const submit = () => { for (const callback of postrender.splice(0)) callback(); };
+    scene.textures = {
+        game: { events: { once(event, callback) { assert.equal(event, 'postrender'); postrender.push(callback); } } },
+        exists: key => textures.has(key),
+        renameTexture(from, to) {
+            assert(textures.delete(from));
+            assert(!textures.has(to));
+            textures.add(to);
+            originalKeys.set(to, from);
+        },
+        remove(key) {
+            assert(textures.delete(key));
+            removedTextures.push(originalKeys.get(key) ?? key);
+            originalKeys.delete(key);
+        },
+    };
     scene.make = { graphics: () => new Proxy({}, { get: (_, method) => (...args) => {
         if (method === 'generateTexture') textures.add(args[0]);
         if (scene.road) baked.push([method, ...args]);
@@ -123,8 +144,8 @@ export async function mount(game, id, verifyActors=true) {
     }
     let timestamp = 0;
     scene.update(0, 0);
-    const frame = (ms = 0) => { timestamp += ms; calls.length = 0; draws.length = 0; actors.length = 0; drawOffsets.length = 0; scene.update(timestamp, ms); };
-    const cleanup = () => { scene.road?.destroy(); scene.paint?.destroy(); scene.inputs.dispose(); inputs.dispose(); };
+    const frame = (ms = 0) => { timestamp += ms; calls.length = 0; draws.length = 0; actors.length = 0; drawOffsets.length = 0; scene.update(timestamp, ms); submit(); };
+    const cleanup = () => { scene.road?.destroy(); scene.paint?.destroy(); scene.inputs.dispose(); inputs.dispose(); submit(); };
     return { scene, session: scene.session, frame, draws, actors, drawOffsets, calls, baked, graphicsObjects, images, removedTextures, textures, cleanup, engine: scene.engine, hero: scene.hero };
 }
 
@@ -345,11 +366,14 @@ async function renderingChecks() {
         assert.equal(x,180);
         assert(Math.abs(y+rear.placements.setDisplaySize[1]/2-(212+7*220/6))<1e-6,'rear kart rests on projected ground');
         scene.view3d=false;
-        for(const [fixed,y] of [[false,466],[true,368]]) {
-            scene.cameraFixed=fixed; h.frame();
-            assert(h.calls.some(([op,x,cy])=>op==='translateCanvas' && x===180 && cy===y),
+        // Written out, not computed with leadY: up 460, sideways 330, down 200.
+        const start=engine.karts[0].angle;
+        for(const [fixed,heading,y] of [[false,start,466],[true,-Math.PI/2,460],[true,0,330],[true,Math.PI,330],[true,Math.PI/2,200]]) {
+            scene.cameraFixed=fixed; engine.karts[0].angle=heading; h.frame(0);
+            assert(h.calls.some(([op,x,cy])=>op==='translateCanvas' && x===180 && Math.abs(cy-y)<1e-6),
                 'centre du kart en caméra '+(fixed?'fixe':'tournante'));
         }
+        engine.karts[0].angle=start; h.frame(0);
         const rows=scene.hud.children;
         assert.equal(Number.parseFloat(rows[0].style.fontSize),24,'large current lap timer');
         assert.equal(Number.parseFloat(rows[1].style.fontSize),12,'best lap just below');
@@ -358,7 +382,7 @@ async function renderingChecks() {
         const nx=(line.b.x-line.a.x)/fw,ny=(line.b.y-line.a.y)/fw;
         const groundCells=h.calls.flatMap((call,i)=>{
             if(call[0]!=='fillPoints' || call[1].length!==4 || h.calls[i-1]?.[0]!=='fillStyle' || ![0xffffff,0x080b10].includes(h.calls[i-1][1])) return [];
-            const local=call[1].map(p=>{const x=(p.x-180)/5+kart.x-line.a.x,y=(p.y-368)/5+kart.y-line.a.y;return {u:x*nx+y*ny,v:-x*ny+y*nx};});
+            const local=call[1].map(p=>{const x=(p.x-180)/5+kart.x-line.a.x,y=(p.y-leadY(scene.engine.karts[0].angle))/5+kart.y-line.a.y;return {u:x*nx+y*ny,v:-x*ny+y*nx};});
             return local.every(p=>p.u>=-1e-8 && p.u<=fw+1e-8 && p.v>=-1-1e-8 && p.v<=1+1e-8) ? [local] : [];
         });
         assert.equal(groundCells.length,24,'two complete checker rows recorded from the real scene');
@@ -379,7 +403,7 @@ async function renderingChecks() {
         const t=engine.track;
         const { boostStrip }=await import('../src/engines/derapage/track.ts');
         const visibleBoosts=t.boosts.filter(b=>{
-            const points=boostStrip(t,b).corners.map(q=>({x:180+(q.x-kart.x)*5,y:368+(q.y-kart.y)*5}));
+            const points=boostStrip(t,b).corners.map(q=>({x:180+(q.x-kart.x)*5,y:leadY(scene.engine.karts[0].angle)+(q.y-kart.y)*5}));
             return Math.max(...points.map(p=>p.x))>=0 && Math.min(...points.map(p=>p.x))<=360 && Math.max(...points.map(p=>p.y))>=96 && Math.min(...points.map(p=>p.y))<=640;
         });
         const polygons=still.filter(c=>c?.[0]==='fillPoints').map(c=>c[1]);
@@ -387,7 +411,7 @@ async function renderingChecks() {
         assert.equal(polygons.length,visibleBoosts.length*3,'three chevrons per visible strip');
         for(const [j,b] of visibleBoosts.entries()) {
             const polygon=polygons[j*3],a=t.points[b.index],next=t.points[(b.index+1)%96],len=Math.hypot(next.x-a.x,next.y-a.y);
-            const lateral=polygon.map(q=>{const x=(q.x-180)/5+kart.x-a.x,y=(q.y-368)/5+kart.y-a.y;return (-x*(next.y-a.y)+y*(next.x-a.x))/len;});
+            const lateral=polygon.map(q=>{const x=(q.x-180)/5+kart.x-a.x,y=(q.y-leadY(scene.engine.karts[0].angle))/5+kart.y-a.y;return (-x*(next.y-a.y)+y*(next.x-a.x))/len;});
             assert(Math.abs(Math.max(...lateral)-Math.min(...lateral)-2*b.radius)<.2,'scene chevrons span pad');
         }
         assert.notDeepEqual(still,render(713),'scene time scrolls chevrons');
@@ -471,7 +495,7 @@ async function renderingChecks() {
         assert.equal(firstParticles.length,7,'seven grass particles');
         for(const [style,circle] of firstParticles) {
             assert(style[2]>0 && circle[0]==='fillCircle' && circle[3]>0,'visible grass particle');
-            const dx=(circle[1]-180)/5,dy=(circle[2]-368)/5;
+            const dx=(circle[1]-180)/5,dy=(circle[2]-leadY(scene.engine.karts[0].angle))/5;
             assert(dx*Math.cos(k.angle)+dy*Math.sin(k.angle)<-1.9,'particle behind kart');
         }
         assert.notDeepEqual(firstParticles,particles(413),'grass particle positions evolve with scene time');
@@ -502,7 +526,7 @@ if(!process.argv.includes('--harness-only') && !process.argv.includes('--measure
         h.scene.cameraFixed=false;
         hook.advance(1500);
         assert.equal(h.engine.status,'won');
-        for(const [width,height,touch] of [[360,596,true],[390,700,true],[752,390,true],[1280,680,false]]) {
+        for(const [width,height,touch] of [[360,640,true],[360,740,true],[390,844,true],[844,390,true],[1280,680,false]]) {
             Object.assign(h.scene.game.canvas,{width,height});
             h.scene.touchPlay=touch;
             h.scene.draw();
@@ -521,8 +545,8 @@ if(!process.argv.includes('--harness-only') && !process.argv.includes('--measure
                 assert(stacked<=parseFloat(hud.style.height)+1,`${width}×${height} : ${stacked} > ${hud.style.height}`);
                 for(const line of lines) assert(parseFloat(line.style.fontSize)>=14,`${width}×${height} : ${line.textContent} < 14 px`);
             }
-            if(width===752) {
-                // Landscape (844×390 screen less the 92 px control column): the HUD sits in the canvas top band, right
+            if(width===844) {
+                // Landscape: the HUD sits in the canvas top band, right
                 // of the race map and bonus icon; its three columns (style.css) fit the width and the band height.
                 const left=parseFloat(hud.style.left), band=parseFloat(hud.style.height);
                 assert(left>=154 && left+parseFloat(hud.style.width)<=width);
@@ -533,7 +557,7 @@ if(!process.argv.includes('--harness-only') && !process.argv.includes('--measure
                 for(const line of lines) assert(parseFloat(line.style.fontSize)>=14);
             }
         }
-        for(const [width,height,touch] of [[390,700,true],[752,390,true],[1280,680,false]]) {
+        for(const [width,height,touch] of [[390,844,true],[844,390,true],[1280,680,false]]) {
             Object.assign(h.scene.game.canvas,{width,height});
             h.scene.touchPlay=touch;
             for(let level=0;level<30;level++) {

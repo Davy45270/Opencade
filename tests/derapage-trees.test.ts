@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { TREE_SPRITES, ambiance, drawnTrees, treeEssence, treePanel, treeTop } from '../src/games/derapage/tree-sprites';
+import { TREE_SPRITES, ambiance, drawnTrees, treeEssence, treePanel, treeShown, treeTop } from '../src/games/derapage/tree-sprites';
 import { scenerySprites } from '../src/games/derapage/scenery';
 import { circuits } from '../src/engines/derapage/circuits';
 import { createTrack as buildTrack } from '../src/engines/derapage/track';
@@ -50,8 +50,11 @@ test('Z44 every drawn tree has a stable essence of its ambiance; firs stay firs;
     const ardennes = buildTrack(circuits.findIndex(c => c.name === 'La Côte des Ardennes'));
     expect(treeEssence(ardennes, { x: 1, y: 2 }, 'fir')).toBe('sapin');
     expect(new Set(drawnTrees(ardennes).map(tree => tree.essence))).toEqual(new Set(['sapin', 'feuillu']));
-    expect(treePanel('palmier', 80)).toBe('palmier_side');
-    expect(treePanel('palmier', 79)).toBe('palmier_side_far');
+    // Screen pixels: the 64 px reduction is never enlarged more than twice.
+    expect(treePanel('palmier', 129)).toBe('palmier_side');
+    expect(treePanel('palmier', 128)).toBe('palmier_side_far');
+    for (const zoom of [1.8, 3.956, 4.4]) expect(treeShown(500, zoom) * zoom / 160).toBeLessThanOrEqual(2 + 1e-9);
+    expect(treeShown(40, 3.956)).toBe(40);
     expect(treePanel('palmier', 30)).toBe('palmier_side_far');
     expect(treeTop('sapin')).toBe('sapin_top');
     expect(treeTop('bambou')).toBeNull();

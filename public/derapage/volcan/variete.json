@@ -1,0 +1,292 @@
+{
+ "frames": {
+  "palmier": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 306,
+    "h": 294
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 306,
+    "h": 294
+   },
+   "sourceSize": {
+    "w": 306,
+    "h": 294
+   }
+  },
+  "fumerolle": {
+   "frame": {
+    "x": 312,
+    "y": 2,
+    "w": 271,
+    "h": 290
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 271,
+    "h": 290
+   },
+   "sourceSize": {
+    "w": 271,
+    "h": 290
+   }
+  },
+  "dragon": {
+   "frame": {
+    "x": 587,
+    "y": 2,
+    "w": 307,
+    "h": 281
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 307,
+    "h": 281
+   },
+   "sourceSize": {
+    "w": 307,
+    "h": 281
+   }
+  },
+  "cristaux": {
+   "frame": {
+    "x": 898,
+    "y": 2,
+    "w": 251,
+    "h": 247
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 251,
+    "h": 247
+   },
+   "sourceSize": {
+    "w": 251,
+    "h": 247
+   }
+  },
+  "torche": {
+   "frame": {
+    "x": 1153,
+    "y": 2,
+    "w": 122,
+    "h": 238
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 122,
+    "h": 238
+   },
+   "sourceSize": {
+    "w": 122,
+    "h": 238
+   }
+  },
+  "toucans1": {
+   "frame": {
+    "x": 1279,
+    "y": 2,
+    "w": 262,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 237
+   }
+  },
+  "toucans2": {
+   "frame": {
+    "x": 1545,
+    "y": 2,
+    "w": 262,
+    "h": 237
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 237
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 237
+   }
+  },
+  "orgues": {
+   "frame": {
+    "x": 2,
+    "y": 300,
+    "w": 254,
+    "h": 226
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 254,
+    "h": 226
+   },
+   "sourceSize": {
+    "w": 254,
+    "h": 226
+   }
+  },
+  "salamandres1": {
+   "frame": {
+    "x": 260,
+    "y": 300,
+    "w": 262,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 220
+   }
+  },
+  "salamandres2": {
+   "frame": {
+    "x": 526,
+    "y": 300,
+    "w": 262,
+    "h": 220
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 220
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 220
+   }
+  },
+  "soufre": {
+   "frame": {
+    "x": 792,
+    "y": 300,
+    "w": 192,
+    "h": 159
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 159
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 159
+   }
+  },
+  "bromelias": {
+   "frame": {
+    "x": 988,
+    "y": 300,
+    "w": 178,
+    "h": 138
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 178,
+    "h": 138
+   },
+   "sourceSize": {
+    "w": 178,
+    "h": 138
+   }
+  },
+  "mur": {
+   "frame": {
+    "x": 1170,
+    "y": 300,
+    "w": 246,
+    "h": 113
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 246,
+    "h": 113
+   },
+   "sourceSize": {
+    "w": 246,
+    "h": 113
+   }
+  },
+  "braises": {
+   "frame": {
+    "x": 1420,
+    "y": 300,
+    "w": 170,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 96
+   }
+  }
+ },
+ "meta": {
+  "image": "variete.webp",
+  "size": {
+   "w": 1809,
+   "h": 528
+  },
+  "scale": "1"
+ }
+}

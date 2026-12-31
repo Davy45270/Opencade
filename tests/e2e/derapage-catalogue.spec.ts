@@ -15,13 +15,13 @@ for (const [code, level, from, to] of [['K01',17,67,73],['K02',19,19,21],['K03',
         await page.goto('/?test=1#/derapage');
         await expect.poll(()=>page.evaluate(()=>Boolean(window.__DERAPAGE_TEST__))).toBe(true);
         await page.locator('#resume').tap();
-        await page.evaluate(level=>{const h=window.__DERAPAGE_TEST__;h?.loadLevel(level,28);h?.advance(0);},level);
+        await page.evaluate(level=>{const h=window.requireDerapage();h.loadLevel(level,28);h.advance(0);},level);
         await page.waitForFunction(() => {
-            const s=window.__DERAPAGE_TEST__?.read(),canvas=document.querySelector('#game canvas'),hud=document.querySelector<HTMLElement>('[data-derapage-hud]');
-            if(!canvas || !hud || s?.status!=='playing' || s.karts.length!==5) return false;
+            const s=window.requireDerapage().read(),canvas=document.querySelector('#game canvas'),hud=document.querySelector<HTMLElement>('[data-derapage-hud]');
+            if(!canvas || !hud || s.status!=='playing' || s.karts.length!==5) return false;
             const box=canvas.getBoundingClientRect(),bounds=hud.getBoundingClientRect(),scale=box.height/640;
             const timer=document.querySelector('#hud .center .hud-value');if(!timer) return false;
-            return bounds.top>=box.top && bounds.bottom<=box.top+96*scale && bounds.right<=box.right && Number.parseFloat(getComputedStyle(timer).fontSize)>=22*scale && box.top<=64 && hud.textContent.includes("MEILLEUR") && hud.textContent.includes("COURSE");
+            return bounds.top>=box.top && bounds.bottom<=box.top+window.requireDerapage().bounds().forward.y*scale+.5 && bounds.right<=box.right && Number.parseFloat(getComputedStyle(timer).fontSize)>=22 && box.top<=64 && hud.textContent.includes("MEILLEUR") && hud.textContent.includes("COURSE");
         });
         await page.screenshot({path:`test-results/screenshots/catalogue-${code}-depart.png`});
         const box=await page.locator('#game canvas').boundingBox();
@@ -32,8 +32,8 @@ for (const [code, level, from, to] of [['K01',17,67,73],['K02',19,19,21],['K03',
         await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
         try {
             for(let sample=0;sample<240;sample++) {
-                const state=await page.evaluate(()=>window.__DERAPAGE_TEST__?.read());
-                if(!state?.karts[0]) throw new Error('Kart absent');
+                const state=await page.evaluate(()=>window.requireDerapage().read());
+                if(!state.karts[0]) throw new Error('Kart absent');
                 const k=state.karts[0],t=state.track,n=nearest(t,k);
                 expect(state.status).toBe('playing');
                 expect(state.controls.mode).toBe('joystick');
@@ -47,7 +47,7 @@ for (const [code, level, from, to] of [['K01',17,67,73],['K02',19,19,21],['K03',
                 if(!target) throw new Error('Cible absente');
                 const angle=Math.atan2(target.y-k.y,target.x-k.x);
                 await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+Math.cos(angle)*48,y:y+Math.sin(angle)*48,id:1}]});
-                await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(300));
+                await page.evaluate(()=>{ window.requireDerapage().advance(300); });
                 elapsed+=300;
             }
         } finally {
@@ -55,7 +55,7 @@ for (const [code, level, from, to] of [['K01',17,67,73],['K02',19,19,21],['K03',
         }
         expect(reached,'le doigt atteint la mécanique après plusieurs secondes').toBe(true);
         await page.waitForFunction(([from,to]) => {
-            const s=window.__DERAPAGE_TEST__?.read(),k=s?.karts[0];if(!s || !k) return false;
+            const s=window.requireDerapage().read(),k=s.karts[0];if(!k) return false;
             let best=Infinity,index=-1;
             for(let i=0;i<s.track.points.length;i++) {
                 const a=s.track.points[i],b=s.track.points[(i+1)%96];if(!a || !b) return false;const dx=b.x-a.x,dy=b.y-a.y;
@@ -65,7 +65,7 @@ for (const [code, level, from, to] of [['K01',17,67,73],['K02',19,19,21],['K03',
             return s.status==='playing' && s.frames>=180 && from!==undefined && to!==undefined && index>=from && index<=to;
         },[from,to]);
         // The volcano overview shows the separated lava fields and collapsed bridge together.
-        if(code==='K03') await page.evaluate(()=>window.__DERAPAGE_TEST__?.overview(true));
+        if(code==='K03') await page.evaluate(()=>{ window.requireDerapage().overview(true); });
         await page.screenshot({path:`test-results/screenshots/catalogue-${code}-mecanique.png`});
         // The shared fixture also requires zero page errors and zero console errors.
     });

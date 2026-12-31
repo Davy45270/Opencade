@@ -1,3 +1,5 @@
+import { LEAD_BOTTOM, LEAD_TOP } from './kart-sprites';
+import { retireTexture } from './retire-texture';
 import { CITY_KERB, fallbackScenery, harbours } from './landscape';
 import { materials, surface, type Materials } from './terrain';
 import { groundOf, type Ground } from './horizon-sprites';
@@ -116,13 +118,13 @@ export function roadBounds(t: Track, padding = 32): { left: number; top: number;
 export interface PlayView { left: number; top: number; scale: number }
 /**
  * World padding of the static road layer: its own (80 textured, 32 procedural), or more when the play area reaches
- * farther from the camera. The camera sits on the player at (180, 368), or at (180, 466) turning with the kart, when it
+ * farther from the camera. The camera sits on the player at (180, 200 to 460), or at (180, 466) turning with the kart, when it
  * can show the farthest corner in any direction. Both cases are covered, so switching the camera reuses the layer.
  * Outside the layer only the flat ground colour is drawn, which read as an empty band on the wide desktop view.
  */
 export function layerPadding(view: PlayView, textured: boolean): number {
     const across = 180 - view.left;
-    const fixed = Math.max(across, 368 - view.top, 640 - 368), turning = Math.hypot(across, Math.max(466 - view.top, 640 - 466));
+    const fixed = Math.max(across, LEAD_BOTTOM - view.top, 640 - LEAD_TOP), turning = Math.hypot(across, Math.max(466 - view.top, 640 - 466));
     return Math.max(textured ? 80 : 32, Math.ceil(Math.max(fixed, turning) / view.scale) + 1);
 }
 /** The static road layer at the top-view scale 5, world (left, top) at the origin: ground texture,
@@ -222,7 +224,7 @@ export class RoadLayer {
         this.image?.destroy();
         this.image = undefined;
         this.track = undefined;
-        if (this.scene.textures.exists(this.key)) this.scene.textures.remove(this.key);
+        retireTexture(this.scene.textures,this.key);
     }
 }
 

@@ -20,38 +20,38 @@ async function toggle(page: Page): Promise<void> {
 }
 test('Y05 choix de vue persistant après rechargement',async({page})=>{
     await open(page,'&repli=0');
-    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({active:'3d',preferred:'3d'});
+    expect(await page.evaluate(()=>window.requireDerapage().view())).toMatchObject({active:'3d',preferred:'3d'});
     for(const choice of ['top','3d']) {
         await toggle(page);
-        await page.waitForFunction(view=>window.__DERAPAGE_TEST__?.view().active===view,choice);
+        await page.waitForFunction(view=>window.requireDerapage().view().active===view,choice);
         await page.reload(); await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
-        expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({preferred:choice,active:choice});
+        expect(await page.evaluate(()=>window.requireDerapage().view())).toMatchObject({preferred:choice,active:choice});
         await page.locator('#resume').click();
     }
 });
 test('Y09 repli automatique : vue de dessus signalée, choix 3D conservé, nouveau choix relance la 3D',async({page})=>{
     await open(page,'&repli=0');
     // Without the automatic fallback, three seconds at 10 frames per second never leave the 3D view.
-    await page.evaluate(()=>window.__DERAPAGE_TEST__?.cadence(Array.from({length:60},()=>100)));
-    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({active:'3d',preferred:'3d',fallback:false});
+    await page.evaluate(()=>{ window.requireDerapage().cadence(Array.from({length:60},()=>100)); });
+    expect(await page.evaluate(()=>window.requireDerapage().view())).toMatchObject({active:'3d',preferred:'3d',fallback:false});
     await page.goto('/?test=1#/derapage'); await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
     await page.locator('#resume').click();
-    await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().preferred==='3d');
+    await page.waitForFunction(()=>window.requireDerapage().view().preferred==='3d');
     // Two seconds of window then three seconds under 30 frames per second: the automatic fallback.
-    await page.evaluate(()=>window.__DERAPAGE_TEST__?.cadence(Array.from({length:60},()=>100)));
-    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({active:'top',preferred:'3d',fallback:true});
+    await page.evaluate(()=>{ window.requireDerapage().cadence(Array.from({length:60},()=>100)); });
+    expect(await page.evaluate(()=>window.requireDerapage().view())).toMatchObject({active:'top',preferred:'3d',fallback:true});
     const mobile=await mobilePlay(page);
     if(mobile) await page.locator('#pause').click();
     await expect(page.locator('#derapage-view')).toHaveText('Vue : dessus · repli automatique');
     if(mobile) await page.locator('#pause').click();
     await page.reload(); await page.waitForFunction(()=>Boolean(window.__DERAPAGE_TEST__));
-    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({preferred:'3d',fallback:false});
+    expect(await page.evaluate(()=>window.requireDerapage().view())).toMatchObject({preferred:'3d',fallback:false});
     await page.locator('#resume').click();
-    await page.evaluate(()=>window.__DERAPAGE_TEST__?.cadence(Array.from({length:60},()=>100)));
-    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({active:'top',fallback:true});
+    await page.evaluate(()=>{ window.requireDerapage().cadence(Array.from({length:60},()=>100)); });
+    expect(await page.evaluate(()=>window.requireDerapage().view())).toMatchObject({active:'top',fallback:true});
     // A new choice ends the fallback and asks for the 3D view again.
     await toggle(page);
-    expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.view())).toMatchObject({active:'3d',preferred:'3d',fallback:false});
+    expect(await page.evaluate(()=>window.requireDerapage().view())).toMatchObject({active:'3d',preferred:'3d',fallback:false});
 });
 test('Y06 cadence mobile bridée ou repli automatique',async({page},info)=>{
     test.skip(info.project.name!=='mobile-chromium');
@@ -59,7 +59,7 @@ test('Y06 cadence mobile bridée ou repli automatique',async({page},info)=>{
     const cdp=await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
     try {
-        await page.evaluate(()=>window.__DERAPAGE_TEST__?.startMeasure());
+        await page.evaluate(()=>{ window.requireDerapage().startMeasure(); });
         const measured=await page.evaluate(()=>new Promise<{fps:number;elapsed:number}>(resolve=>{
             const stamps:number[]=[];
             const sample=(time:number):void=>{
@@ -72,14 +72,14 @@ test('Y06 cadence mobile bridée ou repli automatique',async({page},info)=>{
             requestAnimationFrame(sample);
         }));
         await page.waitForFunction(()=>{
-            const view=window.__DERAPAGE_TEST__?.view();
-            return view && (view.fallback || view.elapsed>=5000);
+            const view=window.requireDerapage().view();
+            return (view.fallback || view.elapsed>=5000);
         },undefined,{timeout:60_000});
-        const view=await page.evaluate(()=>window.__DERAPAGE_TEST__?.view());
+        const view=await page.evaluate(()=>window.requireDerapage().view());
         expect(view).toBeDefined();
-        expect(measured.fps>=30 || (view?.fallback && view.active==='top')).toBe(true);
-        expect(view?.preferred).toBe('3d');
-        const report=await page.evaluate(()=>window.__DERAPAGE_TEST__?.stopMeasure());
+        expect(measured.fps>=30 || (view.fallback && view.active==='top')).toBe(true);
+        expect(view.preferred).toBe('3d');
+        const report=await page.evaluate(()=>window.requireDerapage().stopMeasure());
         await info.attach('cadence-3d',{body:JSON.stringify({view,report,presentations:measured},null,2),contentType:'application/json'});
     } finally { await cdp.send('Emulation.setCPUThrottlingRate',{rate:1}); await cdp.detach(); }
 });
@@ -89,31 +89,31 @@ test('Y07 arrivée pilotée et panneau commun aux deux vues',async({page})=>{
     await open(page,'&repli=0');
     const results=[];
     for(const view of ['3d','top']) {
-        await page.evaluate(()=>window.__DERAPAGE_TEST__?.scenario('finish'));
+        await page.evaluate(()=>{ window.requireDerapage().scenario('finish'); });
         if(view==='top') await toggle(page);
         const box=await page.locator('#game canvas').boundingBox();
         if(!box) throw new Error('Canevas absent');
         const cdp=await page.context().newCDPSession(page);
         const x=box.x+box.width*.5,y=box.y+box.height*.75,radius=50;
-        const initial=await page.evaluate(()=>window.__DERAPAGE_TEST__?.read().karts[0]?.angle);
+        const initial=await page.evaluate(()=>window.requireDerapage().read().karts[0]?.angle);
         if(initial===undefined) throw new Error('Pilote absent');
         const worldHeading=initial+1.45;
         try {
             await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
             for(let frame=0;frame<180;frame++) {
                 // One round trip per frame, returning only what steers: the full snapshot made slow machines time out.
-                const state=await page.evaluate(()=>{ const hook=window.__DERAPAGE_TEST__; return hook && { status:hook.read().status, heading:hook.view().heading }; });
-                if(!state || state.status!=='playing') break;
+                const state=await page.evaluate(()=>{ const hook=window.requireDerapage(); return { status:hook.read().status, heading:hook.view().heading }; });
+                if(state.status!=='playing') break;
                 const angle=state.heading;
                 const heading=view==='3d' ? worldHeading-angle-Math.PI/2 : worldHeading;
                 await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+Math.cos(heading)*radius,y:y+Math.sin(heading)*radius,id:1}]});
-                await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(1000/60));
+                await page.evaluate(()=>{ window.requireDerapage().advance(1000/60); });
             }
         } finally {
             await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
             await cdp.detach();
         }
-        await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.read().status!=='playing');
+        await page.waitForFunction(()=>window.requireDerapage().read().status!=='playing');
         await expect(page.locator('#result-title')).toBeVisible();
         await expect(page.locator('#result-scores')).toContainText('Temps total');
         await expect(page.locator('#result-scores')).toContainText('Meilleur tour');
@@ -142,14 +142,14 @@ test('Y07 arrivée pilotée et panneau commun aux deux vues',async({page})=>{
 });
 test('Y08 captures perspective et HUD réservé',async({page},info)=>{
     await open(page);
-    await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(0));
+    await page.evaluate(()=>{ window.requireDerapage().advance(0); });
     for(const [level,name] of [[0,'derapage-3d-play'],[29,'derapage-3d-level30']] as const) {
-        await page.evaluate(level=>{window.__DERAPAGE_TEST__?.loadLevel(level,28);window.__DERAPAGE_TEST__?.advance(0);},level);
-        await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().active==='3d');
-        await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().loading===false);
-        const bounds=await page.evaluate(()=>window.__DERAPAGE_TEST__?.bounds());
+        await page.evaluate(level=>{window.requireDerapage().loadLevel(level,28);window.requireDerapage().advance(0);},level);
+        await page.waitForFunction(()=>window.requireDerapage().view().active==='3d');
+        await page.waitForFunction(()=>!window.requireDerapage().view().loading);
+        const bounds=await page.evaluate(()=>window.requireDerapage().bounds());
         expect(bounds).toBeDefined();
-        expect((bounds?.hud.y ?? 0)+(bounds?.hud.height ?? 0)).toBeLessThanOrEqual(96);
+        expect(bounds.hud.y+bounds.hud.height).toBeLessThanOrEqual(96);
         await expect(page.locator('.meadow-hud span').nth(2)).toHaveText('00:00.00');
         await page.locator('#pause').click();
         await expect(page.locator('.meadow-summary:visible')).toContainText('Meilleur tour');
@@ -160,22 +160,22 @@ test('Y08 captures perspective et HUD réservé',async({page},info)=>{
 test('commandes 3D mobiles : pouce vers le haut conserve le cap',async({page},info)=>{
     test.skip(info.project.name!=='mobile-chromium');
     await open(page);
-    await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(0));
+    await page.evaluate(()=>{ window.requireDerapage().advance(0); });
     const box=await page.locator('#game canvas').boundingBox(); if(!box) throw new Error('Canevas absent');
     const cdp=await page.context().newCDPSession(page);
     const x=box.x+box.width*.75,y=box.y+box.height*.65;
-    const angle=await page.evaluate(()=>window.__DERAPAGE_TEST__?.read().karts[0]?.angle);
+    const angle=await page.evaluate(()=>window.requireDerapage().read().karts[0]?.angle);
     expect(angle).toBeDefined();
     try {
         await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
-        expect(await page.evaluate(()=>window.__DERAPAGE_TEST__?.read().fingerInput.thumb)).toMatchObject({dx:0,dy:0});
+        expect(await page.evaluate(()=>window.requireDerapage().read().fingerInput.thumb)).toMatchObject({dx:0,dy:0});
         for(const [dx,dy,offset] of [[0,-40,0],[40,0,Math.PI/2],[4,0,null]] as const) {
             await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx,y:y+dy,id:1}]});
-            await page.evaluate(()=>window.__DERAPAGE_TEST__?.advance(0));
-            const controls=await page.evaluate(()=>window.__DERAPAGE_TEST__?.read().controls);
-            expect(controls?.mode).toBe('joystick');
-            if(offset===null) expect(controls?.heading).toBeUndefined();
-            else expect(controls?.heading).toBeCloseTo((angle ?? 0)+offset,10);
+            await page.evaluate(()=>{ window.requireDerapage().advance(0); });
+            const controls=await page.evaluate(()=>window.requireDerapage().read().controls);
+            expect(controls.mode).toBe('joystick');
+            if(offset===null) expect(controls.heading).toBeUndefined();
+            else expect(controls.heading).toBeCloseTo((angle ?? 0)+offset,10);
         }
     } finally { await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); await cdp.detach(); }
 });
@@ -184,15 +184,15 @@ test('Z42 en poursuite 3D, le kart du joueur montre ses vues ¾ arrière en vira
     await open(page);
     // La Côte des Ardennes: a road under 16 units, so the player opens the grid and no rival is ahead of him.
     // On wide roads he starts third and runs into the pack during the straight, which is a contact, not a turn.
-    await page.evaluate(()=>{ window.__DERAPAGE_TEST__?.loadLevel(16,28); window.__DERAPAGE_TEST__?.advance(0); });
-    await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().active==='3d');
-    await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().loading===false);
+    await page.evaluate(()=>{ window.requireDerapage().loadLevel(16,28); window.requireDerapage().advance(0); });
+    await page.waitForFunction(()=>window.requireDerapage().view().active==='3d');
+    await page.waitForFunction(()=>!window.requireDerapage().view().loading);
     // The drawn karts arrive in their own chunk: wait until the player's kart is a drawing.
-    await page.waitForFunction(()=>{ const s=window.__DERAPAGE_TEST__?.read(); return Boolean(s?.kartViews.some(key=>key.startsWith(`${String(s.drivers[0])}_`))); });
+    await page.waitForFunction(()=>{ const s=window.requireDerapage().read(); return s.kartViews.some(key=>key.startsWith(`${String(s.drivers[0])}_`)); });
     // Frames stepped one by one in the page; the player's drawn view is read after each one.
     const drive=async(frames:number): Promise<string[]>=>page.evaluate(frames=>{
-        const h=window.__DERAPAGE_TEST__, views: string[]=[];
-        for(let frame=0;frame<frames;frame++) { h?.advance(1000/60); const s=h?.read(); views.push(s?.kartViews.find(key=>key.startsWith(`${String(s.drivers[0])}_`))?.split('_')[1] ?? '?'); }
+        const h=window.requireDerapage(), views: string[]=[];
+        for(let frame=0;frame<frames;frame++) { h.advance(1000/60); const s=h.read(); views.push(s.kartViews.find(key=>key.startsWith(`${String(s.drivers[0])}_`))?.split('_')[1] ?? '?'); }
         return views;
     },frames);
     // Out of the starting pack, at racing speed: straight ahead for 2.5 s.

@@ -3984,8 +3984,8 @@ de la hauteur. Le joystick apparaît sous le doigt. Dérapage mesure 88 px,
 Bonus et Élan 56 px chacun, bordure comprise. La pause mesure 44 px.
 
 Le changement de course libère les textures précédentes et bloque les entrées
-et le chronomètre jusqu’à la première image. Le délai maximal est de cinq
-secondes. Les pages vérifiées de la course visitée restent en cache si le
+et le chronomètre jusqu’à la première image. Il s’arrête après cinq
+secondes sans donnée reçue, et au plus tard après une minute. Les pages vérifiées de la course visitée restent en cache si le
 stockage est disponible. Hors connexion, une page manquante ou corrompue
 déclenche le rendu de secours sans requête réseau. Une suspension conserve
 la pause. Les images peintes ne font pas partie du précache initial.
@@ -4070,7 +4070,7 @@ zone morte circulaire de 10 px CSS incluse. Relâcher conserve le cap courant.
 La convergence utilise l’erreur angulaire ×5, bornée à 3,2 rad/s, sans
 rotation instantanée ni dépendance à la vitesse de départ. Anneau au contact,
 point au pouce et flèche du cap demandé autour du kart rendent le geste visible.
-Le kart est centré à y=368 en caméra fixe (y=466 en caméra tournante).
+Vue de dessus à caméra fixe, le kart se place selon son cap pour montrer la route devant lui : y=460 vers le haut, 330 de côté, 200 vers le bas (y=466 en caméra tournante).
 Dans ☰, « Caméra : fixe / tournante » conserve l’ancien braquage relatif
 (zone morte 6 px, saturation à 40 px) et sa caméra tournante.
 Sur dix circuits, trois tours chacun, `node scripts/measure-derapage-thumb.js`
@@ -4097,10 +4097,10 @@ Il repart arrêté un sommet avant la porte, sans crédit ni annulation
 des pénalités. Ce retour attend la fin
 des sauts et du contournement du pont. Les entrées `mode`, `heading`, `assist`
 sont conservées dans les rejeux ; le moteur reste en coordonnées monde.
-Au doigt seulement, les boutons Dérapage 88×88 et Bonus 56×56 restent hors du
-canevas avec Élan : dans une bande de 92 px en bas en portrait, dans une colonne
-de 92 px à droite en paysage, où le canevas prend toute la hauteur et le HUD sa
-bande haute. Au clavier, Espace/Maj déclenche le dérapage et X/Ctrl le bonus.
+Au doigt seulement, les boutons Dérapage 88×88, Bonus 56×56 et Élan sont posés
+sur l’image, en bas à droite. En portrait vu de dessus, les trois boutons
+sont sur la rangée du bas, de gauche à droite Bonus, Élan et Dérapage. La course occupe tout l’écran, en portrait
+comme en paysage, dans les deux vues ; le HUD garde sa bande haute. Au clavier, Espace/Maj déclenche le dérapage et X/Ctrl le bonus.
 Souris et Inclinaison restent des options du braquage relatif ;
 le refus ou l’absence du capteur reste silencieux. Pause, Prêt, menus,
 progression, sauvegarde, écran allumé et vibrations life/won/lost passent
@@ -4108,7 +4108,7 @@ par les services communs. Sons synthétisés engine/drift/boost/impact/grass, tr
 Les surfaces du catalogue et les bandes de piste en perspective peuvent être dessinées par rectangles ou par polygones pleins fermés d’aire non nulle. Les couleurs et les zones couvertes restent identiques.
 La scène utilise des Graphics pour le circuit et les karts, un HUD HTML
 et une mini-carte dans la bande réservée y=0…96 ; la zone utile est
-(0,96,360,544), le kart vers y=368 par défaut. Aucun contrôle ni HUD dans
+(0,96,360,544), le kart entre y=200 et y=460 selon son cap. Aucun contrôle ni HUD dans
 l’aire devant le kart. En portrait tactile, tout texte du HUD mesure au
 moins 14 px, entier, à gauche de la carte (deux colonnes si la bande est basse). La barre tactile
 de 52 px réunit place, temps du tour, numéro du tour et pause. À 390 × 844,

@@ -1,29 +1,63 @@
+import { airGrowth } from './kart-sprites';
 import type { Palette } from './meadow-atlas';
 import { hazardClip, paintedPole, paintSurface, railSections } from './track-art';
 import { harbours } from './landscape';
 import { surfaceIndex } from './surface';
 export { surfaceIndex, roadColor } from './surface';
-import { meadowScenery, scenerySprites, type Scenery } from './scenery';
+import { bankSites, groundCover, treeline, propId, meadowScenery, scenerySprites, type Scenery } from './scenery';
 import type Phaser from 'phaser';
-import type { Engine } from '../../engines/derapage/engine';
-import { nearest, wrap, type Track, onBoost, kartFootprint, onShortcut, boostStrip, type Vec } from '../../engines/derapage/track';
+import { gridSlot, type Engine } from '../../engines/derapage/engine';
+import { offRoad, at, nearest, wrap, type Track, onBoost, kartFootprint, onShortcut, boostStrip, type Vec } from '../../engines/derapage/track';
 import { clipNear } from './ground3d';
 export const HORIZON = 212;
 export const FAR = 180;
 export const BAND = 4;
 export const COLUMN = 12;
-export const FOCAL = 220;
+export let FOCAL = 220;
 /**
  * Camera height. Over the shader ground the camera rises so the kart stands near the bottom of the view (y ≈ 597) and
  * the road ahead fills it; the Graphics ground (fallback without WebGL) keeps its original framing and sample budget.
  */
 export const CAMERA_HEIGHT = { graphics: 7, shader: 10.5 } as const;
-let HEIGHT: number = CAMERA_HEIGHT.graphics;
+export let HEIGHT: number = CAMERA_HEIGHT.graphics;
 /** Chooses the framing of the frame being drawn; every projection of that frame follows it. */
-export function setCameraHeight(height: number): void { HEIGHT = height; }
+export function setCameraHeight(height:number,focal=220,behind=6):void {
+    HEIGHT=height;
+    FOCAL=focal;
+    BEHIND=behind;
+}
+// Keep the wheel contact at 78%. On a straight, 15.512 units from the
+// centre project to 40.3% of the portrait width on either side.
+export function tourCamera(width:number,lens?:{focal:number;portrait:number;behind:number}):number {
+    const behind=width<640 && lens ? lens.behind : 10;
+    const focal=Math.min(lens?.focal ?? 238,width*(lens?.portrait ?? .26));
+    const height=(640*.78-HORIZON)*behind/focal;
+    setCameraHeight(height,focal,behind);
+    return height;
+}
 /** The camera stands this far behind the player's kart. */
-export const BEHIND = 6;
+export let BEHIND = 6;
 export interface Camera extends Vec { angle: number }
+/** One painted place of the starting grid, open to the front: four points on the road. */
+export function gridMark(t:Track,place:number):Vec[] {
+    const q=gridSlot(t,place), dx=Math.sin(q.angle)*3.3, dy=Math.cos(q.angle)*3.3;
+    const back={x:q.x-1.3*dy,y:q.y-1.3*dx};
+    return [{x:back.x-dx+dy,y:back.y+dy+dx},{x:back.x-dx,y:back.y+dy},{x:back.x+dx,y:back.y-dy},{x:back.x+dx+dy,y:back.y-dy+dx}];
+}
+/** The water curtain hiding the shortcut, across the middle of the narrow road: its two feet, seen from behind. */
+export function waterfall(t:Track,camera:Camera,zoom=4.37) {
+    // Nearer than this its picture would take more than two screen pixels per painted one.
+    const near=Math.max(10.1,2.32*zoom);
+    const route=t.circuit.shortcut, a=route && t.points[route.from], b=route && t.points[route.to];
+    if(!route || !a || !b) return null;
+    const angle=Math.atan2(b.y-a.y,b.x-a.x), half=route.width/2+2.5, x=(a.x+b.x)/2, y=(a.y+b.y)/2;
+    const left=projectPoint({x:x+Math.sin(angle)*half,y:y-Math.cos(angle)*half},camera);
+    const right=projectPoint({x:x-Math.sin(angle)*half,y:y+Math.cos(angle)*half},camera);
+    const middle=projectPoint({x,y},camera);
+    // Gone before its picture would take two screen pixels per painted one. Seen edge-on or from too far, there is nothing to hide.
+    if(!left || !right || !middle || middle.depth>110 || middle.depth<=near || Math.abs(right.x-left.x)<4) return null;
+    return { left, right, middle, depth:middle.depth, height:11, alpha:Math.min(1,Math.max(0,(middle.depth-near)/5)) };
+}
 export function groundDistance(y: number): number { return Math.min(FAR, HEIGHT * FOCAL / Math.max(1, y-HORIZON)); }
 export function projectPoint(point: Vec, camera: Camera): { x: number; y: number; scale: number; depth: number } | null {
     const dx=point.x-camera.x, dy=point.y-camera.y;
@@ -35,6 +69,144 @@ function projectAtDepth(dx:number,dy:number,angle:number,depth:number) {
     const scale=FOCAL/depth;
     return { x:180+(-dx*Math.sin(angle)+dy*Math.cos(angle))*scale, y:HORIZON+HEIGHT*scale, scale, depth };
 }
+// Fraction of each atlas rectangle below full opacity, rounded up.
+// Budget in 640-high view coordinates (1170 physical rows on a phone).
+const cutouts:Record<string,number>={
+    cypres:.4,cerisier:.45,saule:.41,reverbere:.73,villa:.25,globes:.68,glacier:.42,
+    palmier:.68,fumerolle:.42,cristaux:.41,projecteurs:.64,bambous:.48,pin:.47,rocher:.45,
+    peuplier:.4,pommier:.45,meule:.45,cactus:.54,buisson:.72,arche:.51,
+    maison:.26,kiosque:.36,garage:.27,topiaire:.38,bouleau:.52,erable:.49,souche:.42,
+    epicea:.61,meleze:.65,pic:.4,sapin:.51,chalet:.26,igloo:.34,
+};
+// Crop the same projection on rotation. Resolve overlaps in the central
+// field first, so a tree beyond the crop cannot displace a visible one.
+export const centreHalf=320*390/844;
+const fullWidth=640*844/390;
+function foliageCost(o:Scenery,scale:number):number {
+    if(o.kind==='sign') return (2*o.radius*scale)**2*.21;
+    // Obstacle coverage uses the WebGL discard pass, without alpha blending.
+    if(o.obstacle) return 0;
+    if(!o.paint) return 10*12*scale*scale*.51;
+    const {name,unit,design}=o.paint;
+    const h=unit*design.hauteur*design.size[1]/design.utile[1];
+    const w=h*design.size[0]/design.size[1];
+    const fraction=design.type==='monument' ? .53 : design.type==='tribune' ? .3 : cutouts[name] ?? .65;
+    return w*h*fraction*scale*scale;
+}
+// Keep nearby collision cues. Elsewhere omit oversized side panels
+// as a whole instead of reducing their height in close-up.
+function tooClose(o:Scenery,lateral:number,depth:number,outer:boolean):boolean {
+    if(o.middle || o.fenceLine || o.patch || o.kind==='sign' || lateral<=11) return false;
+    const w=o.obstacle?.width ?? o.radius*2;
+    const h=o.paint ? o.paint.unit*o.paint.design.hauteur : o.canopy?.height ?? 11;
+    const limit=o.paint?.name==='cerisier' ? 1.65 : o.paint?.name==='reverbere' ? 1.55 : outer ? 2.24 : 3.65;
+    return depth<Math.min(Math.sqrt(w*h)*limit,lateral*2);
+}
+type ProjectedPoint=ReturnType<typeof projectAtDepth>;
+
+// Fade the whole painting before it crosses the racing line or another kart.
+// The contact shadow stays in the ground pass at the measured trunk width.
+function obstacleOpacity(o:NonNullable<Scenery['obstacle']>,a:ProjectedPoint,
+    ahead:readonly ProjectedPoint[],rivals:readonly ProjectedPoint[],signs:readonly ProjectedPoint[]):number {
+    const left=a.x-o.origin*o.width*a.scale,right=left+o.width*a.scale;
+    let clear=1;
+    const protect=(b:ProjectedPoint,half:number,margin:number)=>{
+        const gap=Math.max(left-b.x,b.x-right)-half;
+        clear=Math.min(clear,Math.max(0,gap/margin,(a.depth-b.depth)/2));
+    };
+    for(const p of ahead) protect(p,2.4*p.scale,18);
+    for(const p of rivals) protect(p,Math.min(45,2*p.scale),24);
+    for(const p of signs) protect(p,2*p.scale,12);
+    // Keep the trunk lighter still while it overlaps the driver. Start
+    // restoring it before the wider crown has completely cleared the kart.
+    const gap=Math.abs(a.x-180)-o.foot*a.scale/2-85;
+    const free=Math.min(1,Math.max(0,gap/85,a.depth-BEHIND));
+    const minimum=.12+.12*free*free*(3-2*free);
+    protect({x:180,y:499.2,depth:BEHIND,scale:1},105,40);
+    return minimum+(1-minimum)*clear*clear*(3-2*clear);
+}
+
+// Select from the current pose only. A frame may span several simulation steps.
+// Pick whole groups in world space. Prefer the foreground of each outer
+// third, keeping room for the second group, the road and the other karts.
+function frameBanks(t:Track,camera:Camera,banks:readonly Scenery[],crowded:boolean,
+    ahead:readonly ProjectedPoint[],actors:readonly {screen:ReturnType<typeof projectPoint>}[]):Scenery[] {
+    const c=Math.cos(camera.angle),s=Math.sin(camera.angle);
+    const width=fullWidth;
+    const selected:Scenery[]=[];
+    const middle:Scenery[]=[];
+    function bank() {
+        const groups:({site:Scenery;score:number}|undefined)[]=[];
+        const alternatives=new Map<number,Scenery>();
+        const ranked=new Map<string,{site:Scenery;score:number}>();
+        return {groups,alternatives,ranked};
+    }
+    const left=bank(),right=bank();
+    for(const site of banks) {
+        const dx=site.x-camera.x,dy=site.y-camera.y,d=dx*c+dy*s+BEHIND;
+        if(d<9 || d>110 || !site.paint) continue;
+        const lateral=dy*c-dx*s,side=lateral<0 ? -1 : 1;
+        const {groups,alternatives,ranked}=side<0 ? left : right;
+        const edge=Math.abs(lateral)*FOCAL*2/(d*width);
+        if(edge<.21 || edge>1.06) continue;
+        const {design,unit,name}=site.paint;
+        const h=unit*design.hauteur*FOCAL/d*design.size[1]/design.utile[1];
+        const w=h*design.size[0]/design.size[1];
+        const x=180+side*edge*width/2;
+        const half=w*.52;
+        if(Math.abs(x-180)-half<centreHalf) continue;
+        const alpha=foliageCost(site,FOCAL/d);
+        if(d>=27 && h*design.utile[1]/design.size[1]>=37 && h<=110 && alpha<2600 && edge<.99) {
+            // Stagger the pairs across the bank and in depth.
+            const slot=Math.max(0,Math.min(11,Math.floor((edge-.22)*15.5)));
+            const target=crowded ? 40 : slot%3===0 ? 43 : slot%3===1 ? 65 : 50;
+            const centre=.25+(slot+(slot%2 ? -.19 : .19))/15.5;
+            // Mix tall, medium and low silhouettes within each cluster.
+            const preferred=slot%5===0 ? 2.7 : slot%2 ? 5.8 : 4.4;
+            const variety=crowded || design.hauteur===preferred ? 0 : 19;
+            const value=Math.abs(h-target)+Math.abs(edge-centre)*360+alpha/35+variety;
+            const current=groups[slot];
+            if(!current || value<current.score) {
+                if(current && current.site!==site) alternatives.set(slot,current.site);
+                groups[slot]={site,score:value};
+            } else if(current.site!==site && !alternatives.has(slot)) alternatives.set(slot,site);
+        }
+        if(d>92 || edge<.35 || name==='projecteurs') continue;
+        if(Math.abs(x-180)-half<width*.15 || Math.abs(x-180)>width/2+w*.2) continue;
+        if(ahead.some(b=>d<=b.depth && Math.abs(x-b.x)<half+10*b.scale)) continue;
+        if(actors.some(({screen:b})=>b && d<=b.depth && b.depth<FAR &&
+            Math.abs(x-b.x)<half+2*b.scale)) continue;
+        const street=name==='kiosque' || name==='maison' || name==='villa' || name==='glacier';
+        if(alpha>9900 || h<60) continue;
+        const desert=name==='cactus' || name==='buisson' || name==='arche';
+        const excess=Math.max(0,alpha-(crowded ? 1800 : desert ? 3000 : street ? 4200 : 4500));
+        // Leave the right-hand controls and the inset map clear.
+        const controls=side>0 ? Math.max(0,edge+2*half/width-.78) : 0;
+        const value=Math.abs(edge-.67)*25+controls*40+Math.abs(alpha-(street ? 3100 : 5300))/650+
+            Math.max(0,alpha-6800)/120+Math.max(0,112-h)*.55+d*.33;
+        const fallback=excess+Math.max(0,74-h)*100+Math.max(0,d-65)*100;
+        const rank=fallback+(crowded ? alpha/100+Math.abs(edge-.65)*28+Math.max(0,82-h) : value);
+        if(rank<(ranked.get(name)?.score ?? Infinity)) ranked.set(name,{site,score:rank});
+    }
+    for(const {groups,alternatives,ranked} of [left,right]) {
+        let best,score=Infinity;
+        for(const [name,v] of ranked) {
+            const repeated=selected[0]?.paint?.name===name;
+            if(repeated && name==='kiosque') continue;
+            const rank=v.score+(repeated ? 23 : 0);
+            if(rank<score) { best=v.site;score=rank; }
+        }
+        if(best) selected.push(best);
+        for(const [slot,group] of groups.entries()) {
+            if(!group) continue;
+            if(group.site!==best) middle.push({...group.site,bed:false,middle:'group'});
+            const other=alternatives.get(slot);
+            if(other && other!==best && other!==group.site) middle.push({...other,bed:false,middle:'gap'});
+        }
+    }
+    return [...selected,...middle];
+}
+
 /** Ground polygon on screen, cut at the near plane, with no far limit (the ground shader draws to the horizon). */
 export function groundPolygon(points: Vec[], camera: Camera): Vec[] | null {
     const c=Math.cos(camera.angle), s=Math.sin(camera.angle);
@@ -79,7 +251,7 @@ export class Cadence {
         this.fallback=this.automatic && this.low>=3000;
     }
 }
-export interface RenderCost { lines: number; samples: number; segmentChecks: number; boostChecks: number; sprites: number }
+export interface RenderCost { lines: number; samples: number; segmentChecks: number; boostChecks: number; sprites: number; sites?:number }
 export function frameReport(intervals:number[]) {
     const ordered=intervals.slice().sort((a,b)=>a-b);
     const percentile=(q:number)=>ordered[Math.ceil(q*ordered.length)-1] ?? 0;
@@ -92,13 +264,16 @@ export function smoothRace(intervals: number[]): boolean {
         sorted.reduce((a,b)=>a+b,0)/sorted.length<=1000/59.5 && (sorted[Math.floor(sorted.length*.95)] ?? Infinity)<=18;
 }
 
+const GLANCE=.35;
 export function chaseAngle(t: Track, p:Camera & {vx:number;vy:number}, previous:number, ms:number):number {
-    const n=nearest(t,p), off=n.distance-(t.widths[n.index] ?? 16)/2;
-    const recovery=Math.min(1,Math.max(0,off/5));
+    const n=nearest(t,p), recovery=Math.min(1,offRoad(t,p,n)/5);
     const lead=Math.min(.16,Math.hypot(p.vx,p.vy)*.005);
     const tangent=Math.atan2(-n.nx,n.ny);
     const target=p.angle+wrap(tangent-p.angle)*lead;
-    const desired=target+wrap(Math.atan2(n.y-p.y,n.x-p.x)-target)*recovery;
+    // Glance towards the road but stay behind the kart: any further, it would
+    // seem to drive backwards. The guide arrow already points to the way back.
+    const wanted=target+wrap(Math.atan2(n.y-p.y,n.x-p.x)-target)*recovery;
+    const desired=p.angle+Math.max(-GLANCE,Math.min(GLANCE,wrap(wanted-p.angle)));
     const limit=Math.min(50,ms)*.006;
     return previous+Math.max(-limit,Math.min(limit,wrap(desired-previous)*(1-Math.exp(-ms/85))));
 }
@@ -106,10 +281,10 @@ export function chaseAngle(t: Track, p:Camera & {vx:number;vy:number}, previous:
 interface Run { x:number; y:number; width:number; height:number; color:number; next?:Run; linked?:boolean }
 const runs:Run[]=[], colors:number[]=[];
 let above:Run[]=[], row:Run[]=[];
-export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engine['snapshot']>, kart: (id: number, x: number, y: number, size: number, rotation: number, depth: number) => void, layer?: (depth: number) => Phaser.GameObjects.Graphics, scenery?: (item: Scenery, screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => void, pickup?: (kind: 'crate' | 'puddle', x: number, y: number, size: number, depth: number) => boolean, tree?: (item: Vec & { radius: number }, kind: 'engine' | 'tree' | 'fir', screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => boolean, skyDrawn = false, boostGround = 0x64edbd, width = 360, heading = e.karts[0]?.angle, top = 96, groundDrawn = false, meadow = false, palette?:Palette): RenderCost {
+export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engine['snapshot']>, kart: (id: number, x: number, y: number, size: number, rotation: number, depth: number) => void, layer?: (depth: number) => Phaser.GameObjects.Graphics, scenery?: (item: Scenery, screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => void, pickup?: (kind: 'crate' | 'puddle', x: number, y: number, size: number, depth: number) => boolean, tree?: (item: Vec & Pick<Scenery,'radius'|'obstacle'|'paint'>, kind: 'engine' | 'tree' | 'fir', screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => boolean, skyDrawn = false, boostGround = 0x64edbd, width = 360, heading = e.karts[0]?.angle, top = 96, groundDrawn = false, meadow = false, palette?:Palette,tour=false): RenderCost {
     const g=graphics;
     const p=e.karts[0];
-    const cost={lines:0,samples:0,segmentChecks:0,boostChecks:0,sprites:0};
+    const cost={lines:0,samples:0,segmentChecks:0,boostChecks:0,sprites:0,sites:0};
     if (!p) return cost;
     const camera={x:p.x,y:p.y,angle:heading ?? p.angle};
     const t=e.track, theme=t.circuit.theme, c=Math.cos(camera.angle), s=Math.sin(camera.angle);
@@ -252,6 +427,12 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
         const a=ends[0],b=ends[1];
         if(!a || !b || Math.max(a.x,b.x)<left || Math.min(a.x,b.x)>right || Math.min(a.y,b.y)>640) continue;
         const color=p.slalomMissed?.[i]===p.lap ? 0xe64049 : p.slalomPassed?.[i]===p.lap ? 0x49e087 : i%2 ? 0x3285e8 : 0xe64049;
+        if(tour) {
+            if(p.slalomPassed?.[i]===p.lap) {
+                gateMark(layer?.(183) ?? g,(a.x+b.x)/2,(a.y+b.y-7*(a.scale+b.scale))/2,p.slalomMissed?.[i]===p.lap,true);
+            }
+            continue;
+        }
         if(meadow) {
             const direction=Math.sign(b.x-a.x);
             paintedPole(g,a,color,direction);
@@ -275,24 +456,158 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
         g.fillStyle(colour,.18); g.fillPoints(ring,true);
         g.lineStyle(1.5,colour,.85); g.strokePoints(ring,true);
     }
-    const sprites=[...((meadow || (scenery && !theme.kart)) ? [] : t.trees).map(tree=>({...tree,kind:'tree' as const})),...(scenery ? (meadow ? meadowScenery(t) : scenerySprites(t)).map(item=>({...item,art:item.kind,kind:'scenery' as const})) : []),...e.karts.map(k=>({...k,kind:'kart' as const})),...e.crates.filter(c=>c.cooldown===0).map(c=>({...c,kind:'crate' as const})),...e.puddles.map(c=>({...c,kind:'puddle' as const}))]
-        .map(item=>({item,screen:projectPoint(item,camera)})).filter(v=>v.screen!==null).sort((a,b)=>(b.screen?.depth ?? 0)-(a.screen?.depth ?? 0));
-    const capsules=meadow ? sprites.filter(v=>v.item.kind==='crate') : [];
+    // Project before copying or sorting. On narrow views most scenery
+    // lies outside the frustum, including the opposite bank of the lap.
+    // Streamed pictures can overhang the contact disc on either side.
+    // The asymmetric sled extends almost five radii from its pivot.
+    const pictureReach=tour ? (t.slalom.length ? 5 : 2) : 0;
+    const props=tour ? meadowScenery(t).filter(o=>o.obstacle || o.kind==='sign') : scenery ? (meadow ? meadowScenery(t) : scenerySprites(t)) : [];
+    const actors=[...((meadow || (scenery && !theme.kart)) ? [] : t.trees).map(tree=>({...tree,kind:'tree' as const})),...e.karts.map(k=>({...k,kind:'kart' as const})),...e.crates.filter(c=>c.cooldown===0).map(c=>({...c,kind:'crate' as const})),...e.puddles.map(c=>({...c,kind:'puddle' as const}))]
+        .map(item=>({item,screen:projectPoint(item,camera)}));
+    const capsules=meadow ? actors.filter(v=>v.item.kind==='crate') : [];
+    const visible=[];
+
+    const extent=meadow ? Math.max(width,fullWidth) : width;
+    // Protect the next bend even when the heading lags behind the kart.
+    const along=meadow ? nearest(t,camera).along : 0;
+    const ahead=[];
+    for(let distance=4;meadow && distance<=36;distance+=4) {
+        const point=projectPoint(at(t,along+distance),camera);
+        if(point) ahead.push(point);
+    }
+    const signs=props.flatMap(o=>{
+        const point=o.kind==='sign' && projectPoint(o,camera);
+        return point ? [point] : [];
+    });
+    const rivals=actors.flatMap(({item,screen})=>item.kind==='kart' && item.id!==0 && screen && screen.depth<42 ? [screen] : []);
+    const banks=!tour && meadow && scenery ? bankSites(t,camera,c,s,fullWidth/(2*FOCAL),BEHIND) : [];
+    cost.sites=banks.length;
+    const candidates=[...props];
+    if(!tour && meadow && scenery) for(const cell of groundCover(t)) {
+        const d=(cell.x-camera.x)*c+(cell.y-camera.y)*s+BEHIND;
+        if(d>-100 && d<FAR+100) candidates.push(...cell.members);
+    }
+    // Leave room for large central panels when picking the outer banks.
+    let largeProp=false;
+    for(const pass of [candidates,banks]) {
+        if(!pass.length) continue;
+        const batch=pass===banks ? frameBanks(t,camera,banks,largeProp,ahead,actors) : candidates;
+        for(let o of batch) {
+            const dx=o.x-camera.x,dy=o.y-camera.y,d=dx*c+dy*s+BEHIND;
+            if(d<2 || d>FAR) continue;
+            const radius=o.obstacle ? Math.max(pictureReach*o.radius,o.obstacle.width*Math.max(o.obstacle.origin,1-o.obstacle.origin)) : o.kind==='tree' || o.kind==='fir' ? 7.5 : o.radius;
+            if(Math.abs(dy*c-dx*s)>extent*d/(2*FOCAL)+radius) continue;
+            const screen=projectAtDepth(dx,dy,camera.angle,d);
+            if(o.obstacle) {
+                const opacity=obstacleOpacity(o.obstacle,screen,ahead,rivals,signs);
+                if(opacity<1) o={...o,obstacle:{...o.obstacle,opacity}};
+            }
+            // A prop hidden by a capsule must not use a visible slot.
+            if(meadow && !o.obstacle && !o.bed && o.kind!=='sign') {
+                const half=radius*screen.scale;
+                const height=(o.paint ? o.paint.unit*o.paint.design.hauteur : 5+radius)*screen.scale;
+                if(capsules.some(({screen:b})=>b && d<=b.depth &&
+                    Math.abs(screen.x-b.x)<=half+2*b.scale && screen.y-Math.max(height,3*half)<=b.y)) continue;
+            }
+            if(meadow && !o.bed && !o.middle && Math.abs(screen.x-180)<=centreHalf+radius*screen.scale) {
+                const lateral=Math.abs(screen.x-180)/screen.scale;
+                if(!tour && !o.obstacle && tooClose(o,lateral,d,false)) continue;
+                const area=foliageCost(o,screen.scale);
+                if(area>8500) largeProp=true;
+            }
+            visible.push({item:{...o,art:o.kind,kind:'scenery' as const},screen,source:o});
+        }
+    }
+    if(!tour && meadow && scenery) {
+        // Beyond the road mesh the row scrolls with the viewing direction.
+        const row=treeline(t);
+        const span=row.reduce((sum,o)=>sum+o.radius,0);
+        const step=FOCAL*Math.PI/Math.round(Math.PI*FAR/span);
+        const start=180-camera.angle*FOCAL;
+        for(let i=Math.floor((180-extent/2-start)/step);i<=(180+extent/2-start)/step+1;i++) {
+            const o=row[(i%row.length+row.length)%row.length];
+            if(!o) continue;
+            const x=start+i*step;
+            const outer=Math.abs(x-180)>centreHalf+step;
+            const depth=outer ? FAR-42*(.5+.5*Math.sin(i*2.35)) : FAR;
+            const screen={x,y:HORIZON+HEIGHT*FOCAL/depth,depth,scale:FOCAL/depth};
+            visible.push({item:{...o,art:o.kind,kind:'scenery' as const},screen,source:o});
+        }
+        type Projected={screen:ReturnType<typeof projectAtDepth>;source:Scenery};
+        const central=({screen,source:o}:Projected)=>{
+            const radius=o.obstacle ? o.obstacle.width*Math.max(o.obstacle.origin,1-o.obstacle.origin) : o.kind==='tree' || o.kind==='fir' ? 7.5 : o.radius;
+            return Math.abs(screen.x-180)<=centreHalf+radius*screen.scale;
+        };
+        const priority=(v:Projected)=>v.source.obstacle ? 0 : v.source.bed || v.source.kind==='sign' ? 1 :
+            v.source.middle ? 2 : central(v) ? 3 : 4;
+        visible.sort((a,b)=>priority(a)-priority(b) || (a.source.middle && b.source.middle ?
+            foliageCost(a.source,a.screen.scale)-foliageCost(b.source,b.screen.scale) : a.screen.depth-b.screen.depth));
+        const rows:{x:number;half:number;id:string}[]=[];
+        // Reserve five silhouettes per bank before filling distant gaps.
+        const counts:[number,number]=[0,0];
+        let remaining=38800;
+        let kept=0;
+        for(const v of visible) {
+            const o=v.source,{depth,x,scale}=v.screen;
+            if(o.obstacle || o.bed) {
+                remaining-=foliageCost(o,scale);
+                rows.push({x,half:(o.obstacle ? o.obstacle.foot/2 : o.radius)*scale,id:propId(o)});
+                visible[kept++]=v;
+                continue;
+            }
+            const outer=!central(v);
+            const cost=foliageCost(o,scale);
+            const side=x<180 ? 0 : 1;
+            const needed=o.middle && counts[side]<5;
+
+            if(o.middle==='gap' && !needed) continue;
+            if(!needed && o.kind!=='sign' && cost>remaining) continue;
+            if(outer && !needed && o.kind!=='sign' && cost>2600) continue;
+            if(o.patch && depth>55) continue;
+            const lateral=Math.abs(x-180)/scale;
+            if(o.fenceLine && depth>85) continue;
+            if(tooClose(o,lateral,depth,outer)) continue;
+            if(o.grove && !needed) {
+                const half=o.radius*scale;
+                const id=propId(o);
+                if(depth>18 && rows.some(r=>{
+                    const spacing=outer ? (id===r.id ? .8 : .24) : id===r.id ? 1.35 : depth===FAR ? .73 : .49;
+                    return Math.abs(x-r.x)<(r.half+half)*spacing;
+                })) continue;
+                rows.push({x,half,id});
+            }
+            if(o.middle) counts[side]++;
+            remaining-=cost;
+            visible[kept++]=v;
+        }
+        visible.length=kept;
+    }
+    const sprites=[...visible,...actors].sort((a,b)=>(b.screen?.depth ?? 0)-(a.screen?.depth ?? 0));
     for(const {item,screen:a} of sprites) {
         if(!a) continue;
         // Cull by the largest crown (six times the maximum trunk radius).
         const drawnTree=tree && (item.kind==='tree' || (item.kind==='scenery' && (item.art==='tree' || item.art==='fir')));
-        const half=drawnTree ? 7.5*a.scale : item.kind==='kart' ? Math.min(90,4*a.scale)/2 : (item.kind==='tree' || item.kind==='scenery') ? item.radius*a.scale : 1.5*a.scale;
-        const height=drawnTree ? 15*a.scale : item.kind==='kart' ? Math.min(90,4*a.scale) : (item.kind==='tree' || item.kind==='scenery') ? (5+item.radius)*a.scale : item.kind==='crate' ? 3*a.scale : a.scale;
-        if(a.x+half<left || a.x-half>right || a.y<top || a.y-height>640) continue;
-        // Only non-colliding props can disappear in front of a pickup.
-        if(item.kind==='scenery' && (item.art!=='tree' || theme.urban) && capsules.some(({screen:b})=>b && a.depth<=b.depth &&
-            Math.abs(a.x-b.x)<=half+2*b.scale && a.y-Math.max(height,3*half)<=b.y)) continue;
+        const half=item.kind==='scenery' && item.obstacle ? Math.max(pictureReach*item.radius,item.obstacle.width*Math.max(item.obstacle.origin,1-item.obstacle.origin))*a.scale : drawnTree ? 7.5*a.scale : item.kind==='kart' ? Math.min(90,4*a.scale)/2 : (item.kind==='tree' || item.kind==='scenery') ? item.radius*a.scale : 1.5*a.scale;
+        const paint=item.kind==='scenery' ? item.paint : undefined;
+        const height=paint ? paint.unit*paint.design.hauteur*a.scale : drawnTree ? 15*a.scale : item.kind==='kart' ? Math.min(90,4*a.scale) : (item.kind==='tree' || item.kind==='scenery') ? (5+item.radius)*a.scale : item.kind==='crate' ? 3*a.scale : a.scale;
+        if(a.x+half<left || a.x-half>right || a.y<top || a.y-height>640 && !(item.kind==='scenery' && item.obstacle)) continue;
+        // Wide facades never cross the player's depth, even off road.
+        if(paint && a.depth<=BEHIND && paint.design.type==='silhouette' && item.kind==='scenery' && !item.obstacle) continue;
+        if(item.kind==='scenery' && item.obstacle) {
+            const diameter=(tour ? 2*item.radius : item.obstacle.foot)*a.scale;
+            g.fillStyle(0x38283c,.06);
+            for(const fraction of [1,.85,.7,.55]) {
+                const w=diameter*fraction;
+                g.fillEllipse(a.x,a.y,w,w*Math.min(.16,HEIGHT/a.depth));
+            }
+        }
         cost.sprites++;
         // David's drawn trees (side view, facing the camera) once their chunk is loaded; the vector trees stay the fallback.
         if(drawnTree && tree(item,item.kind==='tree' ? 'engine' : item.art==='fir' ? 'fir' : 'tree',a,FAR-a.depth+2)) continue;
-        if(item.kind==='scenery') { scenery?.({...item,kind:item.art},a,FAR-a.depth+2); }
-        else if(item.kind==='kart') { kart(item.id,a.x,a.y-(item.jumpHeight ?? 0)*a.scale,Math.min(90,4*a.scale),item.angle-camera.angle,FAR-a.depth+2); }
+        if(item.kind==='scenery') {
+            scenery?.({...item,kind:item.art},a,FAR-a.depth+2);
+        }
+        else if(item.kind==='kart') { kart(item.id,a.x,a.y-(item.jumpHeight ?? 0)*a.scale,Math.min(90,4*a.scale)*airGrowth(item.jumpHeight),item.angle-camera.angle,tour && item.id===0 ? 184 : FAR-a.depth+2); }
         // Drawn panels (capsule, cloud) once their chunk is loaded; the vector box and puddle stay the fallback.
         else if((item.kind==='crate' || item.kind==='puddle') && pickup?.(item.kind,a.x,a.y,3*a.scale,FAR-a.depth+2)) { continue; }
         else {

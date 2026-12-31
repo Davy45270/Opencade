@@ -96,5 +96,9 @@ test('Paris cup props: the city slots of the first cup take the drawn building, 
 test('end panel: three result tiles, then the ranking by mascot name with the player marked', () => {
     const lines = resultLines({ total: '00:56.96', bestLap: '00:18.38', record: '00:17.33', newRecord: false, order: [0, 2, 4, 3, 1], drivers: ['dragon', 'panda', 'singe', 'licorne', 'pandaroux'] });
     expect(lines.stats).toEqual([['Temps total', '00:56.96'], ['Meilleur tour', '00:18.38'], ['Record du circuit', '00:17.33']]);
+    expect(lines.gap).toBeNull();
+    const last = (text: string, faster: boolean) => resultLines({ total: '', bestLap: '', record: '', newRecord: false, order: [], drivers: [], lastGap: { text, faster } }).gap;
+    expect(last('−00:00.42', true)).toEqual({ text: 'Dernier tour −00:00.42', colour: '#80efac' });
+    expect(last('+00:01.10', false)).toEqual({ text: 'Dernier tour +00:01.10', colour: '#ff9b9b' });
     expect(lines.ranking.map(l => `${String(l.place)}. ${l.name}${l.you ? ' (toi)' : ''}`)).toEqual(['1. Drakart (toi)', '2. Carrosse Tutu', '3. Chariot Feuille', '4. L’Étoilade', '5. Bolide Bambou']);
 });

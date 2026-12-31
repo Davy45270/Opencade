@@ -18,12 +18,11 @@ async function check(name, run) {
 }
 for(const [w,h] of [[390,844],[360,740],[844,390],[1280,800]]) {
     await check(`${w}×${h}`,({scene,frame,calls})=>{
-        const row=Number(css.match(/body.playing.derapage #touch-controls \{ height: (\d+)px/)?.[1]);
         const landscape=w>h;
-        const header=landscape && css.includes('body.playing.derapage #play-area #game { top: 0; }') ? 0 : 52;
-        // Landscape phones: the controls are a column on the right and the canvas takes the whole height.
-        const column=landscape ? Number(css.match(/body.playing.derapage #touch-controls \{\s+position: absolute; top: 0; right: 0; bottom: 0; width: (\d+)px/)?.[1]) : 0;
-        const width=w-column, height=landscape ? h-header : h-row-header;
+        // The race fills the phone, in both orientations; the bar and the buttons float over it.
+        assert.match(css,/body\.playing\.derapage:not\(\.meadow\) #play-area \{ margin-right: 0; \}/);
+        assert.match(css,/body\.playing\.derapage:not\(\.meadow\) #play-area #game \{ inset: 0; height: auto; \}/);
+        const width=w, height=h, band=landscape ? 96 : Math.max(96,(52+6+4*1.05*14)*640/h);
         scene.touchPlay=true;
         scene.game.canvas.width=width; scene.game.canvas.height=height;
         frame();
@@ -33,11 +32,11 @@ for(const [w,h] of [[390,844],[360,740],[844,390],[1280,800]]) {
         assert.equal(useful.y+useful.height,height);
         const zoom=height/640;
         const canvas=registry.includes('fill: true') ? width*height : fitArea(width,height);
-        const occupied=(canvas+(landscape ? column*h : w*(row+header)))/(w*h);
+        const occupied=canvas/(w*h);
         console.log(w,h,occupied,area);
-        assert(occupied>=.95 && row>=88 && row<=96,'canvas + controls + HUD');
+        assert(occupied>=.95,'the canvas alone fills the screen');
         if(landscape) {
-            assert(column>=88 && column<=96 && height>=.85*h && useful.height>=260, 'landscape road height '+useful.height);
+            assert(useful.height>=260, 'landscape road height '+useful.height);
             // HUD in the canvas top band, right of the race map (106 px) and of the bonus icon (4 + 44 px).
             assert.equal(scene.hud.style.position,'absolute');
             assert.equal(parseFloat(scene.hud.style.top),0);
@@ -55,13 +54,13 @@ for(const [w,h] of [[390,844],[360,740],[844,390],[1280,800]]) {
             const xs=scene.map.points.map(p=>p.x*zoom);
             const mapWidth=Math.max(...xs)-Math.min(...xs);
             assert(mapWidth>=60);
-            console.log({height,column,header,hudLeft,hudWidth,columnWidth,mapWidth,fonts:lines.map(e=>e.style.fontSize)});
+            console.log({height,hudLeft,hudWidth,columnWidth,mapWidth,fonts:lines.map(e=>e.style.fontSize)});
         }
         assert.equal(scene.cameras.main.zoom,zoom);
         assert.equal(scene.cameras.main.x+width/2,180);
         assert.equal(scene.cameras.main.y+height/2,320);
-        assert(Math.abs(area.width*zoom-width)<.01 && area.y===96,'reserved HUD band');
-        assert(Math.abs(useful.y-96*zoom)<.01);
+        assert(Math.abs(area.width*zoom-width)<.01 && Math.abs(area.y-band)<1e-9,'reserved HUD band');
+        assert(Math.abs(useful.y-band*zoom)<.01);
         assert(calls.some(([op,x,y,width])=>op==='fillRect' && x===area.x && y===area.y && width===area.width));
         if(!landscape) {
             assert.match(visible(scene),/COUPE/);
@@ -292,9 +291,10 @@ await check('camera',({engine})=>{
             const next=view.chaseAngle(t,p,angle,16);
             assert(Math.cos(next-angle)>.99); angle=next;
         }
-        // At the furthest offset another section of this circuit can be nearer.
-        const target=view.projectPoint(nearest(t,p),{...p,angle});
-        assert(target && target.x>=0 && target.x<=360);
+        // It leans towards the road but stays behind the kart, which would
+        // otherwise seem to drive backwards.
+        const lean=Math.abs(track.wrap(angle-p.angle));
+        assert(lean>.3 && lean<=.35+1e-9);
     }
 });
 await check('overview checker',({engine,calls})=>{
@@ -319,7 +319,13 @@ await check('landscape map',({scene,engine,frame})=>{
 await check('landscape pack',h=>{
     h.scene.view3d=false;
     load(h);
-    h.scene.game.canvas.width=844; h.scene.game.canvas.height=246; h.frame();
+    const place=(node,x,y,width,height)=>{ node.getBoundingClientRect=()=>({x,y,left:x,top:y,width,height}); };
+    place(h.scene.game.canvas,0,0,844,390);
+    // The race fills the 844 by 390 screen, with the buttons of style.css: far from the kart, the road keeps its size.
+    for(const [id,x,y,size] of [['special',722,234,56],['bonus',782,234,56],['drift',750,296,88]]) {
+        const button=document.querySelector(`#derapage-${id}`); if(button) place(button,x,y,size,size);
+    }
+    h.scene.game.canvas.width=844; h.scene.game.canvas.height=390; h.frame();
     const zoom=h.scene.cameras.main.zoom;
     assert(h.scene.kartImages[0].placements.setDisplaySize[1]*zoom>=16);
     assert(h.scene.road.image.placements.setScale[0]*zoom>=.99);
@@ -441,12 +447,48 @@ await check('next race starts at step zero after a second on the result',({scene
 await check('replay starts at step zero and restarts the driving sounds',({scene,frame,engine})=>{
     finishRace(scene,engine);
     for(let i=0;i<60;i++) frame(17);
+    scene.chase=engine.karts[0].angle+2.9;
+    scene.traces=[{x:0,y:0,angle:0}];
     document.querySelector('#retry-level').dispatchEvent(new Event('click'));
+    assert.equal(scene.chase,undefined,'a new attempt starts behind the kart, not with the camera of the previous one');
+    assert.equal(scene.traces.length,0,'the tyre marks of the previous attempt are gone');
     frame(17);
     assert(engine.frames<=1,'first frame of the replay ran '+String(engine.frames)+' steps');
     effects.length=0;
     for(let i=0;i<40;i++) frame(17);
     assert(effects.some(name=>['engine','drift','grass'].includes(name)),'periodic driving sound after the replay: '+effects.join(','));
+});
+for(const rear of [true,false]) await check(`pause without the painted art, ${rear ? 'rear' : 'top'} view: the clocks stay readable`,({scene,frame})=>{
+    scene.view3d=rear; frame();
+    scene.session.pause?.(); scene.draw();
+    const texts=scene.summaries.map(e=>e.textContent);
+    assert(texts.length && texts.every(t=>/Meilleur tour .*Course \d\d:\d\d/.test(t)),'clocks in the pause: '+texts.join('|'));
+    assert.match(css,/body\.derapage\.menu-open #game-menu \.meadow-summary/);
+    assert.match(css,/body\.derapage #result \.meadow-summary/,'the cup standings stay on the result without the painted art');
+});
+await check('a click on a setting gives the keys back to the kart, a keyboard activation keeps the focus',()=>{
+    for(const [detail,expected] of [[1,true],[0,false]]) {
+        let blurred=false;
+        const event=new Event('click'), button={blur(){ blurred=true; }};
+        Object.defineProperty(event,'detail',{value:detail});
+        Object.defineProperty(event,'target',{value:{closest:()=>button}});
+        document.querySelector('#game-menu').dispatchEvent(event);
+        assert.equal(blurred,expected);
+    }
+});
+await check('the finger keeps steering when the address bar moves or the cadence falls back, not when the phone turns',({scene})=>{
+    Object.defineProperty(scene,'painted',{value:true,configurable:true});
+    const size=(w,h)=>{ window.innerWidth=w; window.innerHeight=h; window.dispatchEvent(new Event('resize')); };
+    size(390,844);
+    const finger={id:1,x:100,y:700,dx:30,dy:0};
+    scene.thumb=finger; scene.held.add('steering');
+    size(390,760);
+    assert.equal(scene.thumb,finger,'address bar');
+    const cadence=scene.cadence; scene.cadence={fallback:true,add(){}};
+    scene.measureCadence([50]); scene.cadence=cadence;
+    assert.equal(scene.thumb,finger,'cadence fallback');
+    size(844,390);
+    assert.equal(scene.thumb,null,'phone turned');
 });
 await check('no grass sound nor dirt in town',({scene,frame,engine})=>{
     let urban=-1;
@@ -477,15 +519,22 @@ for(const view3d of [false,true]) await check(`joystick ring on the contact, ${v
     }
 });
 for(const [w,h] of [[390,844],[360,740],[360,640]]) await check(`portrait HUD ${w}×${h}: three clocks, cup order and score in the reserved band`,({scene,frame,engine})=>{
-    const row=Number(css.match(/body.playing.derapage #touch-controls \{ height: (\d+)px/)?.[1]);
-    const height=h-row-52, zoom=height/640;
+    // The race fills the phone, under the 52 px bar and the buttons.
+    const height=h, zoom=height/640, bar=52/zoom, band=Math.max(96,bar+(6+4*1.05*14)/zoom);
     scene.touchPlay=true; scene.game.canvas.width=w; scene.game.canvas.height=height;
     engine.cup.scores[0]=18;
     frame();
     const useful=window.__DERAPAGE_TEST__.usefulArea(), b=window.__DERAPAGE_TEST__.bounds();
-    assert(Math.abs(useful.y-96*zoom)<.01,'reserved band of 96 units above the play area');
-    assert.equal(b.forward.y,96);
-    for(const box of [b.map,b.bonus].filter(Boolean)) assert(box.y+box.height<=96+1e-9,'map and bonus inside the band');
+    assert(Math.abs(useful.y-band*zoom)<.01,'reserved band above the play area');
+    assert(Math.abs(b.forward.y-band)<1e-9);
+    for(const box of [b.map,b.bonus].filter(Boolean)) assert(box.y>=bar-1e-9 && box.y+box.height<=band+1e-9,'map and bonus inside the band, below the bar');
+    const drawn=[], draw=scene.drawnBonus;
+    scene.drawnBonus=(key,x,y,size)=>{ drawn.push({x,y,size}); return true; };
+    engine.karts[0].item='turbo'; frame();
+    scene.drawnBonus=draw; engine.karts[0].item=null;
+    const badge=drawn.at(-1), slot=window.__DERAPAGE_TEST__.bounds().bonus;
+    assert(badge && Math.abs(badge.y-(slot.y+slot.height/2))<1e-6 && Math.abs(badge.x-(slot.x+slot.width/2))<1e-6,'the held bonus is drawn in the middle of its frame');
+    frame();
     const text=visible(scene);
     assert.match(text,/MEILLEUR (—|\d\d:\d\d\.\d\d)/); assert.match(text,/COURSE \d\d:\d\d\.\d\d/);
     assert.match(text,/COUPE 1\/4 · 18 pts/);
@@ -495,25 +544,24 @@ for(const [w,h] of [[390,844],[360,740],[360,640]]) await check(`portrait HUD ${
     const lines=scene.hud.children.filter(e=>e.style.display!=='none' && e.textContent);
     const grid=scene.hud.children[5]?.style.display==='block';
     const hudWidth=parseFloat(scene.hud.style.width), hudHeight=parseFloat(scene.hud.style.height);
-    assert(hudHeight<=96*zoom+.01,'HUD inside the band');
+    assert.equal(parseFloat(scene.hud.style.top),52,'HUD below the bar');
+    assert(hudHeight<=(band-bar)*zoom+.01,'HUD inside the band');
     if(!grid) for(const line of lines) assert(line.getBoundingClientRect().width<=hudWidth-12,'line not cut: '+line.textContent);
     const rows=grid ? 3 : lines.length;
     const total=rows*Math.max(...lines.map(line=>parseFloat(line.style.fontSize)))*1.05+4;
     assert(total<=hudHeight,'lines fit the band height '+String(total)+' > '+String(hudHeight));
 });
 for(const [w,h] of [[390,844],[844,390]]) await check(`3D sky keeps the 1024×128 proportions, ${w}×${h}`,({scene,frame,engine,textures,images})=>{
-    const row=Number(css.match(/body.playing.derapage #touch-controls \{ height: (\d+)px/)?.[1]);
     const landscape=w>h;
     scene.touchPlay=true; scene.view3d=true;
-    // Landscape: the canvas leaves the 92 px control column on the right and takes the whole height.
-    const column=landscape ? Number(css.match(/body.playing.derapage #touch-controls \{\s+position: absolute; top: 0; right: 0; bottom: 0; width: (\d+)px/)?.[1]) : 0;
-    scene.game.canvas.width=w-column; scene.game.canvas.height=landscape ? h : h-row-52;
+    // The race fills the phone, the buttons float over it.
+    scene.game.canvas.width=w; scene.game.canvas.height=h;
     textures.add(skyTexture(themeOf(engine.track)));
     frame();
     const sky=images.filter(i=>i.texture.key===skyTexture(themeOf(engine.track)) && i.placements.setVisible?.at(-1) && i.placements.setDisplaySize);
     assert(sky.length>=2,'two copies of the horizon');
     // The drawing fills the band from under the HUD text (portrait) or under the HUD band (landscape) to the horizon line.
-    const unit=scene.zoom/scene.dpr, top=landscape ? 96 : (4+3*1.05*14+2)/unit;
+    const unit=scene.zoom/scene.dpr, top=landscape ? 96 : (52+4+3*1.05*14+2)/unit;
     for(const image of sky) {
         const [dw,dh]=image.placements.setDisplaySize, [x,y]=image.placements.setPosition;
         assert(Math.abs(y-top)<1e-9,'drawing top under the HUD '+String(y)+' vs '+String(top));

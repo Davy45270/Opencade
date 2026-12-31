@@ -249,6 +249,11 @@ export function onShortcut(t: Track, p: Vec): boolean {
     return !!route && route.distance <= route.width/2;
 }
 
+/** How far past the edge of the road: the shortcut is road too. */
+export function offRoad(t: Track, p: Vec, edge = nearest(t,p)): number {
+    return onShortcut(t,p) ? 0 : Math.max(0,edge.distance-required(t.widths[edge.index])/2);
+}
+
 /** Shared longitudinal and lateral footprints for simulation and Graphics. */
 export function kartFootprint(t: Track, index: number, kind: 'gap' | 'ramp' | 'leaves' | 'lava') {
     const a = required(t.points[index]), next = required(t.points[(index+1)%96]);

@@ -11,11 +11,11 @@ for (const viewport of [{ width: 405, height: 480 }, { width: 412, height: 780 }
     await page.goto('/?test=1#/derapage');
     await expect.poll(() => page.evaluate(() => Boolean(window.__DERAPAGE_TEST__))).toBe(true);
     await page.locator('#resume').tap();
-    await page.evaluate(() => window.__DERAPAGE_TEST__?.advance(1000));
+    await page.evaluate(() => { window.requireDerapage().advance(1000); });
     const hud = await page.evaluate(() => ({
         values: [...document.querySelectorAll('#hud .hud-value')].map(e => ({ text: e.textContent, size: parseFloat(getComputedStyle(e).fontSize) })),
         canvasLines: [...document.querySelectorAll('[data-derapage-hud] > *')].filter(e => getComputedStyle(e).display !== 'none').map(e => ({ text: e.textContent, size: parseFloat(getComputedStyle(e).fontSize), whole: e.scrollWidth <= e.clientWidth, right: e.getBoundingClientRect().right })),
-        mapLeft: (() => { const c = document.querySelector('#game canvas')?.getBoundingClientRect(), h = document.querySelector('[data-derapage-hud]')?.getBoundingClientRect(), b = window.__DERAPAGE_TEST__?.bounds(); if (!c || !h || !b) return 0; const scale = c.height / 640, left = b.hud.x - (h.x - c.x) / scale; return c.x + (b.map.x - left) * scale; })(),
+        mapLeft: (() => { const c = document.querySelector('#game canvas')?.getBoundingClientRect(), h = document.querySelector('[data-derapage-hud]')?.getBoundingClientRect(), b = window.requireDerapage().bounds(); if (!c || !h) return 0; const scale = c.height / 640, left = b.hud.x - (h.x - c.x) / scale; return c.x + (b.map.x - left) * scale; })(),
         controls: [...document.querySelectorAll('#touch-controls button, #touch-controls output, #touch-controls label')].filter(e => e.getClientRects().length > 0).map(e => e.id).sort(),
     }));
     expect(hud.values.map(v => v.text)).toEqual([expect.stringMatching(/^\d\/5$/), expect.stringMatching(/\d/), expect.stringMatching(/^\d\/3$/)]);

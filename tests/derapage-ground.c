@@ -63,6 +63,34 @@ int main(void) {
     glUniform4f(U(uFinish),50,50,0,10);
     glUniform4f(U(uView),0,360,212,2160);
     glUniform4f(U(uLens),220,6,4,0);
+    if (U(uWood)>=0) {
+        // Sweep from asphalt through stone to wood. Sample the inner,
+        // middle and outer parts of the stripe with the river fully open.
+        glUniform4f(U(uBridge),0,0,50,0);
+        glUniform4f(U(uRiver),50,.02,1,1);
+        glUniform4f(U(uStripe),.375,.5,0,0);
+        glUniform4f(U(uWood),.875,.5,0,0);
+        glUniform1i(U(uField),1);
+        glUniform1i(U(uMark),2);
+        for (int i=1;i<=2;i++) {
+            glActiveTexture(GL_TEXTURE0+i);
+            glBindTexture(GL_TEXTURE_2D,1+i);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+        }
+        for (int i=0;i<=16;i++) {
+            const unsigned char mark[]={0,128,255*i/16,0};
+            glActiveTexture(GL_TEXTURE2);
+            glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,mark);
+            glActiveTexture(GL_TEXTURE1);
+            for (int j=0;j<3;j++) {
+                float d=.1f+.6f*j;
+                const unsigned char field[]={128+3*d,255*(4+d)/6,255,128};
+                glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,field);
+                pixel();
+            }
+        }
+        return 0;
+    }
     glUniform4f(U(uPad0),14,0,.4,0);
     pixel();
     glUniform4f(U(uPad0),14,3,.4,0);

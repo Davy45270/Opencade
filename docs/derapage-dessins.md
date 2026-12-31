@@ -31,7 +31,7 @@ rogné puis réduction à 160 px et encodage WebP qualité 86.
 | rocher.webp | derapage_rocher.png |
 
 Les six vues de dessus existantes de Davy45270 sont recalculées depuis
-`decors/arbres/sources/`, cadrées dans un carré transparent de 144 px (192 px pour le palmier de la coupe technique)
+`decors/arbres/sources/`, cadrées dans un carré transparent de 192 px
 et encodées en WebP qualité 70. Les vues de côté restent identiques.
 
 | Fichier dans trees | Original |
@@ -66,3 +66,12 @@ de l’horizon « galaxie étoilée ». Les arbres nus de Feuilles Folles repren
 les silhouettes tortueuses du « manoir hanté ». Ces dessins originaux en code
 sont tracés dans `motifs.ts`, avec une silhouette de cristal dans `scenery.ts`
 pour la vue de côté et le chargement.
+
+## Dessins peints
+
+Les dessins peints du dossier `public/derapage/` (pilotes et karts, décors,
+panoramas, façades, arbres, obstacles, effets et interface) ont été faits avec
+un outil d'images par IA à la demande de Davy45270. Ils sont sous
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
+attribution Davy45270. Exception : les sept arbres de
+`public/derapage/lot1/arbres.webp` gardent la licence MIT du dépôt.

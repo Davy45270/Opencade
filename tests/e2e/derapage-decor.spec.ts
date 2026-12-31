@@ -11,17 +11,17 @@ async function shot(page: Page, name: string, x: number, y: number, width: numbe
 }
 /** Loads a circuit and puts the player 16 units before the middle prop of `prefix`, down the road; returns the drawn prop keys. */
 async function nearProp(page: Page, level: number, prefix: string): Promise<string[]> {
-    await page.evaluate(lv=>{window.__DERAPAGE_TEST__?.loadLevel(lv,28);window.__DERAPAGE_TEST__?.advance(0);},level);
-    await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().loading===false);
+    await page.evaluate(lv=>{window.requireDerapage().loadLevel(lv,28);window.requireDerapage().advance(0);},level);
+    await page.waitForFunction(()=>!window.requireDerapage().view().loading);
     return page.evaluate(prefix => {
-        const hook = window.__DERAPAGE_TEST__;
+        const hook = window.requireDerapage();
         // Find a drawn prop of that kind from above: pose on each point until one is in the frame.
-        const points = hook?.read().track.points ?? [];
+        const points = hook.read().track.points;
         for (let i = 0; i < points.length; i++) {
             const p = points[i], q = points[(i + 1) % points.length];
             if (!p || !q) continue;
-            hook?.pose(0, p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x));
-            const keys = hook?.read().decorViews ?? [];
+            hook.pose(0, p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x));
+            const keys = hook.read().decorViews;
             if (keys.some(k => k.startsWith(prefix))) return keys;
         }
         return [];
@@ -30,11 +30,11 @@ async function nearProp(page: Page, level: number, prefix: string): Promise<stri
 /** Loads the first circuit with boost strips and puts the player 14 units before the first one; returns the ramp keys. */
 async function nearRamp(page: Page): Promise<string[]> {
     return page.evaluate(() => {
-        const hook = window.__DERAPAGE_TEST__;
+        const hook = window.requireDerapage();
         for (let level = 0; level < 30; level++) {
-            hook?.loadLevel(level, 28); hook?.advance(0);
-            const track = hook?.read().track, b = track?.boosts[0];
-            if (!track || !b) continue;
+            hook.loadLevel(level, 28); hook.advance(0);
+            const track = hook.read().track, b = track.boosts[0];
+            if (!b) continue;
             const p = track.points[b.index], q = track.points[(b.index + 1) % track.points.length];
             if (!p || !q) continue;
             const a = Math.atan2(q.y - p.y, q.x - p.x);
@@ -53,9 +53,7 @@ test('Z47-Z48 décors dessinés par David : barrière, caisse, panneaux, murs de
     await page.goto('/?test=1#/derapage');
     await page.waitForFunction(() => Boolean(window.__DERAPAGE_TEST__));
     await page.locator('#resume').click();
-    // The prop chunk arrives on its own: wait for a drawn prop from above.
-    await nearProp(page, 1, 'barriere');
-    await page.waitForFunction(() => (window.__DERAPAGE_TEST__?.read().decorViews.length ?? 0) > 0);
+    expect((await nearProp(page, 1, 'barriere')).some(k=>k.startsWith('barriere'))).toBe(true);
     for (const [level, name, prefix] of cases) {
         const keys = await nearProp(page, level, prefix);
         expect(keys.some(k => k.startsWith(prefix))).toBe(true);
@@ -71,31 +69,48 @@ test('Z47-Z48 décors dessinés par David : barrière, caisse, panneaux, murs de
     if (mobile) await menu.click();
     await page.locator('#derapage-view').click();
     if (mobile) await menu.click();
-    await page.waitForFunction(() => window.__DERAPAGE_TEST__?.view().active === '3d');
-    for (const [level, name, prefix] of [[1,'ville','barriere'],[21,'quais','rocher'],[9,'technique','gauche'],[4,'phare','rocher']] as const) {
+    await page.waitForFunction(() => window.requireDerapage().view().active === '3d');
+    // The painted circuits have individual landmarks and themed spectators.
+    const town=['maison','kiosque','reverbere','horloge','chats','phoques'];
+    for (const [level, name, prefix, kit] of [
+        [1,'ville','ancre',town],
+        [21,'quais','observatoire',['villa','glacier','globes','spirale','croissant','chats','chauves-souris']],
+        [9,'technique','gauche',['pompe','charrette','meule','cloture','cochons','bleuets','epis','veaux','coq','epouvantail']],
+        [4,'phare','dauphin',town],
+    ] as const) {
         const keys = await nearProp(page, level, prefix);
         expect(keys).toContain(prefix);
-        expect(keys.every(k=>['barriere','foin','buisson','fanions','gauche','droite','rocher','tribune'].includes(k))).toBe(true);
+        const allowed=new Set(['foin','buisson','gauche','droite','rocher','stones',prefix,...kit]);
+        expect(keys.every(k=>allowed.has(k))).toBe(true);
         await shot(page, `${name}-3d`, 0, 140, 360, 360);
     }
     // The shader paints the complete disk with a single oriented atlas frame.
-    await page.evaluate(()=>{window.__DERAPAGE_TEST__?.loadLevel(2,28);window.__DERAPAGE_TEST__?.advance(0);});
-    await page.waitForFunction(()=>window.__DERAPAGE_TEST__?.view().loading===false);
-    const ramps=await page.evaluate(()=>{
-        const h=window.__DERAPAGE_TEST__,t=h?.read().track,b=t?.boosts[0];
-        if(!h || !t || !b) throw new Error('bande');
-        const q=t.points[(b.index+1)%96];
+    await page.evaluate(()=>{window.requireDerapage().loadLevel(2,28);window.requireDerapage().advance(0);});
+    await page.waitForFunction(()=>!window.requireDerapage().view().loading);
+    await page.evaluate(()=>{
+        const h=window.requireDerapage(),t=h.read().track,b=t.boosts[0];
+        if(!b) throw new Error('bande');
+        const q=t.points[(b.index+1)%t.points.length];
         if(!q) throw new Error('point');
         const angle=Math.atan2(q.y-b.y,q.x-b.x);
         h.pose(0,b.x-14*Math.cos(angle),b.y-14*Math.sin(angle),angle);
-        return h.read().rampViews;
     });
-    expect([...new Set(ramps)]).toEqual(['acceleration']);
-    // At depth 20 the disk projects to (180,298), with radii of about 28 and 11.
+    // The first pad is several places away from the starting grid.
+    await page.waitForFunction(()=>!window.requireDerapage().view().loading);
+    const ramps=await page.evaluate(()=>{
+        const h=window.requireDerapage();
+
+        h.advance(0);
+        const {rampViews,rampCenter,horizon}=h.read();
+        if(horizon?.key!=='port') throw new Error('Port absent');
+        if(!rampCenter) throw new Error('Projection absente');
+        return {rampViews,...rampCenter};
+    });
+    expect([...new Set(ramps.rampViews)]).toEqual(['acceleration']);
     const box=await page.locator('#game canvas').boundingBox();
     if(!box) throw new Error('canvas');
     const unit=box.height/640;
-    const pixels=await page.screenshot({clip:{x:box.x+box.width/2-16*unit,y:box.y+293*unit,width:32*unit,height:10*unit}});
+    const pixels=await page.screenshot({clip:{x:box.x+box.width/2+(ramps.x-180-16)*unit,y:box.y+(ramps.y-5)*unit,width:32*unit,height:10*unit}});
     const coverage=await page.evaluate(async png=>{
         const image=await createImageBitmap(await (await fetch('data:image/png;base64,'+png)).blob());
         const canvas=document.createElement('canvas');

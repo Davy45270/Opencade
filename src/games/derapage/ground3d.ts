@@ -1,5 +1,10 @@
-import { meadowKey, type Palette } from './meadow-atlas';
+import { retireTexture } from './retire-texture';
+import { keepMoorings, paintCoast } from './coast';
+import { tourFragment, riverView } from './tour-ground';
+import { PANORAMA_OVERLAP, URBAN_MARGIN, castShadows, type Tour } from './places';
+import { yieldToInput, meadowKey, type Palette } from './meadow-atlas';
 import type Phaser from 'phaser';
+import { circuits } from '../../engines/derapage/circuits';
 import { required } from '../../engines/derapage/access';
 import type { Track, Vec } from '../../engines/derapage/track';
 import { CITY_KERB } from './landscape';
@@ -56,7 +61,16 @@ export function decodeDistance(hi: number, lo: number): number {
  * and the kerb phase along the lap as (cos, sin) so the repeat interpolates across texels without a seam.
  * In a town circuit the second phase byte carries the wall flag instead (no kerb drawing there).
  */
-export function groundField(t: Track, size = SDF_SIZE, painted=false): GroundField {
+export function groundField(t: Track, size = SDF_SIZE, painted=false,tour?:Tour): GroundField {
+    const steps=buildField(t,size,painted,tour);
+    let step=steps.next();
+    while(!step.done) step=steps.next();
+    return step.value;
+}
+
+function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<void,GroundField> {
+    const smoothWidth=tour?.frost || tour?.canals;
+    const meanHalf=t.widths.reduce((s,w)=>s+w,0)/t.widths.length/2;
     const xs = t.points.map(p => p.x), ys = t.points.map(p => p.y);
     const margin = SDF_RANGE + Math.max(...t.widths) / 2;
     const x0 = Math.min(...xs) - margin, y0 = Math.min(...ys) - margin;
@@ -67,9 +81,17 @@ export function groundField(t: Track, size = SDF_SIZE, painted=false): GroundFie
     const along = new Float32Array(size * size);
     const owner = new Int16Array(size * size).fill(-1);
     const n = t.points.length;
+    // At an inside bend the closest segment changes abruptly. Parameterize
+    // the offset lines between their mitres so the kerb phase stays continuous.
+    const turns=tour ? t.points.map((p,i)=>{
+        const a=required(t.points[(i+n-1)%n]),b=required(t.points[(i+1)%n]);
+        const x=p.x-a.x,y=p.y-a.y,u=b.x-p.x,v=b.y-p.y;
+        return (x*v-y*u)/(Math.hypot(x,y)*Math.hypot(u,v)+x*u+y*v);
+    }) : undefined;
     for (let i = 0; i < n; i++) {
+        if(i%4===0) yield;
         const a = required(t.points[i]), b = required(t.points[(i + 1) % n]);
-        const half = required(t.widths[i]) / 2, reach = half + SDF_RANGE;
+        const half = smoothWidth ? meanHalf : required(t.widths[i]) / 2, reach = half + SDF_RANGE;
         const dx = b.x - a.x, dy = b.y - a.y, square = dx * dx + dy * dy, length = Math.sqrt(square);
         const i0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - reach - x0) / texel)), i1 = Math.min(size - 1, Math.ceil((Math.max(a.x, b.x) + reach - x0) / texel));
         const j0 = Math.max(0, Math.floor((Math.min(a.y, b.y) - reach - y0) / texel)), j1 = Math.min(size - 1, Math.ceil((Math.max(a.y, b.y) + reach - y0) / texel));
@@ -79,32 +101,95 @@ export function groundField(t: Track, size = SDF_SIZE, painted=false): GroundFie
             for (let k = i0; k <= i1; k++) {
                 const x = x0 + (k + .5) * texel;
                 const u = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / square));
-                const d = Math.hypot(x - a.x - dx * u, y - a.y - dy * u) - half;
+                const rx=x-a.x-dx*u,ry=y-a.y-dy*u;
+                const d = Math.sqrt(rx*rx + ry*ry) - half;
                 const index = j * size + k;
-                if (d < required(best[index])) { best[index] = d; along[index] = start + u * length; owner[index] = i; }
+                if (d >= required(best[index])) continue;
+                let fraction=u;
+                if(turns && d<(tour?.coast || smoothWidth ? 14 : 3)) {
+                    const side=(dx*ry-dy*rx)/length;
+                    const first=side*required(turns[i]),last=length-side*required(turns[(i+1)%n]);
+                    const projected=((x-a.x)*dx+(y-a.y)*dy)/length;
+                    // On the outside of a corner both segments project
+                    // onto the same vertex. Split that fan at the bisector
+                    // instead of stretching a single row of cobbles over it.
+                    if(last>first) {
+                        if((u===0 && projected<first) || (u===1 && projected>last)) continue;
+                        fraction=Math.max(0,Math.min(1,(projected-first)/(last-first)));
+                    }
+                }
+                best[index]=d;
+                owner[index]=i;
+                along[index]=start+fraction*length;
             }
         }
     }
     const urban = t.circuit.theme.urban, data = new Uint8Array(size * size * 4);
     for (let index = 0; index < size * size; index++) {
-        const [hi, lo] = encodeDistance(required(best[index]));
-        const phase = required(along[index]) / period * 2 * Math.PI, wall = owner[index] ?? -1;
+        if(index%32768===0) yield;
+        const centre=required(best[index]);
+        const wall=required(owner[index]);
+        // On snow and along the canals choose the closest axis before applying road width. Blend
+        // width changes between the two mitres only outside the lane marks.
+        let distance=centre,paint=centre;
+        if(smoothWidth && wall>=0 && centre<11) {
+            const half=required(t.widths[wall])/2;
+            distance+=meanHalf-half;
+            const start=required(t.distances[wall]);
+            const u=(required(along[index])-start)/(required(t.distances[wall+1])-start);
+            const prev=required(t.widths[(wall+n-1)%n]),next=required(t.widths[(wall+1)%n]);
+            const radius=half/2+(prev*(1-u)+next*u)/4;
+            paint+=(meanHalf-radius)*Math.max(0,Math.min(1,(centre+2)/4));
+        }
+        // Tours use a coarse distance and a second linear scale around
+        // the two groups of painted lines. No byte carries during filtering.
+        const [hi, lo] = tour ? [
+            Math.round((distance+SDF_RANGE)*255/(2*SDF_RANGE)),
+            Math.round(255*Math.max(0,Math.min(1,smoothWidth ? (paint+8)/18 : tour.coast ? (distance+11)/13 : (distance+(distance < -7 ? 14 : 4))/6))),
+        ] : encodeDistance(distance);
+        const phase = required(along[index]) / period * 2 * Math.PI;
         data[index * 4] = hi; data[index * 4 + 1] = lo;
         data[index * 4 + 2] = Math.round((Math.cos(phase) * .5 + .5) * 255);
         data[index * 4 + 3] = urban && !painted ? (wall >= 0 && t.walls[wall] ? 255 : 0) : Math.round((Math.sin(phase) * .5 + .5) * 255);
     }
+    yield;
     const markSize = Math.max(1, size >> 2), mark = new Uint8Array(markSize * markSize * 4), relief = groundRelief(t);
     const low=Math.min(...t.heights), range=Math.max(...t.heights)-low;
+    const materials=tour && t.points.map((_,i)=>tour.places.filter(p=>p.start<=i).pop()?.surface);
     for (let j = 0; j < markSize; j++) for (let k = 0; k < markSize; k++) {
         const segment = owner[Math.min(size - 1, j * 4 + 2) * size + Math.min(size - 1, k * 4 + 2)] ?? -1, index = (j * markSize + k) * 4;
         mark[index] = segment >= 0 && inTunnel(t, segment) ? 255 : 0;
         mark[index + 1] = segment >= 0 && relief ? Math.round((required(relief[segment]) * .5 + .5) * 255) : 128;
+        if(tour) {
+            const surface=materials?.[segment];
+            mark[index+2]=surface==='stone' ? 128 : surface==='wood' ? 255 : 0;
+        }
+        if(tour?.coast) continue; // Shore and rails occupy green and alpha instead.
         if(painted && segment>=0) {
             if(range>0) mark[index+1]=Math.round(255*(required(t.heights[segment])-low)/range);
         }
-        mark[index + 3] = 255;
+        // Bake large broken patches into the spare alpha channel once.
+        // Raw GL upload keeps alpha independent of tunnel and elevation.
+        if(painted) {
+            const x=(k+.5)*extent/markSize+x0,y=(j+.5)*extent/markSize+y0;
+            const patch=Math.sin(.21*x+Math.sin(.36*y))+Math.cos(.17*y+Math.sin(.47*x))+.23*Math.sin(.84*x+.71*y);
+            mark[index+3]=tour && mark[index+2]===255 ? 0 : Math.round(128+115*Math.tanh(patch*1.5));
+        } else mark[index+3]=255;
     }
-    return { data, size, x: x0, y: y0, extent, period, half: t.widths.reduce((s, w) => s + w, 0) / t.widths.length / 2, mark, markSize };
+    if(tour?.coast) paintCoast(t,tour,mark,markSize,x0,y0,extent,owner,best,size);
+    else if(tour) {
+        // Preserve the actual obstacle positions on small planted banks.
+        for(const tree of t.trees) {
+            const x=(tree.x-x0)*markSize/extent-.5,y=(tree.y-y0)*markSize/extent-.5;
+            // Leave a visible grass rim around the collision disc at any field resolution.
+            const radius=(tree.radius+3.8)*markSize/extent;
+            for(let j=Math.ceil(y-radius);j<=y+radius;j++) for(let i=Math.ceil(x-radius);i<=x+radius;i++) {
+                const k=(j*markSize+i)*4;
+                if(mark[k+2]===255 && Math.hypot(i-x,j-y)<radius) mark[k+3]=255;
+            }
+        }
+    }
+    return { data, size, x: x0, y: y0, extent, period, half: meanHalf, mark, markSize };
 }
 
 /** Polygon on the ground, clipped to the camera's near plane (depth ≥ near), so it never pops at the bottom edge. */
@@ -135,7 +220,16 @@ export const CITY_KERB_WIDTH = CITY_KERB;
 type AtlasCut = Pick<Phaser.Textures.Frame, 'cutX' | 'cutY' | 'cutWidth' | 'cutHeight'> & {
     source: { width: number; height: number };
 };
-export function meadowMaterials(frame: (name: string) => AtlasCut) {
+// The river crosses the whole valley, beyond the reach of the road field.
+export function bridgeAxis(t:Track,tour:Tour) {
+    const i=tour.places.findIndex(place=>place.surface==='wood');
+    if(i<0) return [0,0,0,0];
+    const a=required(t.points[required(tour.places[i]).start]);
+    const b=required(t.points[tour.places[i+1]?.start ?? 0]);
+    return [a.x,a.y,b.x-a.x,b.y-a.y];
+}
+
+export function meadowMaterials(frame: (name: string) => AtlasCut,tour:boolean|Tour=false) {
     const rect = (name: string) => {
         const f = frame(name), w = f.source.width, h = f.source.height;
         // Phaser uploads images flipped vertically. Start at the top texel centre and walk down in -V.
@@ -143,13 +237,20 @@ export function meadowMaterials(frame: (name: string) => AtlasCut) {
         const inset = name === 'bitume' ? 1.5 : .5;
         return [(f.cutX + inset) / w, 1 - (f.cutY + inset) / h, (f.cutWidth - 2*inset) / w, (2*inset - f.cutHeight) / h] as const;
     };
-    return { uAsphalt: rect('bitume'), uGrass: rect('herbe'), uStripe: rect('vibreur'), uChecks: rect('ligne'), uBoost: rect('acceleration') };
+    const base={uAsphalt:rect('bitume'),uGrass:rect('herbe'),uStripe:rect('vibreur'),uChecks:rect('ligne'),uBoost:rect('acceleration')};
+    if(!tour) return base;
+    if(typeof tour!=='boolean' && tour.frost) return {...base,uMeadow:rect('traces'),uStone:rect('givre'),uChalk:rect('craie')};
+    const coast=typeof tour!=='boolean' && tour.coast;
+    const wood=typeof tour==='boolean' || !coast || tour.places.some(p=>p.surface==='wood');
+    const uStone=rect('paves'),uWater=rect('eau'),uWood=wood ? rect('bois') : uStone;
+    return coast ? {uStone,uWater,uWood,uRails:rect('rails'),uChalk:rect('craie'),...base} :
+        {uMeadow:rect('panorama'),uStone,uWood,uWater,uSquare:rect('dalles'),...base};
 }
 
 // A pad stores its centre and the forward unit vector divided by its radius.
 const padNames=Array.from({length:8},(_,i)=>'uPad'+String(i));
-export function padUniforms(t:Track) {
-    return Object.fromEntries(padNames.map((name,i)=>{
+export function padUniforms(t:Track,count=padNames.length) {
+    return Object.fromEntries(padNames.slice(0,count).map((name,i)=>{
         const b=t.boosts[i];
         if(!b) return [name,[0,0,0,0]];
         const next=required(t.points[(b.index+1)%t.points.length]);
@@ -166,7 +267,38 @@ export function contrastLift(palette:Palette):number[] {
     const stripe=Math.max(0,34+luma(palette.bitume)-luma(palette.vibreur))/(255-luma(palette.vibreur));
     return delta>0 ? [lift,0,stripe] : [0,lift,stripe];
 }
-export const GROUND_FRAGMENT = `
+function padFunction(shared=false) {
+    const sample=shared ? 'texture2D(uDisk,uBoost.xy+(.5+local*.5)*uBoost.zw).rgb' : 'atlas(uBoost, .5 + local * .5)';
+    return `${shared ? 'uniform sampler2D uDisk;\n' : ''}vec3 padColor(vec3 color, vec2 world, vec4 pad) {
+    if (dot(pad.zw,pad.zw) == 0.) return color;
+    vec2 delta = world - pad.xy;
+    vec2 local = vec2(dot(delta,vec2(-pad.w,pad.z)), -dot(delta,pad.zw));
+    if (dot(local,local) >= 1.) return color;
+    // Retire the rear edge once the disk is behind the driver and outside pickup range.
+    float behind = -dot(pad.xy-uCamera.xy,uCamera.zw);
+    float fade = smoothstep(0.,.4,(length(pad.xy-uCamera.xy)-1.2)*length(pad.zw)-1.);
+    return mix(${sample},color,fade*smoothstep(1.,3.,behind));
+}
+`;
+}
+const projection = `    float x = uView.x + outTexCoord.x * uView.y;
+    float y = (1. - outTexCoord.y) * (640. - uTop) + uTop;
+`;
+const skyBranch = `    if (y < uView.z + .5) {
+        float t = smoothstep(uLens.w, 96., y);
+        gl_FragColor = vec4(mix(uSkyHigh, uSkyTop, t), 1.);
+        return;
+    }
+`;
+const plane = `    float depth = uView.w / (y - uView.z);
+    float forward = depth - uLens.y, side = (x - 180.) * depth / uLens.x;
+    vec2 w = uCamera.xy + vec2(uCamera.z * forward - uCamera.w * side, uCamera.w * forward + uCamera.z * side);
+    // World units covered by one physical pixel, the larger of its two axes on the ground.
+    float aa = max(depth / uLens.x, depth * depth / uView.w) / uLens.z;
+    vec2 uv = (w - uBox.xy) * uBox.z;
+`;
+function groundFragment(variableSize:boolean):string {
+    return `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -200,12 +332,13 @@ uniform vec4 uStripe;
 uniform vec4 uChecks;
 uniform vec4 uFinish;
 uniform float uSurface;
+uniform vec3 uFoliage;
 uniform vec3 uLift;
 uniform vec3 uRoadMean;
 uniform vec3 uStripeMean;
 uniform vec4 uBoost;
 ${padNames.map(name=>'uniform vec4 '+name+';').join('\n')}
-uniform vec3 uTiles;    // road, ground, inner ring
+${variableSize ? 'uniform float uFieldSize;\n' : ''}uniform vec3 uTiles;    // road, ground, inner ring
 const float RANGE = ${SDF_RANGE.toFixed(1)};
 const float PI2 = 6.28318530718;
 const vec3 TUNNEL = vec3(${[TUNNEL_ROAD >> 16 & 255, TUNNEL_ROAD >> 8 & 255, TUNNEL_ROAD & 255].map(v => (v / 255).toFixed(4)).join(', ')});
@@ -214,43 +347,20 @@ float cover(float edge, float d, float aa) { return clamp((edge - d) / aa + .5, 
 vec3 atlas(vec4 rect, vec2 local) {
     return texture2D(uRoad, rect.xy + fract(local) * rect.zw).rgb;
 }
-vec3 padColor(vec3 color, vec2 world, vec4 pad) {
-    if (dot(pad.zw,pad.zw) == 0.) return color;
-    vec2 delta = world - pad.xy;
-    vec2 local = vec2(dot(delta,vec2(-pad.w,pad.z)), -dot(delta,pad.zw));
-    if (dot(local,local) >= 1.) return color;
-    // Retire the rear edge once the disk is behind the driver and outside pickup range.
-    float behind = -dot(pad.xy-uCamera.xy,uCamera.zw);
-    float fade = smoothstep(0.,.4,(length(pad.xy-uCamera.xy)-1.2)*length(pad.zw)-1.);
-    return mix(atlas(uBoost, .5 + local * .5),color,fade*smoothstep(1.,3.,behind));
-}
-// Some GPUs round filtered RG channels independently to bytes. At a carry
+${padFunction()}// Some GPUs round filtered RG channels independently to bytes. At a carry
 // that makes a visible step. Decode the four texels before interpolating.
 float distanceAt(vec2 uv) {
     return dot(texture2D(uField,uv).rg,vec2(256.,1.)) / 257. * 2. * RANGE - RANGE;
 }
 float nearEdge(vec2 uv) {
-    const float size = ${SDF_SIZE.toFixed(1)};
+    ${variableSize ? 'float size = uFieldSize;' : 'const float size = '+SDF_SIZE.toFixed(1)+';'}
     vec2 grid = uv*size-.5, f=fract(grid), p=(floor(grid)+.5)/size;
     vec2 stepX=vec2(1./size,0.), stepY=stepX.yx;
     return mix(mix(distanceAt(p),distanceAt(p+stepX),f.x),
                mix(distanceAt(p+stepY),distanceAt(p+stepX+stepY),f.x),f.y);
 }
 void main() {
-    float x = uView.x + outTexCoord.x * uView.y;
-    float y = (1. - outTexCoord.y) * (640. - uTop) + uTop;
-    if (y < uView.z + .5) {
-        float t = smoothstep(uLens.w, 96., y);
-        gl_FragColor = vec4(mix(uSkyHigh, uSkyTop, t), 1.);
-        return;
-    }
-    float depth = uView.w / (y - uView.z);
-    float forward = depth - uLens.y, side = (x - 180.) * depth / uLens.x;
-    vec2 w = uCamera.xy + vec2(uCamera.z * forward - uCamera.w * side, uCamera.w * forward + uCamera.z * side);
-    // World units covered by one physical pixel, the larger of its two axes on the ground.
-    float aa = max(depth / uLens.x, depth * depth / uView.w) / uLens.z;
-    vec2 uv = (w - uBox.xy) * uBox.z;
-    float d = RANGE, wall = 0.;
+${projection}${skyBranch}${plane}    float d = RANGE, wall = 0.;
     vec2 phase = vec2(1., 0.);
     if (uv.x > 0. && uv.y > 0. && uv.x < 1. && uv.y < 1.) {
         vec4 f = texture2D(uField, uv);
@@ -272,12 +382,16 @@ void main() {
             grass = atlas(uGrass, w / 2.4) + uLift.y;
             grass = mix(grass, uHaze, smoothstep(.035, .45, aa));
             grass *= 1. + (mark.g * 2. - 1.) * RELIEF;
+            grass *= 1. + .14 * (mark.a - 1.) * smoothstep(1.6, 4., d);
+
+            grass += uFoliage * (.25 + .75 * smoothstep(.18, .86, mark.a)) * smoothstep(1., 4., d);
+
             // Beyond the paving, water along the quays and foam at the foot of the cliffs.
             float coast = d + uKerbStyle.z;
             if (uKerbStyle.w > .5) {
                 float shore = uKerbStyle.w > 1.5 ? 37.4 : 26.;
                 vec3 water = vec3(.12,.49,.69) * (.93 + .07 * sin(w.x * 2. + sin(w.y * 5.)));
-                grass = mix(water, mix(vec3(.82,.96,1.),grass,cover(shore-.8,coast,aa)),cover(shore,coast,aa));
+                grass = mix(water, mix(vec3(.82,.96,1.),grass,cover(shore-.8,coast+(mark.a-1.)*3.,aa)),cover(shore,coast+(mark.a-1.)*3.,aa));
             }
             // Frost glints and dark earth flecks belong outside the racing line.
             if (uSurface > 0.) {
@@ -357,6 +471,13 @@ void main() {
     gl_FragColor = vec4(color, 1.);
 }`;
 
+}
+export const GROUND_FRAGMENT=groundFragment(false);
+
+export function tourShader(boosts:number,coast=false,frost=false,canals=false):string {
+    return tourFragment(padNames.slice(0,boosts),padFunction(true),projection+plane,SDF_RANGE,RELIEF_STRENGTH,coast,frost,canals);
+}
+
 type Wrapper = { update(source: unknown, width: number, height: number, flipY: boolean, wrapS: number, wrapT: number, minFilter: number, magFilter: number, format: number): void; flipY: boolean; format: number; pma: boolean };
 const glOf = (scene: Phaser.Scene): WebGLRenderingContext | undefined => ((scene.sys as Phaser.Scenes.Systems | undefined)?.renderer as { gl?: WebGLRenderingContext } | undefined)?.gl;
 export function groundShaderAvailable(scene: Phaser.Scene): boolean {
@@ -380,10 +501,36 @@ export interface GroundMaterials { road: HTMLImageElement | HTMLCanvasElement; g
 
 /** The ground shader and its textures, owned by the scene; one field per track, materials per theme. */
 export class Ground3d {
+    // Build the CPU field alongside the page requests. The synchronous
+    // renderer consumes it once, after all pages and shadows are available.
+    private prepared?:{track:Track;tour:Tour;field:GroundField};
+    async prepare(track:Track,tour:Tour,signal:AbortSignal):Promise<void> {
+        const steps=buildField(track,SDF_SIZE,true,tour);
+        let start=performance.now();
+        while(!signal.aborted) {
+            const step=steps.next();
+            if(step.done) {
+                this.prepared={track,tour,field:step.value};
+                return;
+            }
+            if(performance.now()-start>=6) {
+                await yieldToInput();
+                start=performance.now();
+            }
+        }
+    }
     private shader?: Phaser.GameObjects.Shader;
+    // Phaser keeps each quad's vertex buffer and VAO even after Shader.destroy().
+    private readonly programs=new Map<string,Phaser.GameObjects.Shader>();
+    private programKey(t:Track,tour?:Tour):string {
+        return tour ? (tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-')+String(t.boosts.length) : this.field && this.field.size<SDF_SIZE ? 'derapage-ground-compact' : 'derapage-ground';
+    }
     private track?: Track;
     private field?: GroundField;
     private theme?: string;
+    private fieldPainted=false;
+    private shadows?:Record<string,string>;
+    private tour?:Tour;
     private readonly fieldKey = 'derapage-ground-field';
     private readonly markKey = 'derapage-ground-mark';
     private uniforms: Record<string, number | number[]> = {};
@@ -392,17 +539,29 @@ export class Ground3d {
     /** Bytes held on the GPU by the field and the materials, mipmaps included. */
     memory(): number {
         const field = this.field ? (this.field.size * this.field.size + this.field.markSize * this.field.markSize) * 4 : 0;
+        if(this.fieldPainted || !this.theme) return field;
         return field + Math.round((512 * 512 * 2 + 1024 * 1024 + 128 * 512) * 4 * 4 / 3);
     }
-    ready(t: Track, materials: GroundMaterials | undefined | Palette): boolean {
+    ready(t: Track, materials: GroundMaterials | undefined | Palette,tour?:Tour,shadows?:Record<string,string>,atlasBytes=0): boolean {
         if (!materials) return false;
         const scene = this.scene, painted='bitume' in materials, theme = painted ? 'meadow' : groundOf(t);
-        const changed=this.theme!==theme || this.track!==t;
+        const sameTour=this.tour===tour;
+        const changed=this.theme!==theme || this.track!==t || !sameTour;
+        if(changed) this.hide();
+        if(!this.track || !sameTour || (tour && this.track.boosts.length!==t.boosts.length)) {
+            this.uniforms={};
+        }
+        this.tour=tour;
         if (this.theme !== theme || (painted && changed)) {
-            for (const name of ['road', 'ground', 'inner', 'kerb']) if (scene.textures.exists(`derapage-ground-${name}`)) scene.textures.remove(`derapage-ground-${name}`);
+            for (const name of ['road', 'ground', 'inner', 'kerb']) retireTexture(scene.textures,`derapage-ground-${name}`);
             if(painted) {
                 const texture=scene.textures.get(meadowKey('piste'));
-                Object.assign(this.uniforms, meadowMaterials(name => texture.get(name)),padUniforms(t),{
+                // The shared sheet is a lossless extract of the original orange
+                // frame. Keep the original atlas itself on the first course.
+                const disk=tour && tour.folder!=='pres' ? scene.textures.get(meadowKey('disque')) : texture;
+                const frames=meadowMaterials(name => (name==='acceleration' ? disk : texture).get(name),tour);
+                Object.assign(this.uniforms,frames,padUniforms(t,tour ? t.boosts.length : undefined),{
+                    ...(tour && !tour.coast ? {uBridge:bridgeAxis(t,tour)} : {}),
                     uLift:contrastLift(materials),uRoadMean:materials.bitume.map(v=>v/255),uStripeMean:materials.vibreur.map(v=>v/255),
                 });
             } else {
@@ -414,55 +573,98 @@ export class Ground3d {
             }
             this.theme = theme;
         }
+        // A restart creates a new Track and rolls new tree positions.
+        // Reuse the two GPU fields only if all their geometry still matches.
+        const last=this.track;
+        if(sameTour && changed && painted && last?.circuit===t.circuit && this.field &&
+            this.shadows===shadows && (!tour || (last.trees.length===t.trees.length && t.trees.every((tree,i)=>
+                last.trees[i]?.x===tree.x && last.trees[i].y===tree.y && last.trees[i].radius===tree.radius))) &&
+            t.points.every((p,i)=>
+                last.points[i]?.x===p.x && last.points[i].y===p.y && last.widths[i]===t.widths[i] &&
+                last.heights[i]===t.heights[i] && last.distances[i]===t.distances[i]) && last.length===t.length &&
+            this.fieldPainted) {
+            keepMoorings(last,t);
+            this.track=t;
+            return true;
+        }
         if (changed) {
-            const field = groundField(t,SDF_SIZE,painted);
-            if (scene.textures.exists(this.fieldKey)) scene.textures.remove(this.fieldKey);
-            const texture = scene.textures.addUint8Array(this.fieldKey, field.data, field.size, field.size);
-            const gl = glOf(scene), wrapper = texture?.source[0]?.glTexture as Wrapper | undefined;
-            if (gl && wrapper) {
-                // Raw data: no premultiplication, rows in world order, filtered linearly.
-                wrapper.pma = false;
-                wrapper.update(field.data, field.size, field.size, false, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE, gl.LINEAR, gl.LINEAR, wrapper.format);
-            }
-            if (scene.textures.exists(this.markKey)) scene.textures.remove(this.markKey);
-            const marks = scene.textures.addUint8Array(this.markKey, field.mark, field.markSize, field.markSize);
-            const markWrapper = marks?.source[0]?.glTexture as Wrapper | undefined;
-            if (gl && markWrapper) {
-                markWrapper.pma = false;
-                markWrapper.update(field.mark, field.markSize, field.markSize, false, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE, gl.LINEAR, gl.LINEAR, markWrapper.format);
-            }
-            this.track = t; this.field = field;
+            // Older kits include a separate panorama and variety atlas.
+            // A 4x4 block of the field plus one mark costs 17 RGBA texels.
+            const size=tour ? SDF_SIZE : Math.min(SDF_SIZE,4*Math.floor(Math.sqrt((74_000_000-atlasBytes)/68)));
+            const prepared=this.prepared;
+            this.prepared=undefined;
+            const field=painted && prepared?.track===t && prepared.tour===tour ?
+                prepared.field : groundField(t,size,painted,tour);
+            if(tour && shadows) castShadows(t,tour,shadows,field);
+            for(const program of this.programs.values()) program.setTextures([]);
+            // Keep the source and wrapper for a new seed, including context restore.
+            const gl=glOf(scene);
+            const upload=(key:string,data:Uint8Array,size:number,previous?:Uint8Array)=>{
+                const reuse=previous && scene.textures.exists(key);
+                const pixels=reuse ? previous : data;
+                if(reuse) pixels.set(data);
+                const texture=reuse ? scene.textures.get(key) : scene.textures.addUint8Array(key,pixels,size,size);
+                const wrapper=texture?.source[0]?.glTexture as Wrapper | undefined;
+                if(gl && wrapper) {
+                    wrapper.pma=false;
+                    wrapper.update(pixels,size,size,false,gl.CLAMP_TO_EDGE,gl.CLAMP_TO_EDGE,gl.LINEAR,gl.LINEAR,wrapper.format);
+                }
+                return pixels;
+            };
+            field.data=upload(this.fieldKey,field.data,field.size,this.field?.data);
+            field.mark=upload(this.markKey,field.mark,field.markSize,this.field?.mark);
+            this.shadows=shadows;
+            this.track = t; this.field = field; this.fieldPainted=painted;
+            this.shader=this.programs.get(this.programKey(t,tour));
             this.shader?.setTextures([this.fieldKey]);
         }
         return true;
     }
-    draw(t: Track, camera: Vec & { angle: number }, view: { left: number; width: number; horizon: number; heightFocal: number; focal: number; behind: number; zoom: number; skyFade: number }, sky: { top: number; high: number; haze: number }): void {
+    draw(t: Track, camera: Vec & { angle: number }, view: { left: number; width: number; horizon: number; heightFocal: number; focal: number; behind: number; zoom: number; skyFade: number; kartHalf?:number }, sky: { top: number; high: number; haze: number }): void {
         const field = required(this.field), style = groundTheme(t);
         if (!this.shader) {
-            const uniforms = this.uniforms;
             this.shader = this.scene.add.shader({
-                name: 'derapage-ground', fragmentSource: GROUND_FRAGMENT,
+                name: this.programKey(t,this.tour),
+                fragmentSource: this.tour ? tourShader(t.boosts.length,Boolean(this.tour.coast),this.tour.frost,this.tour.canals) : field.size<SDF_SIZE ? groundFragment(true) : GROUND_FRAGMENT,
                 setupUniforms: (set: (name: string, value: unknown) => void) => {
-                    set('uField', 0); set('uRoad', 1); set('uGround', 2); set('uInner', 3); set('uKerb', 4); set('uMark', 5);
+                    const atlas=this.theme==='meadow';
+                    set('uField', 0); set('uRoad', 1); set('uMark', 5);
+                    if(this.tour && t.boosts.length) set('uDisk',this.tour.folder==='pres' ? 1 : 2);
+                    if(!this.tour) {
+                        set('uGround', atlas ? 1 : 2); set('uInner', atlas ? 1 : 3); set('uKerb', atlas ? 1 : 4);
+                    }
                     this.bindMaterials();
-                    for (const [name, value] of Object.entries(uniforms)) set(name, value);
+                    for (const [name, value] of Object.entries(this.uniforms)) set(name, value);
                 },
             }, 0, 0, 360, 640, [this.fieldKey]);
+            this.programs.set(this.programKey(t,this.tour),this.shader);
             this.shader.setOrigin(0, 0).setDepth(.5);
         }
         // The panorama already covers the sky. Leave one unit of overlap.
-        const top=this.theme==='meadow' ? view.horizon-1 : 0;
+        const top=this.tour ? view.horizon+PANORAMA_OVERLAP-1 : this.theme==='meadow' ? view.horizon-1 : 0;
+        if(this.tour) {
+            const bridge=this.uniforms.uBridge;
+            if(Array.isArray(bridge)) this.uniforms.uRiver=riverView(bridge,camera);
+        }
         const {a,b}=t.finishLine;
+        const margin=t.circuit.theme.urban ? URBAN_MARGIN : this.tour?.border?.margin;
+        const kerbEnd=margin!==undefined ? margin+(view.kartHalf ?? 2) : 1.4;
         Object.assign(this.uniforms, {
-            uTop:top, uSurface:t.circuit.snow.length ? 1 : t.circuit.family==='bmx' ? 2 : 0,
+            ...(!this.tour ? {
+                ...(field.size<SDF_SIZE ? {uFieldSize:field.size} : {}),
+                uFoliage:view.width<=640 ? [0,0,0] : t.circuit.name===circuits[19]?.name ? [.18,.09,.025] :
+                    t.circuit.name===circuits[25]?.name ? [-.078,-.012,-.32] : [0,0,0],
+                uSurface:t.circuit.snow.length ? 1 : t.circuit.family==='bmx' ? 2 : 0,
+                uTint: style.tint, uKerbColor: rgb(style.kerbColor), uSkyTop: rgb(sky.top), uSkyHigh: rgb(sky.high), uHaze: rgb(sky.haze),
+                uTiles: [TILE.road, TILE.ground, style.ring === 'grass' ? TILE.grass : TILE.ground],
+            } : {}),
+            uTop:top,
             uFinish:this.theme==='meadow' ? [a.x,a.y,b.x-a.x,b.y-a.y] : [0,0,0,0],
             uCamera: [camera.x, camera.y, Math.cos(camera.angle), Math.sin(camera.angle)],
             uView: [view.left, view.width, view.horizon, view.heightFocal],
             uLens: [view.focal, view.behind, view.zoom, view.skyFade],
             uBox: [field.x, field.y, 1 / field.extent, field.period],
-            uKerbStyle: [style.kerb === 'drawn' ? 0 : style.kerb === 'plain' ? 1 : 2, style.kerb === 'drawn' ? KERB.width : CITY_KERB, field.half, style.ring === 'grass' ? 1 : style.ring === 'cliffs' ? 2 : 0],
-            uTint: style.tint, uKerbColor: rgb(style.kerbColor), uSkyTop: rgb(sky.top), uSkyHigh: rgb(sky.high), uHaze: rgb(sky.haze),
-            uTiles: [TILE.road, TILE.ground, style.ring === 'grass' ? TILE.grass : TILE.ground],
+            uKerbStyle: [style.kerb === 'drawn' ? 0 : style.kerb === 'plain' ? 1 : 2, this.tour?.coast || this.tour?.border?.margin ? kerbEnd : style.kerb === 'drawn' ? KERB.width : CITY_KERB, field.half, style.ring === 'grass' ? 1 : style.ring === 'cliffs' ? 2 : 0],
         });
         this.shader.setPosition(view.left, top).setSize(view.width, 640-top).setDisplaySize(view.width, 640-top).setVisible(true);
     }
@@ -473,15 +675,29 @@ export class Ground3d {
     private bindMaterials(): void {
         const gl = glOf(this.scene);
         if (!gl) return;
+        if(this.theme==='meadow') {
+            // Phaser binds only unit zero. Avoid a synchronous GL state query
+            // and three redundant bindings of the same road atlas.
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D,this.scene.textures.get(meadowKey('piste')).source[0]?.glTexture?.webGLTexture ?? null);
+            if(this.tour && this.tour.folder!=='pres' && this.track?.boosts.length) {
+                gl.activeTexture(gl.TEXTURE2);
+                gl.bindTexture(gl.TEXTURE_2D,this.scene.textures.get(meadowKey('disque')).source[0]?.glTexture?.webGLTexture ?? null);
+            }
+            gl.activeTexture(gl.TEXTURE5);
+            gl.bindTexture(gl.TEXTURE_2D,this.scene.textures.get(this.markKey).source[0]?.glTexture?.webGLTexture ?? null);
+            gl.activeTexture(gl.TEXTURE0);
+            return;
+        }
         const active = gl.getParameter(gl.ACTIVE_TEXTURE) as number;
         const anisotropic = gl.getExtension('EXT_texture_filter_anisotropic');
         ['road', 'ground', 'inner', 'kerb', 'mark'].forEach((name, i) => {
-            const wrapper = this.scene.textures.get(this.theme==='meadow' && name!=='mark' ? meadowKey('piste') : `derapage-ground-${name}`).source[0]?.glTexture as { webGLTexture?: WebGLTexture | null } | undefined;
+            const wrapper = this.scene.textures.get(`derapage-ground-${name}`).source[0]?.glTexture as { webGLTexture?: WebGLTexture | null } | undefined;
             const texture = wrapper?.webGLTexture ?? null;
             gl.activeTexture(gl.TEXTURE1 + i);
             gl.bindTexture(gl.TEXTURE_2D, texture);
             // The ground is seen at a grazing angle: anisotropic filtering keeps the far paving and grass sharp, without trails.
-            if (this.theme !== 'meadow' && texture && name !== 'mark' && anisotropic && !this.anisotropic.has(texture)) {
+            if (texture && name !== 'mark' && anisotropic && !this.anisotropic.has(texture)) {
                 this.anisotropic.add(texture);
                 gl.texParameterf(gl.TEXTURE_2D, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number));
             }
@@ -489,9 +705,25 @@ export class Ground3d {
         gl.activeTexture(active);
     }
     hide(): void { this.shader?.setVisible(false); }
+    release():void {
+        this.prepared=undefined;
+        this.hide();
+        for(const shader of this.programs.values()) shader.setTextures([]);
+        this.shader=undefined;
+        this.track=undefined;
+        this.theme=undefined;
+        this.tour=undefined;
+        this.shadows=undefined;
+        this.uniforms={};
+        const field=this.field;
+        this.field=undefined;
+        retireTexture(this.scene.textures,this.fieldKey,field?.data.byteLength);
+        retireTexture(this.scene.textures,this.markKey,field?.mark.byteLength);
+        for(const name of ['road','ground','inner','kerb']) retireTexture(this.scene.textures,`derapage-ground-${name}`);
+    }
     destroy(): void {
-        this.shader?.destroy(); this.shader = undefined;
-        this.track = undefined; this.theme = undefined; this.field = undefined;
-        for (const name of ['field', 'mark', 'road', 'ground', 'inner', 'kerb']) if (this.scene.textures.exists(`derapage-ground-${name}`)) this.scene.textures.remove(`derapage-ground-${name}`);
+        this.release();
+        for(const shader of this.programs.values()) shader.destroy();
+        this.programs.clear();
     }
 }

@@ -1,0 +1,155 @@
+import type { Vec } from '../../engines/derapage/track';
+
+// Continue the stripe under the fence across the largest half-width step.
+export const SNOW_KERB_OVERLAP=.75;
+
+function smooth(a:number,b:number,x:number):number {
+    const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
+    return t*t*(3-2*t);
+}
+
+// The river opens into the distance only from the bridge. Compute both
+// camera-dependent weights once for the frame, including the return straight.
+export function riverView([x=0,y=0,dx=0,dy=0]:number[],camera:Vec):number[] {
+    const length=Math.hypot(dx,dy);
+    if(!length) return [0,0,0,0];
+    const along=((camera.x-x)*dx+(camera.y-y)*dy)/length;
+    const across=Math.abs((camera.y-y)*dx-(camera.x-x)*dy)/length;
+    return [length,1/length,smooth(0,15,Math.min(along,length-along))*(1-smooth(18,34,across)),1-smooth(36,58,across)];
+}
+
+// Only the six-place renderer uses this field layout. The panorama covers
+// the sky and all depths beyond 99 units, including the old haze transition.
+export function tourFragment(pads:string[],padFunction:string,projection:string,range:number,relief:number,coast=false,frost=false,canals=false):string {
+    const verge=frost ? `    vec3 snow=mix(mirrored(uGrass,w/6.),mirrored(uMeadow,w/17.),.55);
+    return snow*(1.+(mark.g*2.-1.)*RELIEF+.09*(mark.a-.5));` : coast ? `    float water=(mark.g-.502)*8.22;
+    float wet=smoothstep(-aa,aa,water);
+    vec3 tiles=mix(mirrored(uGrass,w/9.),vec3(.69,.48,.36),.32*smoothstep(.12,.95,aa));
+    if(mark.a>.01 && d>5. && d<13.) {
+        vec4 rail=texture2D(uRoad,uRails.xy+vec2((d-5.)/8.,fract(atan(phaseY,phaseX)*2./PI2))*uRails.zw);
+        tiles=mix(tiles,rail.rgb,rail.a*mark.a);
+    }
+    if(water < -aa) return tiles;
+    vec3 waves=${canals ? 'mirrored(uWater,w/14.)' : 'mix(mirrored(uWater,w/14.),vec3(.025,.61,.65),.74*smoothstep(.08,.58,aa))'};
+    waves*=.64+.36*smoothstep(.15,1.4,water);
+    return mix(tiles,waves,wet);` : `    float channel=0.;
+    vec3 river=vec3(0.);
+    if(uRiver.w>0.) {
+        vec2 axis=uBridge.zw*uRiver.y, delta=w-uBridge.xy;
+        float along=dot(delta,axis), across=dot(delta,vec2(-axis.y,axis.x));
+        float bank=min(along,uRiver.x-along);
+        float narrow=smoothstep(-3.,2.,bank)*(1.-smoothstep(18.,24.,abs(across)));
+        float openWater=smoothstep(-3.,2.,bank+1.65*max(0.,abs(across)-20.));
+        float wood=smoothstep(.86,.99,mark.b);
+        channel=mix(narrow,openWater,uRiver.z)*uRiver.w*(1.-wood*smoothstep(.35,.8,mark.a));
+        if(channel>0.) {
+            float deck=wood*smoothstep(.61,.74,mark.g);
+            if(deck<1.) {
+                river=mirrored(uWater,vec2(across,along)/18.);
+                river=mix(river,vec3(.035,.61,.63),.82*smoothstep(.035,.26,aa));
+            }
+            if(deck>0.) river=mix(river,mirrored(uWood,w/7.),deck);
+            if(channel>=1.) return river;
+        }
+    }
+    float square=special*(1.-bridge);
+    vec3 ground=vec3(0.);
+    if(square<1.) {
+        vec2 patch=vec2(w.x+.41*w.y,w.y-.41*w.x);
+        vec3 flowers=atlas(uMeadow,vec2(.055+.3*abs(2.*fract(patch.x/94.)-1.),
+            .82+.135*abs(2.*fract(patch.y/45.)-1.)));
+        ground=mix(atlas(uGrass,w/2.4)+uLift.y,flowers,.19+.56*smoothstep(14.,54.,depth));
+        ground*=1.+(mark.g*2.-1.)*RELIEF;
+        ground*=1.+.14*(mark.a-1.)*smoothstep(1.6,4.,d);
+    }
+    if(square>0.) {
+        vec2 tile=vec2(dot(w,vec2(.8,.6))/4.5,dot(w,vec2(-.6,.8))/12.);
+        vec3 paving=mix(mirrored(uSquare,tile),vec3(.69,.49,.35),.78*smoothstep(.04,.32,aa));
+        ground=mix(ground,paving,square);
+    }
+    return mix(ground,river,channel);`;
+    const marks=coast ? 'texture2D(uMark,uv)' : 'mix(texture2D(uMark,uv),vec4(0.,.5,0.,1.),smoothstep(20.,38.,d))';
+    const bank=coast ? 'phase.x,phase.y' : 'special,bridge';
+    const mixAmount=coast ? 'special*(.88-.53*smoothstep(.085,1.,aa))' : '.51*special*(1.-smoothstep(.12,1.,aa))';
+    // Extend the paving to the urban rail while keeping lane markings
+    // and tile pitch anchored to the original centre line.
+    const lines=coast || frost ? `        line=max(line,dash*cover(.115,abs(lateral-3.43),aa));
+        asphalt=mix(asphalt,atlas(uChalk,w/4.),line*(1.-smoothstep(.28,1.,aa)));
+` : `        line=max(line,(1.-special)*dash*cover(.16,abs(lateral-3.43),aa));
+        asphalt=mix(asphalt,vec3(1.,.945,.84),line*(1.-smoothstep(.28,1.,aa)));
+`;
+    return `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 outTexCoord;
+uniform sampler2D uField, uRoad, uMark;
+uniform vec4 uCamera, uView, uLens, uBox, uKerbStyle, uFinish, uBridge, uRiver;
+uniform vec4 uAsphalt, uGrass, uMeadow, uStripe, uStone, uWood, uWater, uSquare, uBoost;
+${coast || frost ? 'uniform vec4 uRails, uChalk;\n' : ''}uniform vec3 uLift, uRoadMean, uStripeMean;
+uniform float uTop;
+const float PI2=6.28318530718;
+const float RELIEF=${relief.toFixed(2)};
+float cover(float edge,float d,float aa) { return clamp((edge-d)/aa+.5,0.,1.); }
+vec3 atlas(vec4 rect,vec2 p) {
+    return texture2D(uRoad,rect.xy+fract(p)*rect.zw).rgb;
+}
+vec3 mirrored(vec4 rect,vec2 p) {
+    return texture2D(uRoad,rect.xy+abs(2.*fract(.5*p)-1.)*rect.zw).rgb;
+}
+${pads.map(name=>'uniform vec4 '+name+';').join('\n')}
+${pads.length ? padFunction : ''}
+vec3 verge(vec2 w,vec4 mark,float d,float aa,float depth,${coast ? 'float phaseX,float phaseY' : 'float special,float bridge'}) {
+${verge}
+}
+void main() {
+${projection}
+    vec4 field=texture2D(uField,uv);
+    float coarse=(2.*field.r-1.)*${range.toFixed(1)};
+    float d=coarse;
+${canals ? '    float original=18.*field.g-8.; d=original-(uKerbStyle.y-1.4);' : frost ? '    d=18.*field.g-8.-(uKerbStyle.y-1.4);' : coast ? '    if(coarse<1.75) d=13.*field.g-11.;\n    float original=d; d-=uKerbStyle.y-1.4;' : `    if(abs(coarse+1.)<2.6 || abs(coarse+11.)<2.6)
+        d=6.*field.g-(coarse < -7. ? 14. : 4.);`}
+    vec2 phase=field.ba*2.-1.;
+    vec4 mark=${marks};
+    float special=smoothstep(.15,.38,mark.b), bridge=smoothstep(.63,.86,mark.b);
+    float road=cover(0.,d,aa*1.5), kerb=cover(${frost ? (1.4+SNOW_KERB_OVERLAP).toFixed(2) : '1.4'},d,aa);
+    vec3 color=vec3(0.);
+    if(kerb<1. && road<1.) color=verge(w,mark,${coast ? 'original' : 'd'},aa,depth,${bank});
+    if(kerb>0. && road<1.) {
+        vec3 stripe=atlas(uStripe,vec2(clamp(d/1.4,0.,.9999),atan(phase.y,phase.x)/PI2));
+        stripe=mix(mix(stripe,vec3(1.),uLift.z),uStripeMean,smoothstep(.3,1.,aa*8./uBox.w));
+        color=mix(color,stripe,kerb);
+    }
+    if(road>0.) {
+        float lateral=${frost ? '18.*field.g-8.' : coast ? 'original' : 'd'}+uKerbStyle.z;
+        float grain=cover(-.20,d,aa*1.5);
+        vec3 asphalt=uRoadMean;
+        if(aa<.45 && grain>0.) asphalt=mix(atlas(uAsphalt,w/2.)+uLift.x,uRoadMean,smoothstep(.035,.45,aa));
+        ${canals ? '' : 'asphalt=mix(vec3(1.,.967,.92),asphalt,grain);'}
+        ${frost ? 'asphalt=mix(asphalt,mirrored(uStone,w/5.),.06);' : `if(special>0.${coast ? '' : ' && aa<1.'}) {
+            vec2 tile=${coast ? 'w/8.' : 'vec2(lateral/14.,atan(phase.y,phase.x)*2./PI2)'};
+            vec3 surface=mirrored(bridge<1. ? uStone : uWood,tile);
+            if(bridge>0. && bridge<1.) surface=mix(surface,mirrored(uWood,tile),bridge);
+            asphalt=mix(asphalt,surface,${mixAmount});
+        }`}
+        // cos(2*pi*.22) and its slope at the end of the dash.
+        float dash=cover(-.187381,-phase.x,aa*6.172/uBox.w);
+        float line=${canals ? 'cover(.12,abs(d+.82),aa);' : frost ? '0.;' : coast ? 'max(cover(.09,abs(d+.9),aa),dash*cover(.1,abs(d+1.6),aa));' : 'max(cover(.14,abs(d+1.6),aa),dash*cover(.17,abs(d+2.8),aa));'}
+${lines}        color=mix(color,asphalt,road);
+    }
+    color=mix(color,vec3(.11,.055,.21),mark.r*.31);
+    ${pads.map(name=>'color = padColor(color,w,'+name+');').join('\n    ')}
+    vec2 axis=normalize(uFinish.zw), offset=w-uFinish.xy;
+    float along=dot(offset,axis), across=dot(offset,vec2(-axis.y,axis.x));
+    float edge=max(abs(across)-.47,max(-along,along-length(uFinish.zw)));
+    if(edge<aa*.5) {
+        vec2 tile=vec2(along,across+1.)*.5;
+        vec2 bands=clamp((1.-4.*abs(fract(tile+.25)-.5))/aa,-1.,1.);
+        vec3 checks=mix(vec3(.12,.07,.20),vec3(1.,.96,.86),.5-.5*bands.x*bands.y);
+        color=mix(color,checks,cover(0.,edge,aa)*min(1.,2./aa));
+    }
+    gl_FragColor=vec4(color,1.);
+}`;
+}

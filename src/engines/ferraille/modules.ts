@@ -48,8 +48,12 @@ export function stepModules(s: State, shift: (axis: 'x' | 'y', amount: number) =
         }
         if (m.kind === 'gate' || m.kind === 'secret') {
             const previous = m.value;
+            // Crouched or in the air, a diagonal shot leaves level: same rule as the engine's own shots.
+            const flat = s.input.x !== 0 && (!s.grounded || s.crouched);
+            const level = s.facing > 0 && (s.input.y === 0 || flat && s.input.x > 0);
+            const up = s.input.y < 0 && s.input.x >= 0 && !flat;
             // A hero pressed against the door opens it by shooting straight ahead too.
-            if (s.input.fire && m.value < (m.kind === 'gate' ? 18 : 30) && h.x > m.x - 100 && h.x < m.x + m.w && (m.kind === 'secret' || s.input.y < 0 || s.facing > 0 && h.x + h.w > m.x + 40)) m.value++;
+            if (s.input.fire && m.value < (m.kind === 'gate' ? 18 : 30) && h.x > m.x - 100 && h.x < m.x + m.w && (m.kind === 'secret' || up || level && h.x + h.w > m.x + 44)) m.value++;
             if (m.value < (m.kind === 'gate' ? 18 : 30) && h.x + h.w > m.x + 45 && h.x < m.x + 64) { h.x = m.x + 45 - h.w; h.vx = 0; }
             if (m.kind === 'secret' && previous < 30 && m.value === 30) { s.bonuses.push({ x: m.x + 70, y: 232, w: 16, h: 24, kind: 'shield' }); }
         }

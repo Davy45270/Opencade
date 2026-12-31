@@ -41,3 +41,34 @@ test.each(levels)('level %i: shooting away from the door leaves it shut',level=>
     for(let i=0;i<30;i++) engine.step(DT);
     expect(door.value).toBe(0);
 });
+
+test.each(levels)('level %i: shooting at the floor in front of the door leaves it shut',level=>{
+    const {engine,s,door}=atDoor(level);
+    s.hero.x=door.x+45-s.hero.w; s.facing=1;
+    engine.input({...press,x:0,y:1});
+    for(let i=0;i<30;i++) engine.step(DT);
+    expect(door.value).toBe(0);
+});
+
+test.each(levels)('level %i: a level shot while creeping forward opens the door too',level=>{
+    const {engine,door}=atDoor(level);
+    engine.input({...press,y:1});
+    for(let i=0;i<240 && door.value<18;i++) engine.step(DT);
+    expect(door.value).toBeGreaterThanOrEqual(18);
+});
+
+test.each(levels)('level %i: jumping back and aiming up fires level, away from the door, and leaves it shut',level=>{
+    const {engine,s,door}=atDoor(level);
+    s.hero.x=door.x+27;
+    engine.input({x:-1,y:-1,jump:true,fire:true});
+    for(let i=0;i<18;i++) engine.step(DT);
+    expect(door.value).toBe(0);
+});
+
+test.each(levels)('level %i: aiming straight up near the door still opens it',level=>{
+    const {engine,s,door}=atDoor(level);
+    s.hero.x=door.x+20; s.grounded=true;
+    engine.input({x:0,y:-1,jump:false,fire:true});
+    for(let i=0;i<30;i++) engine.step(DT);
+    expect(door.value).toBe(18);
+});

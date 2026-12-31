@@ -1,16 +1,33 @@
+import { bases, treeBases } from './feet';
+import { Random } from '../../engines/shared/random';
+import { circuits } from '../../engines/derapage/circuits';
+import { kits } from './meadow-atlas';
+import { collections, type Design } from './variety-data';
 import { required } from '../../engines/derapage/access';
+import { railSections } from './rails';
 import { inTunnel } from './surface';
 import type Phaser from 'phaser';
 import type { Primitive } from '../../characters/model';
 import { renderCharacter } from '../../characters/phaser';
 import { at, nearest, wrap, TREE_CLEARANCE, type Track, type Vec } from '../../engines/derapage/track';
-import { DECOR_MARGIN, decorFootprint, decorReach, decorTop, isDecor, type DecorKind } from './decor-sprites';
+import { paintedTree } from './tree-sprites';
+import { KART_HEIGHT, DECOR_MARGIN, decorFootprint, decorReach, decorTop, isDecor, type DecorKind } from './decor-sprites';
 
 export const sceneryKinds = ['building','lamp','crossing','fence','flowers','hay','rock','turn','arrow','stand','flag','banner','fir','stump','pond','bollard','cargo','dockLamp','cliff','bush','stones','pennant','mound','ribbon','tree','barrier','sign','tyres','crystal'] as const;
 export type SceneryKind = typeof sceneryKinds[number];
 /** `angle`: heading of the road at a drawn prop (barrier and crate lie along it, the sign faces the karts coming
  *  down it); `mirror`: a sign announcing a left bend; `alt`: the blue and yellow sign, every other one. */
-export interface Scenery extends Vec { kind: SceneryKind; radius: number; angle?: number; mirror?: boolean; alt?: boolean }
+export interface Scenery extends Vec { kind: SceneryKind; radius: number; angle?: number; mirror?: boolean; alt?: boolean;
+    bend?:number;
+    patch?:boolean;
+    bed?:boolean;
+    middle?:'group'|'gap';
+    grove?:boolean;
+    fenceLine?:boolean;
+    canopy?: {frame:Exclude<ReturnType<typeof paintedTree>,'rocher'>; height:number};
+    obstacle?: { segment:number; frame:ReturnType<typeof paintedTree>|'foin'|'buisson'; compact:boolean; opacity?:number; width:number; foot:number; origin:number; scale:number; mirror:boolean; tint:number };
+    paint?: { name:string; design:Design; unit:number; mirror:boolean; tint:number; poses?:string[] };
+}
 const cache = new WeakMap<Track, readonly Scenery[]>();
 /** Theme colours identify the existing eight palettes without changing engine data. */
 export function sceneryTheme(t: Pick<Track,"circuit">): number {
@@ -241,61 +258,438 @@ export function groundTexture(g: Phaser.GameObjects.Graphics,t:Track,project:(x:
     }
 }
 
-export function roadClearance(t: Track, q: Vec): number {
+export function roadClearance(t: Track, q: Vec, limit=Infinity): number {
     let gap = Infinity;
     const test = (a: Vec, b: Vec, width: number) => {
+        const reach=limit+width/2;
+        if(q.x+reach<Math.min(a.x,b.x) || q.x-reach>Math.max(a.x,b.x) ||
+            q.y+reach<Math.min(a.y,b.y) || q.y-reach>Math.max(a.y,b.y)) return;
         const dx=b.x-a.x, dy=b.y-a.y;
         const u=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/(dx*dx+dy*dy)));
         gap=Math.min(gap,Math.hypot(q.x-a.x-u*dx,q.y-a.y-u*dy)-width/2);
     };
-    for (const [i,a] of t.points.entries()) test(a,required(t.points[(i+1)%t.points.length]),required(t.widths[i]));
+    for (let i=0;i<t.points.length;i++) {
+        test(required(t.points[i]),required(t.points[(i+1)%t.points.length]),required(t.widths[i]));
+        if(gap<limit && Number.isFinite(limit)) return gap;
+    }
     const fork=t.circuit.shortcut;
     if (fork) test(required(t.points[fork.from]),required(t.points[fork.to]),fork.width);
     return gap;
 }
 
+const tints=[0xfff0d9,0xdceeff,0xe5ffda,0xffdfef,0xffffff];
+
+function dressObstacles(t:Track,level:number,items:Scenery[]) {
+    const key=required(kits[level]),kit=collections[key];
+    const random=new Random(41231+level);
+    const trees=items.filter(o=>o.kind==='tree').map(o=>{
+        const n=nearest(t,o);
+        return {o,n,side:Math.sign((o.x-n.x)*n.nx+(o.y-n.y)*n.ny)};
+    }).sort((a,b)=>a.n.along-b.n.along);
+    // Prefer local trunks and lamps. Wide facades stay on the distant banks.
+    const options=[...Object.keys(bases[key]),''];
+    const slots=trees.map(({o,n,side})=>{
+        const tree=paintedTree(key,o);
+        const scale=.87+.07*random.next(),mirror=random.next()<.5,tint=required(tints[Math.floor(random.next()*tints.length)]);
+        const choices=options.flatMap((name,index)=>{
+            const compact=name==='rocher' || name==='foin' || name==='buisson';
+            const frame:NonNullable<Scenery['obstacle']>['frame']=compact ? name : tree;
+            const design=compact ? undefined : kit.decor[name];
+            const bounds=name ? bases[key][name] : tree==='rocher' ? undefined : treeBases[tree];
+            if(!bounds) return [];
+            const [left,right,w]=bounds;
+            const base=(right-left)/w;
+            // Small kit props are anchored by their base. Trees and variety
+            // frames have a fixed reference height and may not always fit.
+            const reference=compact ? 4.5/base : design ? KART_HEIGHT*design.hauteur*w/design.utile[1] :
+                KART_HEIGHT*3*w/160;
+            const ratio=2*o.radius/(reference*base);
+            // A narrow painting shrinks to stay sharp beside the road on a
+            // phone. If its foot no longer fits, another one takes the place.
+            const sharp=design ? SHARP_WIDTH*w/reference : Infinity;
+            const factor=Math.min(1.59*ratio,Math.max(scale,ratio*1.01),sharp);
+            if(factor<.851 || factor>1.2 || factor<ratio) return [];
+            const width=reference*factor,centre=(left+right)/(2*w);
+            return [{name,design,frame,compact,factor,width,base,centre,rank:index*.12+random.next()+(design ? 0 : compact ? .65 : .35)}];
+        }).sort((a,b)=>a.rank-b.rank);
+        return {o,segment:n.index,side,mirror,tint,choices};
+    });
+    // Close all three rings (lap, left bank, right bank). A small foot may
+    // rule out a lamp, so retry the preceding slot if the seam has no choice.
+    const chosen: (typeof slots)[number]['choices']=[];
+    const failed=new Set<string>();
+    const firstLeft=slots.findIndex(v=>v.side<0),firstRight=slots.findIndex(v=>v.side>0);
+    const sides=slots.map(v=>v.side);
+    const lastLeft=sides.lastIndexOf(-1),lastRight=sides.lastIndexOf(1);
+    function assign(i:number,left?:string,right?:string):boolean {
+        if(i===slots.length) return true;
+        const {side,choices}=required(slots[i]);
+        const last=chosen[i-1]?.name;
+        const state=[i,left,right,last,chosen[firstLeft]?.name,chosen[firstRight]?.name].join('/');
+        if(failed.has(state)) return false;
+        const end=i===(side<0 ? lastLeft : lastRight);
+        const first=chosen[side<0 ? firstLeft : firstRight]?.name;
+        const unused=(name:string)=>!chosen.some(v=>v.name===name);
+        const order=i<options.length ? choices.slice().sort((a,b)=>Number(unused(b.name))-Number(unused(a.name))) : choices;
+        for(const candidate of order) {
+            const name=candidate.name;
+            if(name===last || i===slots.length-1 && name===chosen[0]?.name ||
+                name===(side<0 ? left : right) || end && name===first) continue;
+            chosen.push(candidate);
+            if(assign(i+1,side<0 ? name : left,side>0 ? name : right)) return true;
+            chosen.pop();
+        }
+        failed.add(state);
+        return false;
+    }
+    assign(0);
+    for(const [i,{o,segment,mirror,tint,choices}] of slots.entries()) {
+        const {name,design,frame,compact,width,factor,base,centre}=required(chosen[i] ?? choices[0]);
+        o.obstacle={segment,frame,compact,width,foot:width*base,scale:factor,mirror,tint,origin:mirror ? 1-centre : centre};
+        if(design) o.paint={name,design,unit:KART_HEIGHT*factor,mirror,tint};
+    }
+}
+
 const meadows = new WeakMap<Track, readonly Scenery[]>();
 /** Check the whole billboard against every road segment, including the shortcut. */
+/** World units per painted pixel: twice the size of the drawing on a 390 x 844
+ * phone with three physical pixels per point, at the closest solid view. */
+const SHARP_WIDTH=2/(6.84*844*3/640);
 export function meadowScenery(t:Track):readonly Scenery[] {
     const cached=meadows.get(t);
     if(cached) return cached;
+    const level=circuits.findIndex(c=>c.name===t.circuit.name);
     const items:Scenery[]=t.trees.map(tree=>({...tree,kind:'tree'}));
-    const room=(o:Scenery)=>roadClearance(t,o)>=o.radius+1.5;
-    const space=(o:Scenery)=>items.every(p=>Math.hypot(o.x-p.x,o.y-p.y)>o.radius+p.radius);
-    for(const bend of bends(t)) {
-        for(const lead of [26,14,2]) {
-            const sign=beside(t,bend.along-lead,bend.right ? -1 : 1,'sign',3.5,!bend.right);
-            if(room(sign)) items.push(sign);
-        }
-    }
+    const rails=railSections(t);
+    const room=(o:Scenery)=>roadClearance(t,o)>=o.radius+1.5 && rails.every(({outside})=>{
+        const a=required(outside[0]),b=required(outside[1]);
+        const dx=b.x-a.x,dy=b.y-a.y;
+        const u=Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.y-a.y)*dy)/(dx*dx+dy*dy)));
+        return (a.x+u*dx-o.x)**2+(a.y+u*dy-o.y)**2>o.radius**2;
+    });
+    // Reserve both possible banks of each physical tree. Its actual side,
+    // trunk radius and setback vary with the race seed, unlike the scenery.
+    const short=t.circuit.theme.urban || t.circuit.theme.kart==='volcano';
+    const treeSlots=t.points.flatMap((p,i)=>{
+        if(i%(t.circuit.family==='nature' ? 1 : 2+level%3)) return [];
+        const n=nearest(t,p),offset=required(t.widths[i])/2+(short ? 8 : TREE_CLEARANCE+4);
+        return [-1,1].map(side=>({x:p.x+n.nx*offset*side,y:p.y+n.ny*offset*side,n}));
+    });
+    const space=(o:Scenery)=>items.every(p=>p.kind==='tree' || Math.hypot(o.x-p.x,o.y-p.y)>o.radius+p.radius) &&
+        treeSlots.every(({x,y,n})=>{
+            const dx=o.x-x,dy=o.y-y,along=Math.max(0,Math.abs(dx*n.nx+dy*n.ny)-(short ? 3 : 2.5));
+            return along**2+(dx*n.ny-dy*n.nx)**2>(o.radius+2.5)**2;
+        });
+    const kit=collections[required(kits[level])], pick=required(kit.courses[level+1]);
+    const random=new Random(98765+level*73939);
+
     const c=t.circuit;
+    const summit=t.heights.indexOf(Math.max(...t.heights));
     const reserved=(i:number)=>inTunnel(t,i) || c.port.includes(Math.floor(i*c.controls.length/96)) ||
-        (c.gates.length && i>=6 && i<=50) || (c.gap && i>=44 && i<=54) ||
+        (c.gates.length && i>=6 && i<=50) || (level===16 && Math.abs(i-summit)<=3) || (c.gap && i>=44 && i<=54) ||
         (c.shortcut && i>=c.shortcut.from-2 && i<=c.shortcut.to+2) ||
         [...c.jumps,...c.berms,...c.leaves ?? [],...c.lava ?? []].some(j=>Math.abs(i-j)<=2);
-    // Pick a single landmark before filling the less important slots.
-    for(let s=32;s<t.length;s+=4) {
-        const side=turnAhead(t,s)>0 ? -1 : 1;
-        const rock={...beside(t,s,side,'barrier',3,undefined,5),kind:'rock' as const};
-        if(!reserved(nearest(t,rock).index) && room(rock) && space(rock)) { items.push(rock); break; }
-    }
-    for(const [i,item] of roadside(t).entries()) {
-        const edge=nearest(t,item);
-        const kind=(['stand','bush','hay','flag','fence'] as const)[i%5] ?? 'hay';
-        if(kind!=='stand') {
-            const prop={...item,kind,radius:kind==='flag' || kind==='fence' ? 4 : 2.5};
-            if(room(prop) && space(prop)) items.push(prop);
-            continue;
+    const turns=bends(t);
+    for(const bend of turns) {
+        // On linked bends a sign upstream can be behind the approaching
+        // driver. Keep the arrow in the narrow view for several positions.
+        let best:Scenery|undefined,score=-1;
+        for(const lead of [14,11,8,5,2,-1,-4,-7,-10,-13,-16,-19,-22,-25,17,20,23,26,-28,-31,-34,-37,-40,-46,-52]) {
+            const sign=beside(t,bend.along-lead,bend.right ? -1 : 1,'sign',3.5,!bend.right,level===28 || level===23 || level===2 ? 6 : 1);
+            if(!room(sign)) continue;
+            // The arrow always tells the next move: never where the road still turns the other way,
+            // nor, past the start of its bend, where that bend is over (12 degrees over 20 units, as in bends()).
+            const going=turnAhead(t,nearest(t,sign).along)*(bend.right ? 1 : -1);
+            if(going<(lead<0 ? 12 : -12)*Math.PI/180) continue;
+            let visible=0;
+            for(let d=6;d<=70;d+=2) {
+                const p=at(t,bend.along-d),q=at(t,bend.along-d+2);
+                const angle=Math.atan2(q.y-p.y,q.x-p.x),c=Math.cos(angle),s=Math.sin(angle);
+                const dx=sign.x-p.x,dy=sign.y-p.y,depth=dx*c+dy*s+6;
+                // The narrow view shows 147 units each side of its middle, at a focal length of 220.
+                if(depth>10 && depth<90 && Math.abs(dy*c-dx*s)+2<=depth*147/220) visible++;
+            }
+            if(visible>score) { best=sign; score=visible; }
+            if(score>=8) break;
         }
-        if(c.family==='ovale' && ((item.x-edge.x)*edge.nx+(item.y-edge.y)*edge.ny)*turnAhead(t,edge.along-10)>=0) continue;
-        const factor=((t.widths[edge.index] ?? 28)/2+8.5)/edge.distance;
-        const stand={kind,radius:6.5,x:edge.x+(item.x-edge.x)*factor,y:edge.y+(item.y-edge.y)*factor};
-        if(room(stand) && space(stand)) items.push(stand);
+        if(best) items.push({...best,bend:bend.along});
     }
-    for(let s=0;s<t.length;s+=12) for(const side of [-1,1]) {
-        const panel=beside(t,s,side,'barrier',4);
-        if(room(panel) && space(panel)) items.push({...panel,kind:s%36===0 ? 'flag' : 'fence'});
+    function placeMonument(s:number,side:number,setback:number):boolean {
+        const name=pick.monument,design=required(kit.decor[name]),unit=KART_HEIGHT*.96;
+        const radius=unit*design.sol[0]/2;
+        const n=nearest(t,at(t,s));
+        if(reserved(n.index)) return false;
+        const offset=side*(required(t.widths[n.index])/2+radius+setback);
+        const prop:Scenery={kind:'rock',x:n.x+n.nx*offset,y:n.y+n.ny*offset,radius};
+        if(!space(prop) || !room(prop) || reserved(nearest(t,prop).index)) return false;
+        const framed=[40,55,70,85,100,115].some(lead=>{
+            const a=at(t,s-lead),b=at(t,s-lead+2);
+            const angle=Math.atan2(b.y-a.y,b.x-a.x),dx=prop.x-a.x,dy=prop.y-a.y;
+            const depth=dx*Math.cos(angle)+dy*Math.sin(angle);
+            return depth>35 && Math.abs(dx*Math.sin(angle)-dy*Math.cos(angle))+radius<depth*.55;
+        });
+        if(!framed) return false;
+        prop.paint={name,design,unit,mirror:random.next()<.5,tint:0xffffff};
+        items.push(prop);
+        return true;
     }
+    // Prefer a bend seen down a straight approach. Sample gentle arcs too.
+    const sites=Array.from({length:Math.floor(t.length/3)},(_,i)=>{
+        const s=i*3,turn=turnAhead(t,s-10);
+        return {s,side:turn>0 ? -1 : 1,score:Math.abs(turn)-.7*Math.abs(turnAhead(t,s-35))};
+    });
+    sites.sort((a,b)=>b.score-a.score);
+    for(const {s,side} of sites) {
+        if([5,12,21,30].some(d=>placeMonument(s,side,d))) break;
+    }
+    // A pair at the grid and a second pair on the outside of a bend.
+    const crowds=[pick.tribune,...Object.keys(kit.animations).filter(n=>n!==pick.tribune)];
+    const distance=(a:number,b:number)=>Math.min(Math.abs(a-b),t.length-Math.abs(a-b));
+    let first=0;
+    for(const grid of [true,false]) {
+        sites.sort((a,b)=>grid ? distance(a.s,12)-distance(b.s,12) : b.score-a.score);
+        pair: for(const {s,side} of sites) {
+            if(!grid && distance(first,s)<t.length*.25) continue;
+            const n=nearest(t,at(t,s));
+            if(reserved(n.index)) continue;
+            for(const bank of [side,-side]) for(const setback of [10,16,24,32,40]) {
+                const offset=bank*(required(t.widths[n.index])/2+setback);
+                // Place both on one tangent, even on a hairpin.
+                const stands=crowds.map((name,i):Scenery=>{
+                    const poses=required(kit.animations[name]).poses;
+                    const design=required(kit.decor[required(poses[0])]);
+                    const shift=i ? 7.5 : -7.5;
+                    return {kind:'stand',radius:KART_HEIGHT*design.sol[0]/2,
+                        x:n.x+n.nx*offset+n.ny*shift,y:n.y+n.ny*offset-n.nx*shift,
+                        paint:{name,design,poses,unit:KART_HEIGHT,mirror:false,tint:0xffffff}};
+                });
+                if(stands.every(p=>room(p) && space(p) && distance(nearest(t,p).along,s)<20)) {
+                    items.push(...stands);
+                    first=s;
+                    break pair;
+                }
+            }
+        }
+    }
+    // A single continuous run of four panels along a straight field boundary.
+    const fence=Object.keys(kit.decor).find(name=>['palissade','cloture','rondins','cannes','filet','cordage','barriere'].includes(name));
+    if(fence) {
+        const design=required(kit.decor[fence]),radius=KART_HEIGHT*design.sol[0]/2;
+        sites.sort((a,b)=>Math.abs(a.score)-Math.abs(b.score));
+        for(const {s,side} of sites) {
+            const n=nearest(t,at(t,s));
+            if(reserved(n.index)) continue;
+            const offset=side*(required(t.widths[n.index])/2+7);
+            const panels=[-3,-1,1,3].map((j):Scenery=>({
+                kind:'fence',radius,fenceLine:true,
+                x:n.x+n.nx*offset+n.ny*j*radius*.91,y:n.y+n.ny*offset-n.nx*j*radius*.91,
+                paint:{name:fence,design,unit:KART_HEIGHT,mirror:false,tint:0xffffff},
+            }));
+            if(panels.every(p=>room(p) && space(p))) {
+                items.push(...panels);
+                break;
+            }
+        }
+    }
+    // One picnic basket beside the dovecote, never loose in the grass.
+    if(kit.decor.colombier && kit.decor.panier) {
+        const house=kit.decor.colombier,basket=kit.decor.panier;
+        for(const {s,side} of sites) {
+            const n=nearest(t,at(t,s));
+            if(reserved(n.index)) continue;
+            const offset=side*(required(t.widths[n.index])/2+25);
+            const pair=[house,basket].map((design,i):Scenery=>({
+                kind:'bush',radius:KART_HEIGHT*design.sol[0]/2,
+                x:n.x+n.nx*offset+n.ny*i*8,y:n.y+n.ny*offset-n.nx*i*8,
+                paint:{name:i ? 'panier' : 'colombier',design,unit:KART_HEIGHT,mirror:false,tint:0xffffff},
+            }));
+            if(pair.every(p=>room(p) && space(p))) {
+                items.push(...pair);
+                break;
+            }
+        }
+    }
+    dressObstacles(t,level,items);
     meadows.set(t,items);
     return items;
+}
+
+export function propId(o:Scenery):string {
+    return o.canopy ? 'kit/'+o.canopy.frame : o.paint ? 'variete/'+o.paint.name : o.obstacle?.frame==='rocher' ? 'stones' : o.obstacle ? 'kit/'+o.obstacle.frame : o.kind==='sign' && o.mirror ? 'left' : o.kind;
+}
+
+// Each cell follows a bank. The outer row closes the gaps between groups.
+interface Patch extends Vec { members:Scenery[] }
+const fields=new WeakMap<Track,Patch[]>();
+export function groundCover(t:Track):readonly Patch[] {
+    const cached=fields.get(t);
+    if(cached) return cached;
+    const level=circuits.findIndex(c=>c.name===t.circuit.name),random=new Random(7039+level);
+    const key=required(kits[level]),kit=collections[key];
+    const urban=key.startsWith('ville') || key==='anneaux';
+    const silhouettes=Object.keys(kit.decor).filter(n=>kit.decor[n]?.type==='silhouette');
+    const a=required(silhouettes[0]),b=required(silhouettes[1]),c=required(silhouettes[2]);
+    const cells:Patch[]=[];
+    const fixed=meadowScenery(t);
+    const props=fixed.filter(p=>p.kind!=='tree');
+    const planted=fixed.filter(p=>p.kind==='tree');
+    const flowers=Object.keys(kit.decor).filter(n=>kit.decor[n]?.type==='sol');
+    const interval=urban ? 32 : 39;
+    for(const side of [-1,1]) for(let i=0;i<t.length/interval;i++) {
+        const members:Scenery[]=[];
+        const s=i*interval+(side>0 ? interval/2 : 0);
+        const centre=at(t,s);
+        const add=(name:string,shift:number,setback:number)=>{
+            const n=nearest(t,at(t,s+shift));
+            const offset=side*(required(t.widths[n.index])/2+setback);
+            const x=n.x+n.nx*offset,y=n.y+n.ny*offset;
+            const design=kit.decor[name],flat=design?.type==='sol';
+            const unit=KART_HEIGHT*(name==='kiosque' || name==='glacier' || name==='igloo' ? 1.16 : .94+random.next()*.08);
+            const radius=design ? unit*design.sol[0]/2 : 6;
+            const o:Scenery={x,y,kind:'bush',radius,grove:!flat,patch:flat};
+            if(roadClearance(t,o)<radius+2 || props.some(p=>Math.hypot(x-p.x,y-p.y)<radius+p.radius+2)) return;
+            if(design) o.paint={name,design,unit,mirror:random.next()<.5,tint:required(tints[i%tints.length])};
+            else {
+                const frame=paintedTree(key,o);
+                if(frame==='rocher') return;
+                o.canopy={frame,height:unit*3.4};
+            }
+            // Allow overlapping crowns of different species. Two copies of
+            // the same drawing need another tree's width between their feet.
+            if(!flat && !urban) {
+                const id=propId(o);
+                if(planted.some(p=>Math.abs(p.x-x)<18 && Math.hypot(p.x-x,p.y-y)<18 && propId(p)===id)) return;
+                planted.push(o);
+            }
+            members.push(o);
+        };
+        if(urban) {
+            add(b,-8,key==='anneaux' ? 17 : 8);
+            add(c,7,10);
+            add(a,-4,23);
+            add(key==='anneaux' ? b : a,12,38);
+        } else {
+            add(key==='lot1' && i%2 ? b : i%2 ? a : c,-7,11);
+            add('',5,13);
+            // Pair a foreground trunk with a taller neighbour, offset across
+            // the bank rather than along the road so their crowns overlap.
+            if(key==='automne' || key==='relief' || key==='neige') add(key==='automne' ? b : a,7,21);
+            add(key==='neige' || key==='terre' ? a : b,-6,20);
+            add(a,10,24);
+            add(i%2 ? a : '',-15,37);
+            add(i%2 ? '' : b,4,40);
+            if(members.length) add(required(flowers[i%2]),-5,6);
+        }
+        // The last row extends past the outside of tight bends.
+        const edge=urban ? [a,key==='anneaux' ? b : c] :
+            key==='volcan' ? [a,c] : [key==='lot1' ? b : a,''];
+        for(let j=0;j<2;j++) add(required(edge[j]),(j-.5)*interval/2,58+random.next()*6);
+        if(members.length) cells.push({...centre,members});
+    }
+    fields.set(t,cells);
+    return cells;
+}
+
+// A repeating strip at the far plane closes the skyline beyond the last bank.
+// Use the same art and world heights as in the planted rows.
+const backdrops=new WeakMap<Track,Scenery[]>();
+export function treeline(t:Track):readonly Scenery[] {
+    const cached=backdrops.get(t);
+    if(cached) return cached;
+    const level=circuits.findIndex(c=>c.name===t.circuit.name);
+    const key=required(kits[level]),kit=collections[key];
+    const shapes=Object.keys(kit.decor).filter(n=>kit.decor[n]?.type==='silhouette');
+    const names=key.startsWith('ville') ? [shapes[0],shapes[2]] : key==='anneaux' ? ['garage','projecteurs'] :
+        key==='volcan' ? ['cristaux','fumerolle'] : [key==='lot1' ? 'cerisier' : shapes[0],''];
+    const row=names.map((entry,i):Scenery=>{
+        const name=required(entry),frame=paintedTree(key,{x:0,y:0});
+        const o:Scenery={kind:'bush',x:0,y:0,radius:6,grove:true};
+        if(!name && frame!=='rocher') o.canopy={frame,height:3*KART_HEIGHT};
+        else {
+            const design=required(kit.decor[name]);
+            const unit=KART_HEIGHT*(design.hauteur<3 ? 1.15 : .86);
+            o.radius=unit*design.sol[0]/2;
+            o.paint={name,design,unit,mirror:!!i,tint:0xffffff};
+        }
+        return o;
+    });
+    backdrops.set(t,row);
+    return row;
+}
+
+// Extra sites for gaps outside the road-following groups.
+const banks=new WeakMap<Track,Scenery[]>();
+const cells=new WeakMap<Track,Patch[]>();
+const cellSize=20;
+
+// Intersect cells with the two outer wedges, then sample each occupied
+// cell in turn, with a hard limit for both banks.
+export function bankSites(t:Track,camera:Vec,c:number,s:number,slope:number,behind:number):Scenery[] {
+    foreground(t);
+    const reach=cellSize*Math.SQRT1_2;
+    const visible=required(cells.get(t)).filter(cell=>{
+        const x=cell.x-camera.x,y=cell.y-camera.y,d=x*c+y*s+behind;
+        if(d<9-reach || d>110+reach) return false;
+        const lateral=Math.abs(y*c-x*s);
+        return lateral+reach>=(d-reach)*slope*.21 && lateral-reach<=(d+reach)*slope*1.06;
+    });
+    // Round robin keeps the first choices stable as cells enter and leave.
+    // The grid has at most sixteen sites per cell.
+    const result:Scenery[]=[];
+    for(let i=0;i<16;i++) {
+        for(const cell of visible) {
+            const member=cell.members[i];
+            if(member) result.push(member);
+            if(result.length===600) return result;
+        }
+    }
+    return result;
+}
+export function foreground(t:Track):readonly Scenery[] {
+    const cached=banks.get(t);
+    if(cached) return cached;
+    const level=circuits.findIndex(c=>c.name===t.circuit.name);
+    const sites:Scenery[]=[];
+    banks.set(t,sites);
+    const grid=new Map<number,Patch>();
+
+    const kit=collections[required(kits[level])];
+    const shapes=Object.keys(kit.decor).filter(n=>kit.decor[n]?.type==='silhouette' && n!=='reverbere');
+    const random=new Random(813+level);
+    // Sample open ground as well as the straights. Offsetting road normals
+    // alone leaves large triangular holes outside the tighter bends.
+    const xs=t.points.map(p=>p.x),ys=t.points.map(p=>p.y);
+    const left=Math.min(...xs),top=Math.min(...ys),right=Math.max(...xs),bottom=Math.max(...ys);
+    for(let u=left-135;u<right+135;u+=5) {
+        for(let v=top-135;v<bottom+135;v+=5) {
+            const x=u+random.next()*3,y=v+random.next()*3;
+            const name=required(shapes[Math.floor(random.next()*shapes.length)]);
+            const design=required(kit.decor[name]);
+            const unit=KART_HEIGHT*(.87+.13*random.next());
+            const radius=unit*design.sol[0]/2;
+            const clearance=Math.max(radius,4)+1.5;
+            if(Math.max(left-x,x-right,top-y,y-bottom)<32 && roadClearance(t,{x,y},clearance)<clearance) continue;
+            const col=Math.floor((u-left+135)/cellSize),row=Math.floor((v-top+135)/cellSize);
+            const id=col*1024+row;
+            let cell=grid.get(id);
+            if(!cell) {
+                cell={x:left-135+(col+.5)*cellSize,y:top-135+(row+.5)*cellSize,members:[]};
+                grid.set(id,cell);
+            }
+            const site:Scenery={x,y,kind:'bush',grove:true,radius,bed:true,
+                paint:{name,design,unit,mirror:random.next()<.5,tint:required(tints[sites.length%tints.length])}};
+            sites.push(site);
+            cell.members.push(site);
+        }
+    }
+    for(const cell of grid.values()) {
+        for(let i=cell.members.length-1;i>0;i--) {
+            const j=Math.floor(random.next()*(i+1));
+            const temp=required(cell.members[i]);
+            cell.members[i]=required(cell.members[j]);
+            cell.members[j]=temp;
+        }
+    }
+    cells.set(t,[...grid.values()]);
+    return sites;
 }

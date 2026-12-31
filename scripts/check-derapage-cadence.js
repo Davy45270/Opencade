@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { vehicleLengthAt } from '../tests/arcade-art-checks.ts';
 import { roadside, scenerySprites } from '../src/games/derapage/scenery.ts';
+import { LEAD_TOP, leadY } from '../src/games/derapage/kart-sprites.ts';
 import { graphicsFps } from './derapage-cadence-model.js';
 process.argv.push('--harness-only');
 const { mount, useSceneModule } = await import('./derapage-mobile-scene.js');
@@ -48,12 +49,12 @@ async function renderBudget() {
             assert.deepEqual(image.placements.setRotation,[0]);
             assert.deepEqual(image.placements.setVisible,[true]);
             // The layer reaches every corner of the play area (x 0 to 360, y 96 to 640, scale 5) for both cameras, the
-            // turning one at 466 reaching farthest: 84 world units.
-            const margin=Math.max(Math.ceil(Math.hypot(180,466-96)/5)+1,Math.max(...h.engine.track.widths)/2+20);
+            // fixed one reaching farthest: a kart heading down sits at 200, 440 above the bottom edge.
+            const margin=Math.max(Math.ceil(Math.max(Math.hypot(180,466-96),640-LEAD_TOP)/5)+1,Math.max(...h.engine.track.widths)/2+20);
             const left=Math.min(...h.engine.track.points.map(p=>p.x))-margin;
             const top=Math.min(...h.engine.track.points.map(p=>p.y))-margin;
             const player=h.engine.karts[0];
-            assert.deepEqual(image.placements.setPosition,[180+(left-player.x)*5,368+(top-player.y)*5]);
+            assert.deepEqual(image.placements.setPosition,[180+(left-player.x)*5,leadY(player.angle)+(top-player.y)*5]);
             assert(h.baked.filter(c=>c[0]==='fillCircle').every(c=>c[3]>0),'raster joins have positive radius');
             let maximum = 0;
             for (const p of h.engine.track.points) {

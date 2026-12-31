@@ -1,9 +1,20 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import type { Cell } from '../../src/engines/bubble/engine';
 import type {} from '../../src/games/bubble/scene';
+declare global {
+    interface Window {
+        requireDerapage(): NonNullable<Window['__DERAPAGE_TEST__']>;
+    }
+}
 export const test = base.extend<{
     jsErrors: undefined;
 }>({ jsErrors: [async ({ page }, use) => {
+            await page.addInitScript(() => {
+                window.requireDerapage = () => {
+                    if (!window.__DERAPAGE_TEST__) throw new Error('Crochet de test Dérapage absent');
+                    return window.__DERAPAGE_TEST__;
+                };
+            });
             const errors: string[] = [];
             page.on('pageerror', error => {
                 errors.push(error.message);

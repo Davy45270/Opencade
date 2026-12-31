@@ -62,7 +62,9 @@ export function joystickHeading(dx: number, dy: number): number | undefined {
 /** Assistance only acts outside the road or when the projected motion threatens a rail. */
 export function assistedHeading(k: Kart, t: Track, heading: number): number {
     const n = nearest(t, k), speed = Math.hypot(k.vx, k.vy);
-    const ahead = nearest(t, { x: k.x + Math.cos(heading) * speed * .6, y: k.y + Math.sin(heading) * speed * .6 });
+    const next = { x: k.x + Math.cos(heading) * speed * .6, y: k.y + Math.sin(heading) * speed * .6 }, ahead = nearest(t, next);
+    // The shortcut is road: neither being on it nor steering for it calls for help.
+    if (onShortcut(t, k) || n.distance <= required(t.widths[n.index]) / 2 && onShortcut(t, next)) return heading;
     if (n.distance <= required(t.widths[n.index]) / 2 && !(t.walls[ahead.index] && ahead.distance > required(t.widths[ahead.index]) / 2 - 1)) return heading;
     const target = at(t, n.along + 12);
     const error = wrap(Math.atan2(target.y - k.y, target.x - k.x) - heading);

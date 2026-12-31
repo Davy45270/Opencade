@@ -1,0 +1,185 @@
+import { required } from '../../engines/derapage/access';
+import type { Track, Vec } from '../../engines/derapage/track';
+import type { Atlas } from './meadow-atlas';
+import { streetPlan, type Site, type Tour } from './places';
+import { street } from './street';
+import { opaque } from './tour-opaque';
+import { BEHIND, FOCAL, HEIGHT, HORIZON, type Camera } from './view3d';
+
+export type Batch={page:string;vertices:number[];indices:number[];depth:number;alpha?:number;
+    edgeDepths?:number[];
+    rail?:boolean;
+    arch?:boolean;
+    light?:number;
+    plane?:{z:number[];wall:boolean;site:Site}};
+
+// Bound groups of adjacent alpha runs once per frame. The same UV
+// intervals clip both visible pieces of a partially hidden roof.
+const contours=new WeakMap<Atlas['frames'][string],[number,number,number,number][]>();
+function contour(frame:Atlas['frames'][string]) {
+    const cached=contours.get(frame);
+    if(cached) return cached;
+    const {w,h}=frame.frame;
+    const bands:[number,number,number,number][]=[];
+    for(const [x,y,r,d] of frame.boxes ?? [[0,0,w,h] as const]) {
+        const last=bands.at(-1);
+        if(last && r/w-last[0]<=.105) {
+            last[1]=Math.min(last[1],y/h);
+            last[2]=r/w;
+            last[3]=Math.max(last[3],d/h);
+        } else bands.push([x/w,y/h,r/w,d/h]);
+    }
+    contours.set(frame,bands);
+    return bands;
+}
+
+export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,camera:Camera,width:number) {
+    const cos=Math.cos(camera.angle),sin=Math.sin(camera.angle),left=180-width/2;
+    function project(p:Vec) {
+        const dx=p.x-camera.x,dy=p.y-camera.y;
+        return {x:(dy*cos-dx*sin)*FOCAL,z:BEHIND+dx*cos+dy*sin};
+    }
+    const faces=[];
+    const shared=tour.facadeAtlas?.page;
+    for(const house of street(track,tour)) {
+        const page=shared && tour.facades?.includes(house.site[1]) && sheets.has(shared) ? shared : house.page;
+        const atlas=sheets.get(page);
+        if(!atlas) continue;
+        const a=project(house.a),b=project(house.b),end=project(house.end);
+        for(const wall of [false,true]) {
+            if(wall && tour.landmarks?.includes(house.site[1])) continue;
+            // The rear elevation carries the same painting, read from its
+            // own left corner. Choose it before clipping so the silhouette
+            // and opaque runs follow the UVs, even across the near plane.
+            const rear=a.x*b.z>b.x*a.z;
+            const l=wall ? project(house.corner) : rear ? b : a,r=wall ? end : rear ? a : b;
+            if(Math.max(l.z,r.z)<2 || Math.min(l.x-l.z*width/2,r.x-r.z*width/2)>0 ||
+                Math.max(l.x+l.z*width/2,r.x+r.z*width/2)<0) continue;
+            let from=0,to=1;
+            for(const sign of [-1,1]) {
+                const a=l.z*width/2+sign*l.x,b=r.z*width/2+sign*r.x;
+                if(a<0) from=Math.max(from,a/(a-b));
+                if(b<0) to=Math.min(to,a/(a-b));
+            }
+            const near=l.z+(r.z-l.z)*from,far=l.z+(r.z-l.z)*to;
+            if(from<to && Math.max(near,far)>=2) faces.push({l,r,wall,atlas,page,house,from,to,depth:(near+far)/2});
+        }
+    }
+    const batches:Batch[]=[];
+    const upper=new Float32Array(Math.ceil(width)).fill(Infinity),lower=new Float32Array(upper.length);
+    const far=new Float32Array(upper.length);
+    for(const {l,r,wall,atlas,page,house,from:first,to:lastU,depth} of faces.sort((a,b)=>a.depth-b.depth)) {
+        const {site,height}=house,name=site[1],plan=required(streetPlan(tour,house.page,name));
+        const f=required(atlas.frames[name]).frame,{w,h}=atlas.meta.size;
+        const high=FOCAL*(HEIGHT-(wall ? height*.77 : height)),low=FOCAL*HEIGHT;
+        const plane={z:[] as number[],wall,site};
+        const batch:Batch={page,vertices:[],indices:[],depth:3+100/(1+Math.max(2,depth)),plane};
+        // Coordinates along a vertical edge share one W. Keep both W's
+        // through rasterisation, including edges behind the near plane.
+        function point(u:number) {
+            const z=l.z+(r.z-l.z)*u;
+            return {x:180+(l.x+(r.x-l.x)*u)/z,z};
+        }
+        const bands=wall || f.w<.7*f.h ? undefined : contour(required(atlas.frames[name]));
+        function quad(a:number,b:number,top=0,bottom=1) {
+            if(a>b) [a,b]=[b,a];
+            if(!bands) {
+                emit(a,b,top,bottom);
+                return;
+            }
+            for(const [l,t,r,d] of bands) {
+                if(r<=a || l>=b) continue;
+                emit(Math.max(l,a),Math.min(r,b),Math.max(t,top),Math.min(d,bottom));
+            }
+        }
+        function emit(a:number,b:number,top:number,bottom:number) {
+            if(top>=bottom) return;
+            const i=batch.vertices.length/4;
+            for(const u of [a,b]) {
+                const {x,z}=point(u);
+                const tx=(f.x+.5+(wall ? plan[2] : u*(f.w-1)))/w;
+                const y=f.y+.5+(wall ? plan[3] : 0);
+                for(const v of [top,bottom]) {
+                    batch.vertices.push(x,HORIZON+(high+(low-high)*v)/z,tx,(y+(wall ? 0 : v*(f.h-1)))/h);
+                }
+                plane.z.push(z);
+            }
+            batch.indices.push(i,i+1,i+2,0,i+1,i+2,i+3,0);
+        }
+        const a=point(first),b=point(lastU);
+        if(Math.min(a.z,b.z)<2) quad(first,lastU);
+        else {
+            const x=a.x-left,X=b.x-left;
+            const start=Math.max(0,Math.min(x,X)),stop=Math.min(width,Math.max(x,X));
+            // Reciprocal depth is affine across a projected face.
+            const base=1/a.z,slope=(1/b.z-base)/(X-x);
+            const inverse=(j:number)=>base+(j-x)*slope;
+            const u=(j:number)=>first+(lastU-first)*(j-x)/(X-x)/b.z/inverse(j);
+            let from=start,top=1,bottom=0;
+            function submit(to:number) {
+                if(to>from) {
+                    const a=u(from),b=u(to);
+                    if(top>=bottom) quad(a,b);
+                    else {
+                        quad(a,b,0,top);
+                        quad(a,b,bottom,1);
+                    }
+                }
+                from=to;
+            }
+            for(let j=Math.floor(start);j<stop;j++) {
+                const a=inverse(Math.max(j,start)),b=inverse(Math.min(j+1,stop));
+                let t=1,d=0;
+                if(required(far[j])*Math.max(a,b)<1 && required(upper[j])<640) {
+                    const y=required(upper[j])-HORIZON,Y=required(lower[j])-HORIZON;
+                    t=Math.max(0,Math.min(1,(Math.max(y/a,y/b)-high)/(low-high)));
+                    d=Y>=640-HORIZON ? 1 : Math.max(0,Math.min(1,(Math.min(Y/a,Y/b)-high)/(low-high)));
+                }
+                if(j<=start || Math.abs(t-top)+Math.abs(d-bottom)>.032) {
+                    submit(j);
+                    from=Math.max(start,j);
+                    top=t;bottom=d;
+                } else {
+                    top=Math.max(t,top);
+                    bottom=Math.min(d,bottom);
+                }
+            }
+            submit(stop);
+            // Opaque intervals are indexed by the original site, not the shared texture.
+            const runs=opaque[tour.folder+'/'+house.page+name];
+            if(runs && !wall) {
+                let last=-2,prevTop=Infinity,prevBottom=0,prevEnd=-Infinity;
+                for(let i=0;i<runs.length;i+=3) {
+                    const col=required(runs[i]);
+                    const a=Math.max(first,col/(f.w-1)),b=Math.min(lastU,(col+5)/(f.w-1));
+                    if(a>=b) continue;
+                    const p=point(a),q=point(b);
+                    const t=high+height*FOCAL*required(runs[i+1])/(f.h-1);
+                    const d=high+height*FOCAL*required(runs[i+2])/(f.h-1);
+                    const lo=p.x-left,hi=q.x-left;
+                    const y=HORIZON+Math.max(t/p.z,t/q.z),Y=HORIZON+Math.min(d/p.z,d/q.z);
+                    if(Math.abs(prevEnd-lo)>1e-6) last=Math.ceil(lo);
+                    for(let j=Math.max(0,last);j+1<=hi && j<upper.length;j++) {
+                        const t0=j<lo ? Math.max(prevTop,y) : y,d0=j<lo ? Math.min(prevBottom,Y) : Y;
+                        if(t0<=required(lower[j]) && d0>=required(upper[j])) {
+                            if(t0<required(upper[j]) || d0>required(lower[j])) {
+                                upper[j]=Math.min(t0,required(upper[j]));lower[j]=Math.max(d0,required(lower[j]));
+                                far[j]=Math.max(required(far[j]),1/Math.min(inverse(j),inverse(j+1)));
+                            }
+                        } else if(d0-t0>required(lower[j])-required(upper[j])) {
+                            upper[j]=t0;lower[j]=d0;far[j]=1/Math.min(inverse(j),inverse(j+1));
+                        }
+                    }
+                    if(Math.floor(hi)>Math.floor(lo)) {
+                        last=Math.floor(hi);prevTop=y;prevBottom=Y;
+                    } else {
+                        prevTop=Math.max(prevTop,y);prevBottom=Math.min(prevBottom,Y);
+                    }
+                    prevEnd=hi;
+                }
+            }
+        }
+        if(batch.indices.length) batches.push(batch);
+    }
+    return batches;
+}

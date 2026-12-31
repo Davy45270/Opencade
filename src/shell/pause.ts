@@ -11,7 +11,17 @@ export function transition(state: PlayState, event: PlayEvent): PlayState {
 export class PlaySession {
     state: PlayState;
     menuOpen = false;
-    startBlocked = false;
+    private blocked = false;
+    onStartBlocked?: (blocked: boolean) => void;
+    /** The touch that starts the race is only a start: it begins on release and never steers. */
+    startOnRelease = false;
+    /** That touch while the finger is down: the game ignores it, the page still sees it (it switches the sound on). */
+    startingTouch: number | null = null;
+    get startBlocked(): boolean { return this.blocked; }
+    set startBlocked(value: boolean) {
+        this.blocked = value;
+        this.onStartBlocked?.(value);
+    }
     onChange?: () => void;
     constructor(readonly realtime: boolean, readonly device?: Device) { this.state = realtime ? 'ready' : 'playing'; }
     get paused(): boolean { return this.menuOpen || (this.realtime && this.state !== 'playing'); }
@@ -31,6 +41,12 @@ export function setupPause(inputs: Inputs, session: PlaySession): void {
     const panel = document.querySelector<HTMLElement>('#pause-panel');
     const title = document.querySelector('#pause-title');
     const button = document.querySelector<HTMLButtonElement>('#pause');
+    const resume = document.querySelector<HTMLButtonElement>('#resume');
+    if (resume) {
+        session.onStartBlocked = blocked => { resume.disabled = blocked; };
+        resume.disabled = session.startBlocked;
+        inputs.cleanup(() => { session.onStartBlocked = undefined; resume.disabled = false; });
+    }
     const sync = (): void => {
         session.device?.setPlaying(!session.paused);
         if (button) { button.hidden = !session.realtime && !mobile.matches; button.setAttribute('aria-pressed', String(session.state === 'paused' || session.menuOpen)); }
@@ -38,7 +54,6 @@ export function setupPause(inputs: Inputs, session: PlaySession): void {
         if (panel) panel.hidden = mobile.matches ? !session.paused : session.menuOpen || !session.paused;
         document.body.classList.toggle('play-ready', session.realtime && session.state === 'ready' && !session.menuOpen);
         if (title) title.textContent = session.state === 'ready' && !session.menuOpen ? 'Prêt ?' : 'En pause';
-        const resume = document.querySelector('#resume');
         if (resume) resume.textContent = session.state === 'ready' ? 'Jouer' : 'Reprendre';
     };
     session.onChange = sync;
@@ -60,7 +75,15 @@ export function setupPause(inputs: Inputs, session: PlaySession): void {
     const area = document.querySelector('#play-area');
     inputs.on(area, 'pointerdown', event => {
         const e = event as PointerEvent;
-        if (e.pointerType === 'touch' && session.state === 'ready' && !session.menuOpen) send('start');
+        if (e.pointerType !== 'touch' || session.state !== 'ready' || session.menuOpen) return;
+        if (!session.startOnRelease) { send('start'); return; }
+        // The first finger keeps the start: another one changes nothing.
+        session.startingTouch ??= e.pointerId;
+    }, { capture: true });
+    for (const type of ['pointerup', 'pointercancel']) inputs.on(area, type, event => {
+        if ((event as PointerEvent).pointerId !== session.startingTouch) return;
+        session.startingTouch = null;
+        if (type === 'pointerup' && session.state === 'ready' && !session.menuOpen) send('start');
     }, { capture: true });
     sync();
 }

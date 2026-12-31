@@ -1,0 +1,637 @@
+import { StreetPass } from './street-gl';
+import { projectStreet, type Batch } from './street-view';
+import { facadeCover } from './tour-cover';
+import { canalPosts } from './canals';
+import { moorings } from './coast';
+import type Phaser from 'phaser';
+import { required } from '../../engines/derapage/access';
+import { at, nearest, type Track } from '../../engines/derapage/track';
+import { meadowKey, type Atlas } from './meadow-atlas';
+import { PANORAMA_OVERLAP, URBAN_MARGIN, crossingOffset, halfWidth, offset, station, layout, lowPainting, type Place, type Tour } from './places';
+import { BEHIND, FOCAL, HEIGHT, HORIZON, projectPoint, type Camera } from './view3d';
+
+type Column={x:number;y:number;h:number;z?:number};
+/** Intersect the two offset segments at each bend. Both neighbouring
+ * strips use the very same corner, including at the lap boundary. */
+function corners(t:Track,side:number,factor:number,kartHalf:number,margin?:number) {
+    return t.points.map((p,i)=>{
+        const a=required(t.points[(i+t.points.length-1)%t.points.length]);
+        const b=required(t.points[(i+1)%t.points.length]);
+        const l=Math.hypot(p.x-a.x,p.y-a.y),r=Math.hypot(b.x-p.x,b.y-p.y);
+        const nx=(a.y-p.y)/l,ny=(p.x-a.x)/l;
+        const x=nx+(p.y-b.y)/r,y=ny+(b.x-p.x)/r;
+        // resolveRail tests the centre. The visible contact is one half
+        // silhouette farther out. Split width steps at the shared corner.
+        const half=halfWidth(t,i);
+        const radius=margin!==undefined ?
+            (half+halfWidth(t,(i+t.points.length-1)%t.points.length))/2+margin+kartHalf : factor*half;
+        const k=side*radius/(x*nx+y*ny);
+        return {x:p.x+x*k,y:p.y+y*k};
+    });
+}
+
+function alignRail(track:Track,point:{x:number;y:number},margin:number,kartHalf:number) {
+    for(let step=0;step<24;step++) {
+        const edge=nearest(track,point);
+        const radius=halfWidth(track,edge.index)+margin+kartHalf;
+        if(Math.abs(radius-edge.distance)<.005) break;
+        const ratio=radius/edge.distance;
+        point.x=edge.x+(point.x-edge.x)*ratio;
+        point.y=edge.y+(point.y-edge.y)*ratio;
+    }
+}
+
+type Sample={x:number;y:number;s:number;u:number;joint:boolean};
+type Strip={side:number;page:string;name:string;columns:Sample[]};
+
+// The nearest segment changes at different stations on opposite banks.
+// Split there once, when caching the mesh, sharing the exact same endpoint.
+function snowStrips(track:Track,strip:Strip,out:Strip[],margin:number,kartHalf:number) {
+    const wallAt=(point:Sample)=>required(track.walls[nearest(track,point).index]);
+    let first=required(strip.columns[0]),wall=wallAt(first),run=[first];
+    function flush() {
+        const span=required(run.at(-1)).u-first.u;
+        if(span<1e-8) return;
+        const start=first.u;
+        for(const p of run) p.u=(p.u-start)/span;
+        out.push(wall ? {...strip,columns:run} : {side:strip.side,page:'piste',name:'herbe',columns:run});
+    }
+    for(const next of strip.columns.slice(1)) {
+        const state=wallAt(next);
+        if(state!==wall) {
+            const a=required(run.at(-1)),b=next;
+            const prev=nearest(track,a),after=nearest(track,b);
+            const radius=strip.side*(halfWidth(track,wall ? prev.index : after.index)+margin+kartHalf);
+            const corner=required(track.points[after.index]);
+            // Inside a bend the boundary is the bisector of the two edges.
+            // Outside, both segments own the circular cap. nearest breaks
+            // that tie by index until the higher segment's perpendicular.
+            const inside=strip.side*(prev.nx*after.ny-prev.ny*after.nx)>0;
+            const cap=prev.index>after.index ? prev : after;
+            const dot=1+prev.nx*after.nx+prev.ny*after.ny;
+            const x=corner.x+radius*(inside ? (prev.nx+after.nx)/dot : cap.nx);
+            const y=corner.y+radius*(inside ? (prev.ny+after.ny)/dot : cap.ny);
+            const dx=b.x-a.x,dy=b.y-a.y;
+            const f=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy)));
+            const joint={x,y,s:a.s+(b.s-a.s)*f,u:a.u+(b.u-a.u)*f,joint:true};
+            // Avoid nearly radial slivers at width steps. At the exact
+            // boundary use the fence side of the floating-point tie.
+            const fence=wall ? prev : after;
+            const sign=wall ? -1 : 1;
+            for(let step=1e-12;!wallAt(joint) && step<1e-5;step*=10) {
+                joint.x=x+sign*step*fence.ny;
+                joint.y=y-sign*step*fence.nx;
+            }
+            const near=(p:Sample)=>Math.abs((p.x-x)*cap.ny-(p.y-y)*cap.nx)<.08;
+            if(joint.u-a.u<1e-9 || (run.length>1 && near(a))) run.pop();
+            run.push({...joint});
+            flush();
+            first=joint;
+            run=[first];
+            wall=state;
+            if(next.u-joint.u<1e-9 || (next!==strip.columns.at(-1) && near(next))) continue;
+        }
+        run.push(next);
+    }
+    flush();
+}
+
+export function ribbons(track:Track,tour:Tour,kartHalf=2) {
+    const strips:Strip[]=[];
+    const margin=track.circuit.theme.urban ? URBAN_MARGIN : tour.border?.margin;
+    for(const side of [-1,1]) {
+        const points=corners(track,side,tour.border?.offset ?? 1.108,kartHalf,margin);
+        for(const [i,place] of tour.places.entries()) {
+            const end=tour.places[i+1]?.start ?? points.length;
+            const order=required(place.borders[side<0 ? 0 : 1]);
+            const lengths=[0];
+            for(let j=place.start;j<end;j++) {
+                const a=required(points[j]),b=required(points[(j+1)%points.length]);
+                lengths.push(required(lengths[lengths.length-1])+Math.hypot(b.x-a.x,b.y-a.y));
+            }
+            // Fit whole periods on each bank. A different pitch and order
+            // keep the two sides out of phase without cutting a tile.
+            const length=required(lengths[lengths.length-1]);
+            const count=Math.max(1,Math.round(length/(side<0 ? 9 : 11)));
+            const period=length/count;
+            for(let k=0;k<count;k++) {
+                const columns=[];
+                const start=k*period,stop=(k+1)*period;
+                for(let j=place.start;j<end;j++) {
+                    const lo=required(lengths[j-place.start]),hi=required(lengths[j-place.start+1]);
+                    const from=Math.max(start,lo),to=Math.min(stop,hi);
+                    if(to-from<1e-8) continue;
+                    const a=required(points[j]),b=required(points[(j+1)%points.length]);
+                    const n=Math.ceil((to-from)/.56);
+                    for(let m:number=columns.length ? 1 : 0;m<=n;m++) {
+                        const d=from+(to-from)*m/n,f=(d-lo)/(hi-lo);
+                        const point={x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f};
+                        if(margin!==undefined) {
+                            // Round the outside of bends against the same finite
+                            // segments used by resolveRail, once per cached mesh.
+                            // The inside of a hairpin can overlap several
+                            // segments. Follow their outer envelope.
+                            alignRail(track,point,margin,kartHalf);
+                        }
+                        columns.push({...point,s:station(track,j+f),joint:m===n,u:(d-start)/period});
+                    }
+                }
+                const strip={side,page:place.page,name:'bord'+String(order[k%order.length]),columns};
+                if(tour.frost && margin!==undefined) snowStrips(track,strip,strips,margin,kartHalf);
+                else strips.push(strip);
+            }
+        }
+    }
+    return strips;
+}
+// Keep only geometry and normalized texture coordinates, never a texture.
+// Both poses of an animated crowd occupy exactly the same world rectangle.
+function cuts(atlas:Atlas,name:string,small:boolean) {
+    const {frame:f,boxes}=required(atlas.frames[name]),{w,h}=atlas.meta.size;
+    // Keep the outside contour but group neighbouring runs on small props.
+    // The alpha channel still cuts out the holes between them.
+    const groups:[number,number,number,number][]=[];
+    for(const [x,y,r,d] of boxes ?? [[0,0,f.w,f.h] as const]) {
+        const last=groups.at(-1);
+        if(last && r-last[0]<=f.w/(small ? 10 : 20)) {
+            last[1]=Math.min(y,last[1]);
+            last[2]=Math.max(r,last[2]);
+            last[3]=Math.max(d,last[3]);
+        } else groups.push([x,y,r,d]);
+    }
+    return groups.map(([a,b,c,d])=>({
+        l:a/f.w-.5,r:c/f.w-.5,t:b/f.h-1,b:d/f.h-1,
+        u:(f.x+.5+a*(f.w-1)/f.w)/w,v:(f.y+.5+b*(f.h-1)/f.h)/h,
+        U:(f.x+.5+c*(f.w-1)/f.w)/w,V:(f.y+.5+d*(f.h-1)/f.h)/h,
+    }));
+}
+function paintings(track:Track,tour:Tour,place:Place,atlas:Atlas) {
+    const sites=layout(track,tour),boats=moorings(track);
+    const list=[],masks=new Map<string,ReturnType<typeof cuts>>();
+    function runs(name:string,width:number) {
+        const small=width<15,key=small ? name+'-small' : name;
+        let mask=masks.get(key);
+        if(!mask) masks.set(key,mask=cuts(atlas,name,small));
+        return mask;
+    }
+    for(const site of place.left.concat(place.right)) {
+        const [index,name]=site;
+        const boat=boats?.get(site),foot=sites.get(site),world=boat ?? foot;
+        if(!world) continue;
+        const people=place.crowd.includes(name),pose=people ? name+'1' : name;
+        if(!atlas.frames[pose]) continue;
+        const f=atlas.frames[pose].frame;
+        const stretch=tour.stretch?.[name] ?? (tour.facades && tour.landmarks?.includes(name) ? 1.65 :
+            tour.facades?.includes(name) ? 1.06 : 1);
+        const low=boat ? name!=='barge' && world.width<7 : lowPainting(tour,site);
+        const cap=people ? (tour.canals ? 4 : tour.facades ? 4.8 : 6) :
+            name==='lampe' ? 8 : low && tour.camera ? 6/stretch : Infinity;
+        let width=Math.min(world.width*(name==='gondole' ? .92 : 1),cap*f.w/f.h);
+        // Fit the painted resolution on both reference screens once,
+        // along every straight section of the centre line.
+        const pixels=people ? 89*f.w/f.h : tour.landmarks?.includes(name) ? Infinity : 2*(f.w-1)/stretch;
+        if(Number.isFinite(pixels)) for(const [j,a] of track.points.entries()) {
+            const b=required(track.points[(j+1)%track.points.length]);
+            const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+            const side=Math.abs((world.y-a.y)*dx-(world.x-a.x)*dy)/len;
+            const distance=((world.x-a.x)*dx+(world.y-a.y)*dy)/len;
+            for(const portrait of [true,false]) {
+                const focal=portrait ? 390*(tour.camera?.portrait ?? .26) : (tour.camera?.focal ?? 238)*390/640;
+                const z=distance+(portrait ? tour.camera?.behind ?? 10 : 10);
+                const depth=Math.max(2,z-len,(side-width/2)*2*focal/(portrait ? 390 : 844));
+                if(depth<=z) {
+                    // A narrower billboard exits by the side earlier. Solve
+                    // width*focal = pixels*depth at that contact.
+                    const limit=Math.max(pixels*Math.max(2,z-len)/focal,2*side*pixels/((portrait ? 390 : 844)+pixels));
+                    width=Math.min(width,limit);
+                }
+            }
+        }
+
+        list.push({world,f,index,pose,boat,width,height:width*f.h/f.w*stretch,
+            lift:tour.coast?.birds.includes(name) ? 36 : 0,
+            first:runs(pose,width),second:people ? runs(name+'2',width) : undefined});
+    }
+    return list;
+}
+const pages=new WeakMap<Track,WeakMap<Atlas,ReturnType<typeof paintings>>>();
+export function billboards(track:Track,tour:Tour,place:Place,atlas:Atlas) {
+    let cache=pages.get(track);
+    if(!cache) pages.set(track,cache=new WeakMap());
+    let list=cache.get(atlas);
+    if(!list) cache.set(atlas,list=paintings(track,tour,place,atlas));
+    return list;
+}
+
+const cached=new WeakMap<Track,{half:number;strips:ReturnType<typeof ribbons>}>();
+/** Outer foot of an arch turned towards the camera, at most ARCH_TURN away from its true line across the road.
+ * Any further, in a tight bend, a foot would slide onto the tarmac. */
+export const ARCH_TURN=.5;
+/** Share of the skew taken away: the rest lets two arches cross in depth column by column, never at once. */
+export const ARCH_FACING=.85;
+export function facingPost(origin:{x:number;y:number},planted:{x:number;y:number},angle:number) {
+    const dx=planted.x-origin.x,dy=planted.y-origin.y;
+    // Angle left between the painting's line and the camera's own horizontal.
+    let skew=Math.atan2(dy,dx)-angle-Math.PI/2;
+    skew-=Math.PI*Math.round(skew/Math.PI);
+    const turn=-Math.max(-ARCH_TURN,Math.min(ARCH_TURN,ARCH_FACING*skew)),c=Math.cos(turn),s=Math.sin(turn);
+    return {x:origin.x+(dx*c-dy*s)/c,y:origin.y+(dx*s+dy*c)/c};
+}
+export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camera:Camera,along:number,width:number,frame:number,reduced:boolean,zoom=1,kartHalf=2,hudBottom=width<640 ? 40 : 82) {
+    const left=180-width/2,right=left+width;
+    const batches:Batch[]=[];
+    // The narrower lens keeps more of the verges visible at wheel height.
+    const scale=Math.max(1,Math.min(1.69,700/width));
+    function batch(page:string,depth:number) {
+        const b:Batch={page,vertices:[],indices:[],depth};
+        batches.push(b);
+        return b;
+    }
+    function painter(b:Batch,name:string) {
+        const data=required(sheets.get(b.page)),{w,h}=data.meta.size;
+        const {frame:f,boxes,top:profile}=required(data.frames[name]);
+        function quad(a:Column,c:Column,u:number,v:number,top=0,bottom=1,textureTop=top,textureBottom=bottom) {
+            if(Math.max(a.x,c.x)<left || Math.min(a.x,c.x)>right ||
+                Math.min(a.y-a.h*(1-top),c.y-c.h*(1-top))>640 || Math.max(a.y-a.h*(1-bottom),c.y-c.h*(1-bottom))<0) return;
+            const i=b.vertices.length/4;
+            const x=(f.x+.5+u*(f.w-1))/w,r=(f.x+.5+v*(f.w-1))/w;
+            const y=(f.y+.5)/h,span=(f.h-1)/h,t=y+span*textureTop,d=y+span*textureBottom;
+            b.vertices.push(a.x,a.y-a.h*(1-top),x,t,a.x,a.y-a.h*(1-bottom),x,d,
+                c.x,c.y-c.h*(1-top),r,t,c.x,c.y-c.h*(1-bottom),r,d);
+            b.indices.push(i,i+1,i+2,0,i+1,i+2,i+3,0);
+            // An oblique arch crosses the depth of its neighbours column by
+            // column, never all at once at the depth of its centre.
+            if(a.z!==undefined && c.z!==undefined) (b.edgeDepths ??= []).push(a.z,c.z);
+        }
+        // The atlas stores only the occupied vertical runs of each slice.
+        function cut(column:(u:number)=>Column|null,lintel?:number) {
+            const start=.55,end=.77;
+            const post=tour.canals && canalPosts[name];
+            // Keep the same number of lattice sections across each post.
+            const repeats=(u:number)=>Math.ceil(Math.max(0,(column(u)?.h ?? 0)/required(lintel)-1)/(2*(end-start)));
+            const steel=name==='signal' && lintel!==undefined;
+            const leftPost=steel ? repeats(.06) : 0,rightPost=steel ? repeats(.94) : 0;
+            // Adjacent slices share their edges. Project each arch column
+            // only once even when the alpha mask splits it into several runs.
+            const projected=lintel===undefined ? undefined : new Array<Column|null>(f.w+1);
+            for(const [x,y,r,bottom] of boxes ?? [[0,0,f.w,f.h]]) {
+                // Keep the finials and the hanging fabric between them.
+                const d=post && (x<40 || r>f.w-40) ? Math.min(31,bottom) : bottom;
+                if(d<=y) continue;
+                const u=x/f.w,v=r/f.w;
+                const a=projected ? projected[x] ??= column(u) : column(u);
+                const c=projected ? projected[r] ??= column(v) : column(v);
+                if(!a || !c) continue;
+                if(lintel===undefined) {
+                    quad(a,c,u,v,y/f.h,d/f.h);
+                    continue;
+                }
+                // Keep one continuous crossbeam. Only the posts below
+                // the beam extend as the camera passes underneath it.
+                const split=.45;
+                function upper(p:Column):Column {
+                    const h=Math.min(p.h,required(lintel));
+                    const y=p.y-(p.h-h);
+                    return {...p,y,h};
+                }
+                function lower(p:Column,q:Column):Column {
+                    return {...p,h:q.h+(p.y-q.y)/(1-split)};
+                }
+                const l=upper(a),rgt=upper(c);
+                if(y<f.h*split) quad(l,rgt,u,v,y/f.h,Math.min(split,d/f.h));
+                if(d<=f.h*split) continue;
+                const extra=u<.5 ? leftPost : rightPost;
+                if(!extra) {
+                    quad(lower(a,l),lower(c,rgt),u,v,Math.max(split,y/f.h),d/f.h);
+                    continue;
+                }
+                // Extend the steel lattice, keeping the stone footing and
+                // the joints at their original resolution. Mirror alternate
+                // lengths so the struts meet even on an oblique approach.
+                if(y<f.h*start) quad(l,rgt,u,v,Math.max(split,y/f.h),Math.min(start,d/f.h));
+                if(d>f.h*end) quad({...a,h:l.h},{...c,h:rgt.h},u,v,Math.max(end,y/f.h),d/f.h);
+                if(d<=f.h*start || y>=f.h*end) continue;
+                const count=1+2*extra;
+                function section(p:Column,q:Column,i:number) {
+                    const h=(p.h-q.h+q.h*(end-start))/(count*(end-start));
+                    return {...p,y:q.y-q.h*(1-start)+h*(1-start+i*(end-start)),h};
+                }
+                for(let i=0;i<count;i++) {
+                    const from=Math.max(start,y/f.h),to=Math.min(end,d/f.h);
+                    quad(section(a,l,i),section(c,rgt,i),u,v,i%2 ? start+end-to : from,i%2 ? start+end-from : to,
+                        i%2 ? to : from,i%2 ? from : to);
+                }
+            }
+            if(post && lintel!==undefined) {
+                const [sample,x,y,w,h,radius,bands]=post;
+                const shaft=painter(b,sample);
+                for(const center of [21,f.w-21]) {
+                    const a=column((center-radius)/f.w),c=column((center+radius)/f.w);
+                    if(!a || !c) continue;
+                    // Match the capped lintel height even on a skewed span.
+                    for(const p of [a,c]) p.h-=Math.min(p.h,lintel)*30/f.h;
+                    quad(a,c,8/f.w,34/f.w,.96,1,23/f.h,30/f.h);
+                    shaft.quad(a,c,x/shaft.f.w,(x+w)/shaft.f.w,0,.96,y/shaft.f.h,(y+h)/shaft.f.h);
+                    for(const band of bands) quad(a,c,8/f.w,34/f.w,band,band+.022,23/f.h,30/f.h);
+                }
+            }
+        }
+        function edge(a:Column,c:Column,u:number,v:number) {
+            let top=1;
+            if(profile) for(let j=Math.floor(u*(f.w-1));j<=Math.ceil(v*(f.w-1));j++) {
+                top=Math.min(top,(profile[j] ?? 0)/f.h);
+            }
+            const before=b.vertices.length;
+            quad(a,c,u,v,profile ? top : 0);
+            if(tour.plans && b.vertices.length>before) {
+                b.rail=true;
+                (b.edgeDepths ??= []).push(HEIGHT*FOCAL/(a.y-HORIZON),HEIGHT*FOCAL/(c.y-HORIZON));
+            }
+        }
+        return {quad,cut,edge,f};
+    }
+    const sky=batch('piste',1.5);
+    const portrait=width<640;
+    const skyPaint=painter(sky,portrait ? 'ciel' : 'panorama');
+    // On the largest phones the panorama stops at twice its own pixels.
+    const span=Math.min(2*(skyPaint.f.w-1)/zoom,Math.max(width,portrait ? 296 : 1200));
+    // Two widths pass by per full turn, always against the steering. Every other
+    // copy is mirrored, so the seams match and a full turn closes on itself.
+    const turn=(camera.angle/(2*Math.PI)%1+1)%1;
+    const start=180-span/2-turn*2*span;
+    const bottom=HORIZON+PANORAMA_OVERLAP;
+    // Keep the proportions of the painting: a wide view crops the top of its sky.
+    const tall=span*skyPaint.f.h/skyPaint.f.w,high=Math.min(bottom,tall);
+    const cropped=1-high/tall,gap=bottom-high;
+    for(let i=-1;i<=4;i++) {
+        const x=start+span*i;
+        if(x>180+width/2 || x+span<180-width/2) continue;
+        const u=i%2 ? 1 : 0,v=1-u;
+        skyPaint.quad({x,y:bottom,h:high},{x:x+span,y:bottom,h:high},u,v,0,1,cropped,1);
+        // The few units left above mirror the top of the clouds.
+        if(gap>.01) skyPaint.quad({x,y:gap,h:gap},{x:x+span,y:gap,h:gap},u,v,0,1,gap/tall,0);
+    }
+    const petals=batch('piste',1.9);
+    const half=track.circuit.theme.urban || tour.border?.margin ? kartHalf : 2;
+    let geometry=cached.get(track);
+    if(geometry?.half!==half) {
+        geometry={half,strips:ribbons(track,tour,half)};
+        cached.set(track,geometry);
+    }
+    const {strips}=geometry;
+    if(sheets.size<2) return batches;
+    const cover=facadeCover(left,width);
+    const layers:{depth:number;draw:()=>void}[]=[];
+    for(const place of tour.places) {
+        const page=place.page,atlas=sheets.get(page);
+        if(!atlas) continue;
+        for(const item of billboards(track,tour,place,atlas)) {
+            const dx=item.world.x-camera.x,dy=item.world.y-camera.y;
+            const distance=dx*dx+dy*dy;
+            if(distance>=100**2) continue;
+            const p=projectPoint(item.world,camera);
+            if(!p) continue;
+            // Beside the kart a painting stops growing at twice its own pixels in
+            // memory on this very screen, whatever line the driver takes.
+            const pixels=2*(atlas.resident ?? 1)/zoom;
+            const close=Math.min(1,pixels*(item.f.w-1)/(item.width*p.scale),pixels*(item.f.h-1)/(item.height*p.scale));
+            const w=item.width*p.scale*close;
+            if(p.x+w/2<left || p.x-w/2>right) continue;
+            const h=item.height*p.scale*close,y=p.y-item.lift*p.scale;
+            if(y-h>640 || y<0) continue;
+            const layer=batch(page,3+100/(1+p.depth));
+            if(distance>80**2) layer.alpha=(100-Math.sqrt(distance))/20;
+            const {vertices,indices}=layer;
+            const runs=item.second && Math.floor(frame/20+item.index*1.7)%2 ? item.second : item.first;
+            layers.push({depth:p.depth,draw:()=>{
+                for(const box of runs) {
+                    const l=p.x+box.l*w,r=p.x+box.r*w;
+                    if(l>right || r<left) continue;
+                    const t=y+box.t*h,b=y+box.b*h;
+                    if(b<0 || t>640) continue;
+                    const {start,end}=cover.hidden(l,r);
+                    function slice(a:number,d:number) {
+                        if(a>=d || a>640 || d<0) return;
+                        const i=vertices.length/4,k=(box.V-box.v)/(b-t);
+                        const v=box.v+(a-t)*k,V=box.v+(d-t)*k;
+                        vertices.push(l,a,box.u,v,l,d,box.u,V,r,a,box.U,v,r,d,box.U,V);
+                        indices.push(i,i+1,i+2,0,i+1,i+2,i+3,0);
+                    }
+                    if(start>=end || start>=b || end<=t) slice(t,b);
+                    else {
+                        slice(t,start);
+                        slice(end,b);
+                    }
+                }
+                if(!layer.alpha && !item.second) cover.record(tour.folder+'/'+page+item.pose,p.x,y,w,h,item.f.w,item.f.h);
+            }});
+            if(item.boat) {
+                const mirror=batch(page,2);
+                mirror.alpha=.32*(layer.alpha ?? 1);
+                const y=p.y;
+                painter(mirror,item.pose).quad({x:p.x-w/2,y,h:-h*.29},{x:p.x+w/2,y,h:-h*.29},0,1,1,.65);
+            }
+        }
+        const spanSight=tour.facades ? 30 : 45;
+        for(const [index,name,height,span,range=spanSight] of place.crossings) {
+            const s=station(track,index);
+            const origin=at(track,s),center=projectPoint(origin,camera);
+            if(!center) continue;
+            const distance=Math.hypot(origin.x-camera.x,origin.y-camera.y);
+            const planted=offset(track,s,span*halfWidth(track,index));
+            // A flat painting seen askew leans like a falling wall. Turn it to
+            // face the lens; both feet slide along the edges of the road.
+            const post=facingPost(origin,planted,camera.angle);
+            // Off the road, a post fills half the screen long before the middle
+            // of its arch gets close: the whole arch fades with that post. One
+            // standing well outside the picture counts as if it were farther.
+            const cos=Math.cos(camera.angle),sin=Math.sin(camera.angle);
+            // The painted pillar reaches this far inside its outer foot.
+            const pillar=Math.hypot(post.x-origin.x,post.y-origin.y)*.5;
+            const close=Math.min(...[-1,1].map(side=>{
+                const x=origin.x+side*(post.x-origin.x)-camera.x,y=origin.y+side*(post.y-origin.y)-camera.y;
+                const depth=x*cos+y*sin+BEHIND;
+                const outside=Math.abs(y*cos-x*sin)-width/2*Math.max(2,depth)/FOCAL;
+                return depth+2*Math.max(0,outside-pillar);
+            }));
+            const alpha=Math.min(1,(range+8-distance)/8,(center.depth-BEHIND-1)/4,(close-BEHIND+1)/4);
+            if(alpha<=0) continue;
+            // Keep the posts planted and carry the lintel above the camera
+            // as it crosses the kart, instead of dropping a visible arch.
+            const passage=tour.passage;
+            const approach=Math.max(0,Math.min(1,((passage && portrait ? passage.approach : 16)-center.depth)/9));
+            const rise=passage ? (portrait ? passage.portrait : passage.landscape) : span<2 && portrait ? 17 : 13;
+            const lift=(passage ? 1.6 : .5)*approach**2;
+            const garland=tour.frost && (name==='houx' || name==='lampions');
+            const clearance=height*rise*scale*(1+lift);
+            // The mini-map ends at 106 CSS pixels, the counter row at 50.
+            const belowMap=tour.canals && portrait;
+            const reserve=belowMap ? hudBottom*111/50 : garland ? hudBottom : 0;
+            // Fade the nearest span before it stacks up against the next.
+            if(belowMap && center.depth<=16) continue;
+            const b=batch(place.page,3+100/(1+center.depth));
+            b.arch=true;
+            if(alpha<1) b.alpha=alpha;
+            if(belowMap && center.depth<21) b.alpha=alpha*(center.depth-16)/5;
+            // From a neighbouring bend the eye can be behind the arch.
+            // Read the rear painting from its left post, including its cutouts.
+            const dx=origin.x-camera.x+BEHIND*Math.cos(camera.angle);
+            const dy=origin.y-camera.y+BEHIND*Math.sin(camera.angle);
+            const facing=dx*(post.y-origin.y)<dy*(post.x-origin.x) ? -1 : 1;
+            const paint=painter(b,name);
+            paint.cut(u=>{
+                // Keep the posts slim when the portrait lens widens the span.
+                const t=2*u-1;
+                const across=facing*crossingOffset(tour,t,portrait);
+                const p=projectPoint({x:origin.x+across*(post.x-origin.x),y:origin.y+across*(post.y-origin.y)},camera);
+                if(!p) return null;
+                // Keep the feet planted while the crossbeam reaches the HUD.
+                const h=clearance*p.scale;
+                return {x:p.x,y:p.y,h:reserve ? Math.max(0,Math.min(h,p.y-reserve)) : h,z:tour.plans && p.depth};
+            },passage ? paint.f.h*(passage.lintel ?? 1)*
+                (garland ? 1.28 : 1)/zoom : undefined);
+        }
+    }
+
+    // Back-to-front submission order stays intact, including ties.
+    for(const layer of layers.reverse().sort((a,b)=>a.depth-b.depth)) layer.draw();
+
+    if(tour.plans) batches.push(...projectStreet(track,tour,sheets,camera,width));
+    const borderHeight=(tour.border?.height ?? 4.35)*(tour.frost ? 1 : scale);
+    for(const strip of strips) {
+        const page=strip.page;
+        if(!sheets.has(page)) continue;
+        const mid=required(strip.columns[Math.floor(strip.columns.length/2)]);
+        const distance=Math.hypot(mid.x-camera.x,mid.y-camera.y);
+        if(distance>=100) continue;
+        const centre=projectPoint(mid,camera);
+        const b=batch(page,3+100/(1+(centre?.depth ?? 3)));
+        if(distance>80) b.alpha=(100-distance)/20;
+        const paint=painter(b,strip.name);
+        const open=strip.name==='herbe';
+        // Borrow just the striped shaft and snowy foot from the red pole.
+        if(open && centre &&
+            required(strip.columns.at(-1)).s-required(strip.columns[0]).s>5) {
+            const post=painter(b,'rouge'),r=.16*centre.scale;
+            const col={y:centre.y,h:1.35*centre.scale};
+            post.quad({...col,x:centre.x-r},{...col,x:centre.x+r},.14,.25,0,1,.43,1);
+            if(tour.plans && b.vertices.length) {
+                b.rail=true;
+                b.edgeDepths=[centre.depth,centre.depth];
+            }
+        }
+        let last:Column|undefined,prev=0;
+        for(const point of strip.columns) {
+            const p=projectPoint(point,camera);
+            const col=p ? {x:p.x,y:p.y,h:(open ? .34+.09*Math.sin(point.s*1.7) : borderHeight)*p.scale} : undefined;
+            // Merge short, nearly affine spans in the distance. Never
+            // skip a bend, tile boundary or the end of the visible strip.
+            if(last && col && !point.joint && Math.abs(col.y-last.y)<1.2 &&
+                Math.abs(col.x-last.x)<9) continue;
+            if(last && col) {
+                // Refine only the foreground. With a perspective projection
+                // the world midpoint is weighted by the two endpoint depths.
+                if(Math.abs(col.y-last.y)>5) {
+                    const t=last.h/(last.h+col.h);
+                    const middle={x:last.x+(col.x-last.x)*t,y:last.y+(col.y-last.y)*t,h:2*t*col.h};
+                    const u=(prev+point.u)/2;
+                    paint.edge(last,middle,prev,u);
+                    paint.edge(middle,col,u,point.u);
+                } else paint.edge(last,col,prev,point.u);
+            }
+            last=col;
+            prev=point.u;
+        }
+    }
+    // Put the flags above every roadside object, below the player and verdict.
+    if(tour.flags) for(const [n,gate] of track.slalom.entries()) {
+        // Horizontal derivative of the perspective projection along the
+        // gate. Foreshorten smoothly when the two poles line up.
+        const cos=Math.cos(camera.angle),sin=Math.sin(camera.angle);
+        const dx=gate.x-camera.x,dy=gate.y-camera.y;
+        const depth=dx*cos+dy*sin+BEHIND;
+        const slope=(gate.ny*(dx+BEHIND*cos)-gate.nx*(dy+BEHIND*sin))/Math.max(2,depth);
+        const facing=Math.max(-1,Math.min(1,4*slope));
+        // Both poles of a gate share its colour, red then blue. The painted red
+        // pole stands on the left of its sheet, the blue one on the right.
+        const drawn=n%2,name=required(tour.flags[drawn]);
+        const f=required(sheets.get('piste')?.frames[name]).frame;
+        for(const i of [0,1]) {
+            const d=(2*i-1)*gate.half;
+            const p=projectPoint({x:gate.x+gate.nx*d,y:gate.y+gate.ny*d},camera);
+            if(!p) continue;
+            const close=Math.min(1,2*(f.h-1)/(zoom*9*p.scale));
+            const h=Math.max(52,9*p.scale*close),w=3.4*p.scale*close;
+            const column=(u:number)=>({x:p.x+facing*((i===drawn ? u : 1-u)-(i ? .82 : .18))*w,y:p.y,h});
+            const a=column(0),b=column(1);
+            if(Math.max(a.x,b.x)<left || Math.min(a.x,b.x)>right || p.y-h>640) continue;
+            const paint=painter(batch('piste',182-p.depth/200),name);
+            // A distant pole occupies just a few pixels. Avoid submitting
+            // dozens of subpixel slices for its transparent outline.
+            if(w<64) paint.quad(a,b,0,1);
+            else paint.cut(column);
+        }
+    }
+    const count=reduced ? 0 : tour.places.filter(p=>station(track,p.start)<=along).pop()?.petals ?? 0;
+    if(count) {
+        const paint=painter(petals,'petale');
+        for(let i=0;i<count;i++) {
+            const t=(frame/470+i*.381966)%1;
+            const x=left+width*((i*.75488)%1)+8*Math.sin(i+6*t);
+            const y=640*t,w=2+i%5,h=w*.48;
+            paint.quad({x,y,h},{x:x+w,y:y+Math.cos(i+t*6),h},0,1);
+        }
+    }
+    return batches.filter(b=>b.indices.length);
+}
+
+export class TourView {
+    private street?:StreetPass;
+    private meshes:Phaser.GameObjects.Mesh2D[]=[];
+    private arch=Infinity;
+    constructor(private scene:Phaser.Scene) {}
+    /** A roadside painting beyond the nearest arch joins the scenery's own
+     * depth order, so the posts and the garlands pass in front of it. */
+    settle(image:Phaser.GameObjects.Image,page:string,z:number):void {
+        if(z<=this.arch) return;
+        const depth=3+100/(1+z);
+        if(!this.street || !this.planted) { image.setDepth(depth); return; }
+        const {u0,v0,u1,v1}=image.frame;
+        const l=image.x-image.displayOriginX*image.scaleX,t=image.y-image.displayOriginY*image.scaleY;
+        const r=l+image.displayWidth,b=t+image.displayHeight;
+        // Phaser measures frames up from the bottom, the street down from the top.
+        const top=1-v0,foot=1-v1;
+        const [u,U]=image.flipX ? [u1,u0] : [u0,u1];
+        const tint=image.tintTopLeft;
+        const light=((tint>>16&255)+(tint>>8&255)+(tint&255))/765;
+        this.street.add({page,vertices:[l,t,u,top,l,b,u,foot,r,t,U,top,r,b,U,foot],indices:[0,1,2,0,1,2,3,0],depth,alpha:image.alpha,light});
+        image.setVisible(false);
+    }
+    private planted=false;
+    draw(batches:Batch[]):void {
+        this.arch=Math.min(Infinity,...batches.filter(b=>b.arch && b.indices.length).map(b=>100/(b.depth-3)-1));
+        // Flags and petals have their own foreground depth in Phaser.
+        const inStreet=(b:Batch)=>b.depth>3 && b.depth<100;
+        this.planted=batches.some(b=>b.plane || b.edgeDepths);
+        if(this.planted) {
+            this.street ??= new StreetPass(this.scene);
+            this.street.draw(batches.filter(inStreet));
+            batches=batches.filter(b=>!inStreet(b));
+        } else this.street?.draw([]);
+        for(const [i,b] of batches.entries()) {
+            const key=meadowKey(b.page);
+            const mesh=this.meshes[i] ??= this.scene.add.mesh2d(0,0,key,[],[],true);
+            mesh.setTexture(key).setOrigin(0,0).setVisible(true).setDepth(b.depth);
+            if(b.alpha!==undefined || mesh.alpha<1) mesh.setAlpha(b.alpha ?? 1);
+            mesh.vertices=b.vertices;
+            mesh.indicesOrdered=b.indices;
+            mesh.useOrderedIndices=true;
+        }
+        for(let i=batches.length;i<this.meshes.length;i++) this.meshes[i]?.setVisible(false);
+    }
+    destroy():void {
+        this.street?.destroy();
+        for(const mesh of this.meshes) mesh.destroy();
+        this.meshes=[];
+    }
+}

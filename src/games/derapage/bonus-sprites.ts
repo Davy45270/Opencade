@@ -11,6 +11,8 @@ export const BONUS_SPRITES = {
     cloud_top: 48,
 } as const;
 export type BonusSpriteKey = keyof typeof BONUS_SPRITES;
+/** Size on screen, never more than two screen pixels per painted one; `zoom` is the screen pixels per unit. */
+export const bonusSize = (key: BonusSpriteKey, size: number, zoom: number): number => Math.min(size, 2 * BONUS_SPRITES[key] / zoom);
 export const bonusTexture = (key: string): string => `derapage-bonus-${key}`;
 /** Icon of a bonus in hand, whatever the mascot; `small` below 24 px on screen. */
 export function bonusIcon(item: Item, small = false): BonusSpriteKey {

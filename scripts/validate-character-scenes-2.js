@@ -57,7 +57,12 @@ async function mount(game, id) {
     const g = new Proxy({}, { get: (_, method) => (...args) => { calls.push([method, ...args]); return g; } });
     // Off-list Graphics (baked scenery) record into their own list, never into the frame's calls.
     const textures = new Set(), baked = [];
-    scene.textures = { exists: key => textures.has(key), remove: key => textures.delete(key) };
+    const rendered = new Set();
+    scene.textures = {
+        exists: key => textures.has(key), remove: key => textures.delete(key),
+        renameTexture: (from, to) => { assert(textures.delete(from), 'Renamed texture exists'); textures.add(to); },
+        game: { events: { once: (_event, callback) => rendered.add(callback), off: (_event, callback) => rendered.delete(callback) } },
+    };
     scene.make = { graphics: () => { const b = new Proxy({}, { get: (_, method) => (...args) => {
         baked.push([method, ...args]); if (method === 'generateTexture') textures.add(args[0]);
         return b;
