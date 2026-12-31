@@ -1047,6 +1047,21 @@ async function inputGrid(width:number,height:number,top=false) {
     return {scene,session,touch,key,reveal,resume,switchView,gate,submit};
 }
 
+test('the drift lasts until the last of its keys is let go',async()=>{
+    vi.useFakeTimers();
+    const {scene,submit,resume,key}=await inputGrid(1280,720,true);
+    const release=(code:string)=>document.dispatchEvent(Object.assign(new Event('keyup'),{code}));
+    const held=(scene as unknown as {held:Set<string>}).held;
+    submit();
+    resume.dispatchEvent(new Event('click'));
+    key('Space'); key('ShiftLeft');
+    expect(held.has('drift')).toBe(true);
+    release('Space');
+    expect(held.has('drift')).toBe(true);
+    release('ShiftLeft');
+    expect(held.has('drift')).toBe(false);
+});
+
 test('switch from above activates chase controls only with the submitted frame',async()=>{
     vi.useFakeTimers();
     const {scene,submit,resume,switchView,gate,session,key}=await inputGrid(1280,720,true);

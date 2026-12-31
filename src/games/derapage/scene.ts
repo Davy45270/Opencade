@@ -946,16 +946,19 @@ export class DerapageScene extends Phaser.Scene {
         placeHud();
         const keys: Record<string, string> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Space: 'drift', ShiftLeft: 'drift', ShiftRight: 'drift', KeyC: 'special', KeyX: 'bonus', ControlLeft: 'bonus', ControlRight: 'bonus' };
         const resume=document.querySelector('#resume');
+        // Space and both Shift keys drift: letting one go while another stays down keeps the drift.
+        const down=new Set<string>();
         for (const type of ['keydown', 'keyup'])
             this.inputs.on(document, type, event => { const e = event as KeyboardEvent; const id = keys[e.code]; if (id) {
-                if(type==='keyup') { this.held.delete(id); return; }
+                if(type==='keyup') { down.delete(e.code); if(![...down].some(code=>keys[code]===id)) this.held.delete(id); return; }
+                down.add(e.code);
                 if(this.session.startBlocked || (e.repeat && !this.held.has(id)) || this.session.paused || this.selecting || this.engine.status!=='playing' ||
                     // The hidden start button can still own focus until layout runs.
                     (nativeKeyTarget(e.target) && !(e.target===resume && e.code.startsWith('Arrow')))) return;
                 e.preventDefault();
                 action(id, type === 'keydown');
             } });
-        this.inputs.on(window, 'blur', () => { this.held.clear(); this.pointer = 0; this.thumb = null; });
+        this.inputs.on(window, 'blur', () => { down.clear(); this.held.clear(); this.pointer = 0; this.thumb = null; });
         const area = document.querySelector<HTMLElement>('#game');
         if (area) {
             this.inputs.on(area,'pointerdown',event=>{
