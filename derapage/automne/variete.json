@@ -1,0 +1,312 @@
+{
+ "frames": {
+  "cabane": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 316,
+    "h": 307
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 316,
+    "h": 307
+   },
+   "sourceSize": {
+    "w": 316,
+    "h": 307
+   }
+  },
+  "cerf": {
+   "frame": {
+    "x": 322,
+    "y": 2,
+    "w": 283,
+    "h": 300
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 283,
+    "h": 300
+   },
+   "sourceSize": {
+    "w": 283,
+    "h": 300
+   }
+  },
+  "bouleau": {
+   "frame": {
+    "x": 609,
+    "y": 2,
+    "w": 222,
+    "h": 293
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 293
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 293
+   }
+  },
+  "erable": {
+   "frame": {
+    "x": 835,
+    "y": 2,
+    "w": 306,
+    "h": 287
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 306,
+    "h": 287
+   },
+   "sourceSize": {
+    "w": 306,
+    "h": 287
+   }
+  },
+  "pic": {
+   "frame": {
+    "x": 1145,
+    "y": 2,
+    "w": 112,
+    "h": 254
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 112,
+    "h": 254
+   },
+   "sourceSize": {
+    "w": 112,
+    "h": 254
+   }
+  },
+  "herissons1": {
+   "frame": {
+    "x": 1261,
+    "y": 2,
+    "w": 262,
+    "h": 243
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 243
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 243
+   }
+  },
+  "herissons2": {
+   "frame": {
+    "x": 1527,
+    "y": 2,
+    "w": 262,
+    "h": 243
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 243
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 243
+   }
+  },
+  "champignons": {
+   "frame": {
+    "x": 1793,
+    "y": 2,
+    "w": 234,
+    "h": 238
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 234,
+    "h": 238
+   },
+   "sourceSize": {
+    "w": 234,
+    "h": 238
+   }
+  },
+  "ecureuils1": {
+   "frame": {
+    "x": 2,
+    "y": 313,
+    "w": 262,
+    "h": 222
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 222
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 222
+   }
+  },
+  "ecureuils2": {
+   "frame": {
+    "x": 268,
+    "y": 313,
+    "w": 262,
+    "h": 222
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 222
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 222
+   }
+  },
+  "glands": {
+   "frame": {
+    "x": 534,
+    "y": 313,
+    "w": 178,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 178,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 178,
+    "h": 176
+   }
+  },
+  "souche": {
+   "frame": {
+    "x": 716,
+    "y": 313,
+    "w": 251,
+    "h": 156
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 251,
+    "h": 156
+   },
+   "sourceSize": {
+    "w": 251,
+    "h": 156
+   }
+  },
+  "feuilles": {
+   "frame": {
+    "x": 971,
+    "y": 313,
+    "w": 170,
+    "h": 155
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 155
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 155
+   }
+  },
+  "marrons": {
+   "frame": {
+    "x": 1145,
+    "y": 313,
+    "w": 192,
+    "h": 144
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 144
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 144
+   }
+  },
+  "rondins": {
+   "frame": {
+    "x": 1341,
+    "y": 313,
+    "w": 246,
+    "h": 128
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 246,
+    "h": 128
+   },
+   "sourceSize": {
+    "w": 246,
+    "h": 128
+   }
+  }
+ },
+ "meta": {
+  "image": "variete.webp",
+  "size": {
+   "w": 2029,
+   "h": 537
+  },
+  "scale": "1"
+ }
+}

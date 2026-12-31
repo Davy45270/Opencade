@@ -1,0 +1,352 @@
+{
+ "frames": {
+  "bouquet": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 273,
+    "h": 300
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 273,
+    "h": 300
+   },
+   "sourceSize": {
+    "w": 273,
+    "h": 300
+   }
+  },
+  "meduse": {
+   "frame": {
+    "x": 279,
+    "y": 2,
+    "w": 231,
+    "h": 298
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 231,
+    "h": 298
+   },
+   "sourceSize": {
+    "w": 231,
+    "h": 298
+   }
+  },
+  "observatoire": {
+   "frame": {
+    "x": 514,
+    "y": 2,
+    "w": 251,
+    "h": 293
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 251,
+    "h": 293
+   },
+   "sourceSize": {
+    "w": 251,
+    "h": 293
+   }
+  },
+  "villa": {
+   "frame": {
+    "x": 769,
+    "y": 2,
+    "w": 270,
+    "h": 290
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 270,
+    "h": 290
+   },
+   "sourceSize": {
+    "w": 270,
+    "h": 290
+   }
+  },
+  "roue": {
+   "frame": {
+    "x": 1043,
+    "y": 2,
+    "w": 274,
+    "h": 287
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 274,
+    "h": 287
+   },
+   "sourceSize": {
+    "w": 274,
+    "h": 287
+   }
+  },
+  "globes": {
+   "frame": {
+    "x": 1321,
+    "y": 2,
+    "w": 222,
+    "h": 281
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 281
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 281
+   }
+  },
+  "spirale": {
+   "frame": {
+    "x": 1547,
+    "y": 2,
+    "w": 123,
+    "h": 254
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 123,
+    "h": 254
+   },
+   "sourceSize": {
+    "w": 123,
+    "h": 254
+   }
+  },
+  "croissant": {
+   "frame": {
+    "x": 1674,
+    "y": 2,
+    "w": 85,
+    "h": 238
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 85,
+    "h": 238
+   },
+   "sourceSize": {
+    "w": 85,
+    "h": 238
+   }
+  },
+  "chauves-souris1": {
+   "frame": {
+    "x": 1763,
+    "y": 2,
+    "w": 262,
+    "h": 231
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 231
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 231
+   }
+  },
+  "chauves-souris2": {
+   "frame": {
+    "x": 2,
+    "y": 306,
+    "w": 262,
+    "h": 231
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 231
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 231
+   }
+  },
+  "glacier": {
+   "frame": {
+    "x": 268,
+    "y": 306,
+    "w": 251,
+    "h": 228
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 251,
+    "h": 228
+   },
+   "sourceSize": {
+    "w": 251,
+    "h": 228
+   }
+  },
+  "chats1": {
+   "frame": {
+    "x": 523,
+    "y": 306,
+    "w": 262,
+    "h": 217
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 217
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 217
+   }
+  },
+  "chats2": {
+   "frame": {
+    "x": 789,
+    "y": 306,
+    "w": 262,
+    "h": 217
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 217
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 217
+   }
+  },
+  "hortensias": {
+   "frame": {
+    "x": 1055,
+    "y": 306,
+    "w": 162,
+    "h": 178
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 162,
+    "h": 178
+   },
+   "sourceSize": {
+    "w": 162,
+    "h": 178
+   }
+  },
+  "amarres": {
+   "frame": {
+    "x": 1221,
+    "y": 306,
+    "w": 246,
+    "h": 138
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 246,
+    "h": 138
+   },
+   "sourceSize": {
+    "w": 246,
+    "h": 138
+   }
+  },
+  "reflet": {
+   "frame": {
+    "x": 1471,
+    "y": 306,
+    "w": 192,
+    "h": 89
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 89
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 89
+   }
+  },
+  "petales": {
+   "frame": {
+    "x": 1667,
+    "y": 306,
+    "w": 170,
+    "h": 85
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 85
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 85
+   }
+  }
+ },
+ "meta": {
+  "image": "variete.webp",
+  "size": {
+   "w": 2027,
+   "h": 539
+  },
+  "scale": "1"
+ }
+}

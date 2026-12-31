@@ -1,0 +1,292 @@
+{
+ "frames": {
+  "cactus": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 237,
+    "h": 296
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 237,
+    "h": 296
+   },
+   "sourceSize": {
+    "w": 237,
+    "h": 296
+   }
+  },
+  "aigle": {
+   "frame": {
+    "x": 243,
+    "y": 2,
+    "w": 316,
+    "h": 268
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 316,
+    "h": 268
+   },
+   "sourceSize": {
+    "w": 316,
+    "h": 268
+   }
+  },
+  "cheminee": {
+   "frame": {
+    "x": 563,
+    "y": 2,
+    "w": 222,
+    "h": 254
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 222,
+    "h": 254
+   },
+   "sourceSize": {
+    "w": 222,
+    "h": 254
+   }
+  },
+  "reservoir": {
+   "frame": {
+    "x": 789,
+    "y": 2,
+    "w": 146,
+    "h": 238
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 146,
+    "h": 238
+   },
+   "sourceSize": {
+    "w": 146,
+    "h": 238
+   }
+  },
+  "lezards1": {
+   "frame": {
+    "x": 939,
+    "y": 2,
+    "w": 262,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 207
+   }
+  },
+  "lezards2": {
+   "frame": {
+    "x": 1205,
+    "y": 2,
+    "w": 262,
+    "h": 207
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 207
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 207
+   }
+  },
+  "coyotes1": {
+   "frame": {
+    "x": 1471,
+    "y": 2,
+    "w": 262,
+    "h": 188
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 188
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 188
+   }
+  },
+  "coyotes2": {
+   "frame": {
+    "x": 1737,
+    "y": 2,
+    "w": 262,
+    "h": 188
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 262,
+    "h": 188
+   },
+   "sourceSize": {
+    "w": 262,
+    "h": 188
+   }
+  },
+  "buisson": {
+   "frame": {
+    "x": 2,
+    "y": 302,
+    "w": 251,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 251,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 251,
+    "h": 180
+   }
+  },
+  "arche": {
+   "frame": {
+    "x": 257,
+    "y": 302,
+    "w": 306,
+    "h": 168
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 306,
+    "h": 168
+   },
+   "sourceSize": {
+    "w": 306,
+    "h": 168
+   }
+  },
+  "barriere": {
+   "frame": {
+    "x": 567,
+    "y": 302,
+    "w": 246,
+    "h": 145
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 246,
+    "h": 145
+   },
+   "sourceSize": {
+    "w": 246,
+    "h": 145
+   }
+  },
+  "wagonnet": {
+   "frame": {
+    "x": 817,
+    "y": 302,
+    "w": 178,
+    "h": 140
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 178,
+    "h": 140
+   },
+   "sourceSize": {
+    "w": 178,
+    "h": 140
+   }
+  },
+  "fleurs": {
+   "frame": {
+    "x": 999,
+    "y": 302,
+    "w": 192,
+    "h": 115
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 115
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 115
+   }
+  },
+  "gravier": {
+   "frame": {
+    "x": 1195,
+    "y": 302,
+    "w": 170,
+    "h": 86
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 170,
+    "h": 86
+   },
+   "sourceSize": {
+    "w": 170,
+    "h": 86
+   }
+  }
+ },
+ "meta": {
+  "image": "variete.webp",
+  "size": {
+   "w": 2001,
+   "h": 484
+  },
+  "scale": "1"
+ }
+}
