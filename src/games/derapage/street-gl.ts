@@ -98,7 +98,7 @@ export class StreetPass {
                     n=0;
                 };
                 for(let k=start;k<end;k++) {
-                    const {vertices,plane,edgeDepths,depth,alpha,light:shade=1}=required(list[k]);
+                    const {vertices,plane,edgeDepths,floorDepths,depth,alpha,light:shade=1}=required(list[k]);
                     const z=100/(depth-3)-1,depths=plane?.z ?? edgeDepths;
                     const opacity=alpha ?? 1,light=plane?.wall ? .72 : shade;
                     const data=this.data;
@@ -113,7 +113,7 @@ export class StreetPass {
                             data[p+1]=matrix.getY(x,y);
                             data[p+2]=required(vertices[j+2]);
                             data[p+3]=required(vertices[j+3]);
-                            data[p+4]=depths?.[j>>3] ?? z;
+                            data[p+4]=floorDepths?.[j>>2] ?? depths?.[j>>3] ?? z;
                             data[p+5]=opacity;
                             data[p+6]=light;
                         }

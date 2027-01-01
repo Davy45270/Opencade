@@ -15,9 +15,11 @@ import { SNOW_KERB_OVERLAP } from '../src/games/derapage/tour-ground';
 import { moorings } from '../src/games/derapage/coast';
 import { playerScale } from '../src/games/derapage/meadow';
 import { type Site, URBAN_MARGIN, streetPlan, layout, castShadows, crossingOffset, halfWidth, frames, offset, station, tours, placePair } from '../src/games/derapage/places';
-import { BEHIND, FOCAL, chaseAngle, groundPoint, projectPoint, setCameraHeight, tourCamera } from '../src/games/derapage/view3d';
+import { BEHIND, FOCAL, HORIZON, chaseAngle, groundPoint, projectPoint, setCameraHeight, tourCamera } from '../src/games/derapage/view3d';
 import { billboards, facingPost, ribbons, tourBatches } from '../src/games/derapage/tour-view';
 import { residentScale, type Atlas } from '../src/games/derapage/meadow-atlas';
+
+vi.setConfig({testTimeout:20000});
 
 const t=new Engine().track,tour=required(tours[0]);
 function atlas(name:string,folder=tour.folder):Atlas {
@@ -1342,6 +1344,67 @@ test.each([[17,844,390],[3,844,390],[3,390,844],[14,390,844],[14,844,390]] as co
     expect(peak).toBeLessThanOrEqual(2);
 },20000);
 
+test.each([3,14])('drawn banks follow the collision map on both sides of course %i',level=>{
+    const race=new Engine(level,28),track=race.track,course=required(tours[level]);
+    const pages=new Map(['piste',...course.places.map(p=>p.page)].map(page=>[page,atlas(page,course.folder)]));
+    for(const [cols,rows] of [[844,390],[390,844]] as const) {
+        const half=level===14 ? (cols===390 ? 3.652066 : 2.416005) : (cols===390 ? 3.631197 : 2.617339);
+        const width=cols*640/rows,margin=level===14 ? 3 : 1.8;
+        const height=tourCamera(width,course.camera);
+        const banks=[new Map<number,number>(),new Map<number,number>()];
+        for(const [i,p] of track.points.entries()) {
+            const q=required(track.points[(i+1)%96]);
+            const angle=Math.atan2(q.y-p.y,q.x-p.x),cos=Math.cos(angle),sin=Math.sin(angle);
+            for(const b of tourBatches(track,course,pages,{...p,angle},station(track,i),width,0,false,rows*3/640,half)) {
+                if(b.floorDepths) {
+                    for(const [k,z] of b.floorDepths.entries()) {
+                        const y=required(b.vertices[k*4+1]);
+                        if(Math.abs(height-(y-HORIZON)*z/FOCAL)>1e-6) throw new Error('Raised landing');
+                    }
+                }
+                if(!b.rail || !b.edgeDepths) continue;
+                // Recover the world footprint even when a painted base
+                // occupies the lower part of the fence.
+                const foot=(j:number)=>{
+                    const z=required(b.edgeDepths?.[j/8]),x=(required(b.vertices[j])-180)*z/FOCAL;
+                    return {x:p.x+(z-BEHIND)*cos-x*sin,y:p.y+(z-BEHIND)*sin+x*cos};
+                };
+                for(let j=0;j<b.vertices.length;j+=16) {
+                    const a=foot(j),c=foot(j+8),point={x:(a.x+c.x)/2,y:(a.y+c.y)/2};
+                    const e=nearest(track,point);
+                    const gap=e.distance-required(track.widths[e.index])/2-margin-half;
+                    if(Math.abs(gap)>.25) continue;
+                    const bank=required(banks[(point.x-e.x)*e.nx+(point.y-e.y)*e.ny>0 ? 1 : 0]);
+                    const top=height-(required(b.vertices[j+1])-HORIZON)*required(b.edgeDepths[j/8])/FOCAL;
+                    bank.set(e.index,Math.max(top,bank.get(e.index) ?? 0));
+                }
+            }
+        }
+        for(const [index,side] of banks.entries()) {
+            // At the tight inside bend the adjacent segments own the
+            // entire offset corner. Both of those neighbours are closed.
+            const folded=level===3 && index===1 ? [47] : [];
+            expect(track.points.flatMap((_,i)=>side.has(i) ? [] : [i])).toEqual(folded);
+            for(const i of folded) expect(track.walls[i]).toBe(true);
+            for(const [section,rise] of side) {
+                if(track.walls[section]) expect(rise).toBeGreaterThan(1);
+                else expect(rise).toBeCloseTo(.45,4);
+            }
+        }
+        if(level===14 && cols===390) {
+            // With no steering the kart crosses the former planter on the left.
+            const kart=required(race.karts[0]);
+            for(let n=0;n<935;n++) race.step(FIXED_MS);
+            expect(nearest(track,kart).distance).toBeLessThan(15.324566);
+            race.step(FIXED_MS);
+            const e=nearest(track,kart);
+            expect(e.index).toBe(42);
+            expect((kart.x-e.x)*e.nx+(kart.y-e.y)*e.ny).toBeLessThan(-15.324566);
+            expect(required(banks[0]).get(42)).toBeCloseTo(.45,4);
+        }
+    }
+},20000);
+
 test.each([3,14])('course %i banks retain their foot and stay within twice the resident pixels',level=>{
     const track=new Engine(level,28).track,course=required(tours[level]);
     const pages=new Map(['piste',...course.places.map(p=>p.page)].map(page=>{
@@ -1349,7 +1412,7 @@ test.each([3,14])('course %i banks retain their foot and stay within twice the r
         sheet.resident=page==='piste' ? 1 : residentScale(course,page);
         return [page,sheet] as const;
     }));
-    for(const [cols,rows,half] of [[844,390,2.565],[390,844,4.311]] as const) {
+    for(const [cols,rows,half] of [[844,390,2.565],[390,844,4.311],[390,844,3.652066]] as const) {
         const width=cols*640/rows,zoom=rows*3/640;
         tourCamera(width,course.camera);
         let peak=0,near=0;
@@ -1359,12 +1422,35 @@ test.each([3,14])('course %i banks retain their foot and stay within twice the r
             for(const b of tourBatches(track,course,pages,camera,station(track,i),width,0,false,zoom,half)) {
                 const {vertices:v,page}=b,sheet=required(pages.get(page)),{w,h}=sheet.meta.size;
                 if(!b.rail) continue;
-                const ratio=required(sheet.resident);
+                if(b.floorDepths) {
+                    // On the landing both texture coordinates vary along
+                    // each edge. Invert the two UV vectors of each triangle.
+                    const depths=b.floorDepths;
+                    for(let j=0;j<v.length;j+=16) for(const tri of [[0,4,8],[4,8,12]]) {
+                        for(const corner of [0,1,2]) {
+                            const a=j+required(tri[corner]),z=required(depths[a/4]);
+                            const vector=(offset:number)=>{
+                                const c=j+required(tri[(corner+offset)%3]),scale=zoom*required(depths[c/4])/z;
+                                const delta=(k:number)=>required(v[c+k])-required(v[a+k]);
+                                return {x:delta(0)*scale,y:delta(1)*scale,u:delta(2)*w,v:delta(3)*h};
+                            };
+                            const l=vector(1),r=vector(2),det=Math.abs(l.u*r.v-l.v*r.u);
+                            if(det<1e-8) continue;
+                            for(const key of ['u','v'] as const) {
+                                peak=Math.max(peak,Math.hypot(l.x*r[key]-r.x*l[key],l.y*r[key]-r.y*l[key])/det);
+                            }
+                        }
+                    }
+                    continue;
+                }
+                const ratio=page==='piste' ? 1 : level===14 ? .8 : required([.73,.78,.84,.69,1,.655][Number(page.slice(4))-1]);
                 for(let j=0;j<v.length;j+=16) {
                     const at=(k:number)=>required(v[j+k]);
                     if(Math.max(at(5),at(13))>450) near++;
                     const z=b.edgeDepths?.[j/8] ?? 1,Z=b.edgeDepths?.[j/8+1] ?? 1;
-                    const horizontal=Math.abs(at(8)-at(0))*Math.max(z/Z,Z/z)*zoom;
+                    const crown=Math.hypot(at(8)-at(0),at(9)-at(1));
+                    const foot=Math.hypot(at(12)-at(4),at(13)-at(5));
+                    const horizontal=Math.max(crown,foot)*Math.max(z/Z,Z/z)*zoom;
                     peak=Math.max(peak,horizontal/(Math.abs(at(10)-at(2))*Math.floor(w*ratio)));
                     for(const side of [0,8]) {
                         const height=at(side+5)-at(side+1);

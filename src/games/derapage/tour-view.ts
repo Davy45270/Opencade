@@ -9,7 +9,7 @@ import { required } from '../../engines/derapage/access';
 import { at, nearest, shortcutAt, type Track } from '../../engines/derapage/track';
 import { meadowKey, type Atlas } from './meadow-atlas';
 import { PANORAMA_OVERLAP, URBAN_MARGIN, crossingOffset, halfWidth, offset, station, layout, lowPainting, type Place, type Tour } from './places';
-import { BEHIND, FOCAL, HEIGHT, HORIZON, projectPoint, type Camera } from './view3d';
+import { BEHIND, FAR, FOCAL, HEIGHT, HORIZON, projectPoint, type Camera } from './view3d';
 
 type Column={x:number;y:number;h:number;z?:number};
 /** Intersect the two offset segments at each bend. Both neighbouring
@@ -43,7 +43,12 @@ function alignRail(track:Track,point:{x:number;y:number},margin:number,kartHalf:
 }
 
 type Sample={x:number;y:number;s:number;u:number;joint:boolean;opening?:boolean;rise?:number};
-type Strip={rise?:number;period:number;side:number;page:string;name:string;columns:Sample[]};
+type LandingPoint={x:number;y:number;dx:number;dy:number};
+type Strip={
+    period:number;side:number;page:string;name:string;columns:Sample[];
+    rise?:number;radius?:number;landing?:LandingPoint[];endCap?:boolean;
+};
+const LANDING_WIDTH=8;
 
 // The nearest segment changes at different stations on opposite banks.
 // Split there once, when caching the mesh, sharing the exact same endpoint.
@@ -265,6 +270,78 @@ export function facingPost(origin:{x:number;y:number},planted:{x:number;y:number
     const turn=-Math.max(-ARCH_TURN,Math.min(ARCH_TURN,ARCH_FACING*skew)),c=Math.cos(turn),s=Math.sin(turn);
     return {x:origin.x+(dx*c-dy*s)/c,y:origin.y+(dx*s+dy*c)/c};
 }
+// Lay the landing flat behind the step. Split each board at its projected
+// corners so the depth pass can keep its vertical pairs of vertices.
+function landing(ends:LandingPoint[],camera:Camera,b:Batch,sheet:Atlas,left:number,right:number,zoom:number) {
+    const f=required(sheet.frames.bois).frame,{w,h}=sheet.meta.size;
+    const depth:number[]=[];
+    b.floorDepths=depth;
+    const cos=Math.cos(camera.angle),sin=Math.sin(camera.angle);
+    const near=HEIGHT*FOCAL/(640-HORIZON);
+    function corner(p:LandingPoint,d:number) {
+        const x=p.x+p.dx*d-camera.x,y=p.y+p.dy*d-camera.y;
+        return {x:(y*cos-x*sin)*FOCAL,z:BEHIND+x*cos+y*sin};
+    }
+    type Vertex={x:number;z:number;u:number;v:number};
+    function mix(a:Vertex,c:Vertex,t:number) {
+        return {x:a.x+(c.x-a.x)*t,z:a.z+(c.z-a.z)*t,u:a.u+(c.u-a.u)*t,v:a.v+(c.v-a.v)*t};
+    }
+    function tile(points:Vertex[]) {
+        if(points.every(p=>p.z<near) || points.every(p=>p.x<(left-180)*p.z) || points.every(p=>p.x>(right-180)*p.z)) return;
+        const polygon=[];
+        let last=required(points.at(-1));
+        for(const p of points) {
+            if((p.z>=near)!==(last.z>=near)) polygon.push(mix(last,p,(near-last.z)/(p.z-last.z)));
+            if(p.z>=near) polygon.push(p);
+            last=p;
+        }
+        const xs=polygon.map(p=>180+p.x/p.z);
+        const cuts=xs.slice().sort((a,c)=>a-c);
+        for(let i=1;i<cuts.length;i++) {
+            const l=Math.max(left,required(cuts[i-1])),r=Math.min(right,required(cuts[i]));
+            if(r-l<1e-7) continue;
+            const pairs=[];
+            for(const [j,a] of polygon.entries()) {
+                const k=(j+1)%polygon.length,c=required(polygon[k]);
+                const x=required(xs[j]),X=required(xs[k]);
+                if(Math.min(x,X)>l || Math.max(x,X)<r) continue;
+                const at=(s:number)=>mix(a,c,(s-x)*a.z/((X-s)*c.z+(s-x)*a.z));
+                pairs.push([at(l),at(r)] as const);
+            }
+            if(pairs.length!==2) continue;
+            pairs.sort(([a,c],[d,e])=>d.z+e.z-a.z-c.z);
+            const n=b.vertices.length/4;
+            for(const side of [0,1] as const) for(const pair of pairs) {
+                const {z,u,v}=pair[side];
+                b.vertices.push(side ? r : l,HORIZON+HEIGHT*FOCAL/z,(f.x+.5+u*(f.w-1))/w,(f.y+.5+v*(f.h-1))/h);
+                depth.push(z);
+            }
+            b.indices.push(n,n+1,n+2,0,n+1,n+2,n+3,0);
+        }
+    }
+    // At the lower corners of the viewport a unit of ground has
+    // its greatest projected length. Keep both tile axes below double.
+    const pixels=zoom*Math.hypot(FOCAL,right-180,640-HORIZON)/near;
+    const size=Math.min(4,1.98*(Math.min(f.w,f.h)-1)/pixels);
+    const rows=Math.ceil(LANDING_WIDTH/size);
+    for(let i=1;i<ends.length;i++) {
+        const a=required(ends[i-1]),c=required(ends[i]);
+        const l=corner(a,0),r=corner(c,0),L=corner(a,LANDING_WIDTH),R=corner(c,LANDING_WIDTH);
+        if(Math.max(l.z,r.z,L.z,R.z)<near) continue;
+        const count=Math.ceil(Math.max(Math.hypot((l.x-r.x)/FOCAL,l.z-r.z),Math.hypot((L.x-R.x)/FOCAL,L.z-R.z))/size);
+        for(let row=0;row<rows;row++) for(let j=0;j<count;j++) {
+            const point=(u:number,v:number)=>{
+                const t=(row+v)/rows;
+                const s=(j+u)/count;
+                const x=(l.x*(1-t)+L.x*t)*(1-s)+(r.x*(1-t)+R.x*t)*s;
+                const z=(l.z*(1-t)+L.z*t)*(1-s)+(r.z*(1-t)+R.z*t)*s;
+                return {x,z,u,v};
+            };
+            tile([point(0,0),point(1,0),point(1,1),point(0,1)]);
+        }
+    }
+}
+
 export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camera:Camera,along:number,width:number,frame:number,reduced:boolean,zoom=1,kartHalf=2,hudBottom=width<640 ? 40 : 82) {
     const left=180-width/2,right=left+width;
     const perspective=Boolean(tour.plans || tour.courtyards);
@@ -393,7 +470,9 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             const start=length;
             const ratio=perspective ? Math.max((a.y-HORIZON)/(c.y-HORIZON),(c.y-HORIZON)/(a.y-HORIZON)) : 1;
             const limit=Math.max(a.h,c.h)>maxHeight && material ? Math.min(maxWidth,(material.w-1)*1.995*materialScale/zoom) : maxWidth;
-            length+=Math.max(v-u,Math.abs(c.x-a.x)*ratio/limit);
+            // Both the crown and the foot can run obliquely across the screen.
+            const dy=Math.max(Math.abs(c.y-a.y),Math.abs((c.y-c.h)-(a.y-a.h)));
+            length+=Math.max(v-u,Math.hypot(c.x-a.x,dy)*ratio/limit);
             spans.push({a,c,start,end:length});
         }
         // Preserve the silhouette at the top and the physical contact below.
@@ -426,12 +505,16 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
                 if(perspective) (base.edgeDepths ??= []).push(HEIGHT*FOCAL/(a.y-HORIZON),HEIGHT*FOCAL/(c.y-HORIZON));
             }
         }
-        function finish() {
+        function finish(endCap=false) {
             if(!length) return;
-            const factor=Math.ceil(length-1e-10)/length;
+            // Keep a narrow painted panel on the return instead of
+            // squeezing a complete garland into the thickness of the box.
+            const crop=endCap && length<1;
+            const factor=crop ? 1 : Math.ceil(length-1e-10)/length;
+            const inset=crop ? (1-length)/2 : 0;
             for(const {a,c,start,end} of spans) {
                 if(Math.max(a.x,c.x)<left || Math.min(a.x,c.x)>right) continue;
-                const from=start*factor,to=end*factor;
+                const from=inset+start*factor,to=inset+end*factor;
                 const column=(u:number)=>{
                     const t=(u-from)/(to-from);
                     const r=perspective ? t*(a.y-HORIZON)/((1-t)*(c.y-HORIZON)+t*(a.y-HORIZON)) : t;
@@ -502,15 +585,20 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
     let geometry=cached.get(track);
     if(geometry?.half!==half || geometry.portrait!==portrait) {
         const strips=ribbons(track,tour,half,portrait);
+        if(fair) for(const strip of strips) {
+            if(strip.name!==tour.border?.open) continue;
+            strip.landing=strip.columns.filter((p,i)=>!i || p.joint).map(p=>{
+                const e=nearest(track,p);
+                return {x:p.x,y:p.y,dx:(p.x-e.x)/e.distance,dy:(p.y-e.y)/e.distance};
+            });
+        }
         // Separate the footpath from the courtyard walls. Their openings
         // frame the painted landmarks and stay fixed when the phone turns.
         if(tour.courtyards) {
             const {setback,pitch,openings,outer}=tour.courtyards;
-            // The promenade continues behind the low steps at open sections.
-            const border=fair ? {...required(tour.border),open:undefined} : tour.border;
-            const courtyards={...tour,border,places:tour.places.map(place=>({...place,pitch}))};
+            const courtyards={...tour,places:tour.places.map(place=>({...place,pitch}))};
             if(outer) {
-                const fence={...courtyards,places:tour.places.map(place=>({...place,pitch:outer.pitch}))};
+                const fence={...courtyards,border:{...required(tour.border),open:undefined},places:tour.places.map(place=>({...place,pitch:outer.pitch}))};
                 for(const wall of ribbons(track,fence,outer.setback,portrait)) {
                     wall.rise=portrait ? 11 : 5.15;
                     strips.push(wall);
@@ -521,10 +609,12 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
                 spectators.set(side,tour.places.flatMap(p=>(side<0 ? p.left : p.right)
                     .filter(([,key])=>p.crowd.includes(key)).map(([i])=>station(track,i))));
             }
-            for(const wall of ribbons(track,courtyards,fair ? half+setback : setback,portrait)) {
+            const banks=ribbons(track,courtyards,fair ? half+setback : setback,portrait);
+            for(const [index,wall] of banks.entries()) {
                 const s=required(wall.columns[Math.floor(wall.columns.length/2)]).s;
                 if(wall.side<0 && openings.some(i=>Math.abs(s-station(track,i))<11)) continue;
                 if(fair) {
+                    if(wall.page==='piste') continue;
                     const place=required(tour.places.find(p=>p.page===wall.page));
                     wall.name=required(place.planter);
                     // Ease the whole garland down towards the spectators. Sample
@@ -539,9 +629,30 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
                         const t=Math.max(0,Math.min(1,(distance-2)/12));
                         point.rise=(portrait ? 3.75 : 3.3)+(portrait ? 5.35 : 1.35)*t*t*(3-2*t);
                     }
+                    // Turn the painted face around both ends and close the back.
+                    const back=wall.columns.map(point=>{
+                        const e=nearest(track,point),d=.45/e.distance;
+                        return {...point,x:point.x+d*(point.x-e.x),y:point.y+d*(point.y-e.y)};
+                    });
+                    strips.push({...wall,columns:back});
+                    for(const dir of [-1,1]) {
+                        const other=banks[index+dir];
+                        if(other?.side===wall.side && other.page!=='piste') continue;
+                        const i=dir<0 ? 0 : -1;
+                        const front=required(wall.columns.at(i));
+                        strips.push({...wall,endCap:true,columns:[
+                            {...front,u:0},{...required(back.at(i)),u:.45/wall.period,joint:true},
+                        ]});
+                    }
                 }
                 strips.push(wall);
             }
+        }
+        // Bound each complete strip once, including its landing. Reject
+        // strips outside the horizontal field before projecting columns.
+        if(tour.courtyards) for(const strip of strips) {
+            const mid=required(strip.columns[Math.floor(strip.columns.length/2)]);
+            strip.radius=Math.max(...strip.columns.map(p=>Math.hypot(p.x-mid.x,p.y-mid.y)))+(strip.landing ? LANDING_WIDTH : 0);
         }
         geometry={half,portrait,strips};
         cached.set(track,geometry);
@@ -816,11 +927,18 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
 
     if(tour.plans) batches.push(...projectStreet(track,tour,sheets,camera,width,zoom));
     const height=(tour.border?.height ?? 4.35)*(tour.frost || tour.hazards ? 1 : scale);
+    const cosView=Math.cos(camera.angle),sinView=Math.sin(camera.angle);
+    const slope=width/(2*FOCAL),normal=Math.hypot(1,slope);
     for(const strip of strips) {
         const page=strip.page;
         if(!sheets.has(page)) continue;
         const mid=required(strip.columns[Math.floor(strip.columns.length/2)]);
-        const distance=Math.hypot(mid.x-camera.x,mid.y-camera.y);
+        const dx=mid.x-camera.x,dy=mid.y-camera.y;
+        if(strip.radius!==undefined) {
+            const z=BEHIND+dx*cosView+dy*sinView;
+            if(z+strip.radius<2 || Math.abs(dy*cosView-dx*sinView)>slope*z+strip.radius*normal) continue;
+        }
+        const distance=Math.hypot(dx,dy);
         if(distance>=100) continue;
         const centre=projectPoint(mid,camera);
         const b=batch(page,3+100/(1+(centre?.depth ?? 3)));
@@ -828,6 +946,15 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
         const paint=painter(b,strip.name);
         const borderHeight=strip.rise ?? (tour.courtyards ? strip.period*paint.f.h/paint.f.w : height);
         const slab=strip.name===tour.border?.open;
+        if(strip.landing && distance<50) {
+            // Ground is behind every upright cutout. Its four vertex
+            // depths, not the sorting key, drive the depth test.
+            const deck=batch(page,3+100/(1+FAR));
+            deck.rail=true;
+            deck.light=.78;
+            if(distance>40) deck.alpha=(50-distance)/10;
+            landing(strip.landing,camera,deck,required(sheets.get(page)),left,right,zoom);
+        }
         const tiles=slab && fair ? Math.max(1,Math.round(borderHeight/.45)) : 1;
         const open=strip.name==='herbe';
         // Borrow just the striped shaft and snowy foot from the red pole.
@@ -868,7 +995,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             last=col;
             prev=u;
         }
-        paint.finish?.();
+        paint.finish?.(strip.endCap);
     }
     // Put the flags above every roadside object, below the player and verdict.
     if(tour.flags) for(const [n,gate] of track.slalom.entries()) {

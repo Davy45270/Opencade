@@ -8,6 +8,7 @@ import { BEHIND, FOCAL, HEIGHT, HORIZON, type Camera } from './view3d';
 
 export type Batch={page:string;vertices:number[];indices:number[];depth:number;alpha?:number;
     edgeDepths?:number[];
+    floorDepths?:number[];
     rail?:boolean;
     curtain?:boolean;
     arch?:boolean;
