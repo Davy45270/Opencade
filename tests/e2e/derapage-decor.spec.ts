@@ -75,12 +75,12 @@ test('Z47-Z48 décors dessinés par David : barrière, caisse, panneaux, murs de
         [1,'musee','borneOr',['gauche','droite']],
         [8,'lavandes','gauche',['droite','soucheFleurie']],
         [27,'alpin','gauche',['droite','soucheAlpine']],
-        [9,'technique','gauche',['pompe','charrette','meule','cloture','cochons','bleuets','epis','veaux','coq','epouvantail']],
+        [9,'vendanges','gauche',['droite','tonneauVigne','panier','pommes','foin']],
         [4,'rocher','bornePort',['gauche','droite']],
     ] as const) {
         const keys = await nearProp(page, level, prefix);
         expect(keys).toContain(prefix);
-        const allowed=new Set(name==='rocher' || name==='musee' || name==='alpin' || name==='lavandes' ? [prefix,...kit] : ['foin','buisson','gauche','droite','rocher','stones',prefix,...kit]);
+        const allowed=new Set<string>([prefix,...kit]);
         expect(keys.every(k=>allowed.has(k))).toBe(true);
         await shot(page, `${name}-3d`, 0, 140, 360, 360);
     }

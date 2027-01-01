@@ -20,12 +20,39 @@ export function planting(point:number,d:number) {
     return 128;
 }
 
-export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false) {
+export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false,vineyard=false) {
     return `
 uniform vec4 uRotation,uPixel;
 uniform vec3 uDrift;
 
-${marsh ? marshPaint : cliff ? shorePaint : ribbon ? pasture : `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+${vineyard ? `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+    vec3 grain=atlas(uStone,w/2.3);
+    vec3 gold=atlas(uSquare,w/16.+.18*grain.rg);
+    vec3 litter=atlas(uRails,mat2(.12,.07,-.07,.12)*w+.09*gold.rg);
+    vec3 gravel=atlas(uStone,w/8.+.09*grain.rg);
+    vec3 earth=mix(gravel,gold,smoothstep(1.,4.,d));
+
+    // The two axes also locate the upright vines. Let the furrows
+    // bend together, keeping a clear shoulder before the first trunks.
+    vec2 plot=mat2(.8,-.6,.6,.8)*w;
+    float crossRow=plot.y+1.6*sin(.07*plot.x);
+    float lane=abs(fract(crossRow/9.)-.5)*9.;
+    vec3 leaves=atlas(uGrass,plot/7.+.06*litter.rg);
+    float rank=smoothstep(8.,13.,d)*cover(1.2+leaves.g,lane,max(1.6,aa));
+    float light=sin(.21*crossRow)+.48*cos(.37*plot.x);
+    vec3 vine=leaves*mix(vec3(.71,.32,.49),vec3(1.,.91,.54),smoothstep(.2,1.3,light));
+    vine*=.63+.68*litter.r;
+
+    // Tint the small brush strokes olive and straw, leaving the painted
+    // clusters of red and yellow leaves in their original colours.
+    vec3 turf=atlas(uGrass,mat2(.19,.08,-.08,.19)*w+.045*grain.rg);
+    float tufts=sin(.84*plot.y+.5*sin(plot.x))+.65*cos(1.7*plot.x);
+    float meadow=smoothstep(1.7,3.8,d+tufts);
+    vec3 grass=turf*mix(vec3(.56,1.01,.52),vec3(.97,1.19,.74),.47+.24*tufts);
+    grass=mix(grass,leaves,smoothstep(.49,.67,leaves.r-leaves.g));
+    grass=mix(grass,litter,smoothstep(.47,.68,litter.g));
+    return mix(earth,mix(grass,vine,rank),meadow);
+}` : marsh ? marshPaint : cliff ? shorePaint : ribbon ? pasture : `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     vec2 axis=mark.ba*2.-1.;
     float along=atan(axis.y,axis.x)/PI2;
     vec2 uv=vec2(d/16.,along);

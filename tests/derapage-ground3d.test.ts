@@ -732,6 +732,10 @@ it('course 24 spans the gorge on planks with two open flanks and a continuous pe
 
 describe('offscreen GLES composite',()=>{
     it.for([
+        [9,390,'kerbs'],[9,844,'kerbs'],[9,390,'wall sharpness',0],[9,844,'wall sharpness',0],
+        [9,390,'wall sharpness',1],[9,844,'wall sharpness',1],
+        [9,390,'wall sharpness',2],[9,844,'wall sharpness',2],
+        [9,390,'wall sharpness',3],[9,844,'wall sharpness',3],
         [7,390,'kerbs'],[7,844,'kerbs'],[7,390,'wall sharpness',0],[7,844,'wall sharpness',0],
         [7,390,'wall sharpness',1],[7,844,'wall sharpness',1],
         [7,390,'wall sharpness',2],[7,844,'wall sharpness',2],
@@ -769,9 +773,9 @@ describe('offscreen GLES composite',()=>{
             if(check.status!==0) return ctx.skip('EGL/GLES indisponible');
             execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
             if(checkName==='wall sharpness') {
-                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===4 || course===7 || course===8 || course===21 || course===27) ? i*4+phase : 10+i),true);
+                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===4 || course===7 || course===8 || course===9 || course===21 || course===27) ? i*4+phase : 10+i),true);
                 expect(walls.count).toBeGreaterThan(100_000);
-                if((course===1 || course===4 || course===7 || course===8 || course===21 || course===27)) {
+                if((course===1 || course===4 || course===7 || course===8 || course===9 || course===21 || course===27)) {
                     console.log({course,w,phase,peak:walls.peak});
                     expect(walls.peak).toBeLessThanOrEqual(w===390 ? 9.67 : 25.88);
                     return;
@@ -845,6 +849,32 @@ it.for([[390,.085,.065],[844,.115,.065]] as const)('visible water and exposed ba
         console.log({w,...report});
         expect.soft(report.water).toBeGreaterThan(minWater);
         expect.soft(report.bank).toBeLessThan(maxBank);
+    } finally {
+        rmSync(dir,{recursive:true,force:true});
+    }
+});
+
+it.for([390,844] as const)('maximum and mean bare soil across the vineyard lap at %i',async(w,ctx)=>{
+    const {composite}=await import('./derapage-composite');
+    const dir=mkdtempSync(join(tmpdir(),'vineyard-'));
+    try {
+        const flags=['-o',join(dir,'composite'),'-lEGL','-lGLESv2'];
+        const checkFile=join(dir,'check.c');
+        writeFileSync(checkFile,'#include "derapage-egl.h"\nint main(void){return start(1,1);}');
+        const check=spawnSync('cc',['-Itests',checkFile,...flags],{stdio:['ignore','pipe','pipe']});
+        if(check.error && 'code' in check.error && check.error.code==='ENOENT') return ctx.skip('cc indisponible');
+        if(check.error) throw check.error;
+        if(check.status!==0) return ctx.skip('EGL/GLES indisponible — '+check.stderr.toString());
+        const context=spawnSync(join(dir,'composite'),[],{stdio:['ignore','pipe','pipe'],
+            env:{...process.env,EGL_PLATFORM:'surfaceless',LIBGL_ALWAYS_SOFTWARE:'1'}});
+        if(context.error) throw context.error;
+        if(context.status===4 || context.status===5) return ctx.skip('contexte EGL hors écran indisponible');
+        expect(context.status).toBe(0);
+        execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
+        const report=composite(dir,9,w,Array.from({length:96},(_,i)=>i),'soil');
+        console.log({w,...report});
+        expect.soft(report.peak).toBeLessThanOrEqual(.12);
+        expect.soft(report.mean).toBeLessThanOrEqual(.07);
     } finally {
         rmSync(dir,{recursive:true,force:true});
     }
