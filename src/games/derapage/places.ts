@@ -1,3 +1,4 @@
+import { fair } from './fair';
 import { arches } from './arches';
 import { park } from './park';
 import { caldera } from './caldera';
@@ -31,6 +32,7 @@ export interface Place {
     crowd:string[];
     crowdWidth?:number;
     petals:number;
+    planter?:string;
     water?:[boolean,boolean];
     rails?:number;
     railEnd?:number;
@@ -39,7 +41,7 @@ export interface Place {
 export type Lot=[setback:number,shift:number,height:number,yaw:number];
 export interface Tour {
     folder:string;
-    sand?:'park'|'beach';
+    sand?:'park'|'beach'|'fair';
     gables?:Record<string,[string,number,number]>;
     decor?:string;
     plans?:Record<string,[number,number,number,number]>;
@@ -61,7 +63,7 @@ export interface Tour {
     canals?:boolean;
     flags?:[string,string];
     border?:{margin?:number;offset?:number;height:number;open?:string};
-    courtyards?:{setback:number;pitch:[number,number];openings:number[]};
+    courtyards?:{setback:number;pitch:[number,number];openings:number[];outer?:{setback:number;pitch:[number,number]}};
     resident?:{obstacle:string;bonus:string};
     hazards?:{rock:number[];lava:number[];asphalt:number[];stripe:number[]};
     coast?:{afloat?:string[];boats:string[];piers:string[];birds:string[];bank:number;feet:Record<string,[number,number]>};
@@ -134,7 +136,7 @@ function meadow():Tour {
 }
 
 // By circuit name: a tour follows its circuit through the catalogue.
-const factories={'La Cour des arches':arches,'Bambou Express':park,'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
+const factories={'L’Anneau des vents':fair,'La Cour des arches':arches,'Bambou Express':park,'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
 export const tours:Partial<Record<number,Tour>>={};
 for(const [name,create] of Object.entries(factories)) {
     const level=circuits.findIndex(c=>c.name===name);
@@ -161,7 +163,7 @@ export function placePair(tour:Tour,index:number,direction=1):Place[] {
     return [required(tour.places[i]),required(tour.places[(i+direction+tour.places.length)%tour.places.length])];
 }
 export function frames(place:Place):string[] {
-    return [...new Set(['bord1','bord2','bord3',...place.crossings.map(c=>c[1]),...(place.obstacle ? [place.obstacle] : []),
+    return [...new Set(['bord1','bord2','bord3',...place.crossings.map(c=>c[1]),...(place.planter ? [place.planter] : []),...(place.obstacle ? [place.obstacle] : []),
         ...place.left.concat(place.right).flatMap(([,name])=>place.crowd.includes(name) ? [name+'1',name+'2'] : [name])])];
 }
 
@@ -190,6 +192,7 @@ type Foot={x:number;y:number;lateral:number;width:number;along:number};
 const layouts=new WeakMap<Track,Map<Site,Foot>>();
 // These groups fit entirely below the bottom row at the near plane.
 export function lowPainting(tour:Tour,[,name,,size]:Site):boolean {
+    if(tour.sand==='fair') return size<1;
     if(tour.sand) return size<1.8;
     if(name==='poteau' || name==='lampe') return false;
     return tour.hazards ? size<2 : tour.frost ? size<=.78 : tour.canals ? size<=.95 : !tour.camera && size<=.36;

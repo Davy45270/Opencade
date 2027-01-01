@@ -20,7 +20,7 @@ export function riverView([x=0,y=0,dx=0,dy=0]:number[],camera:Vec):number[] {
 
 // Only the six-place renderer uses this field layout. The panorama covers
 // the sky and all depths beyond 99 units, including the old haze transition.
-export function tourFragment(pads:string[],padFunction:string,projection:string,range:number,relief:number,coast=false,frost=false,canals=false,zones:{kind:string}[]=[],park:boolean|'park'|'beach'=false):string {
+export function tourFragment(pads:string[],padFunction:string,projection:string,range:number,relief:number,coast=false,frost=false,canals=false,zones:{kind:string}[]=[],park:boolean|'park'|'beach'|'fair'=false):string {
     const hazards=zones.length>0;
     const uniforms=hazards ? `uniform vec4 uLava, uGap, uRamp, uDeck;
 uniform vec3 uRockMean, uLavaMean;
@@ -71,7 +71,7 @@ ${launch}    }
 ` : '';
     const boosts=disk ? 'if(disk.a>0.) color=mix(color,disk.rgb,disk.a);' :
         pads.map(name=>'color = padColor(color,w,'+name+');').join('\n    ');
-    const verge=park==='beach' ? '    return mix(mirrored(uGrass,w/9.),sand,mark.g);' : park ? `    vec3 grove=mirrored(uGrass,w/9.)*(.92+.16*mark.a);
+    const verge=park==='fair' ? '    return mix(sand,mirrored(uGrass,w/9.),smoothstep(8.,10.,d));' : park==='beach' ? '    return mix(mirrored(uGrass,w/9.),sand,mark.g);' : park ? `    vec3 grove=mirrored(uGrass,w/9.)*(.92+.16*mark.a);
     return mix(sand,grove,smoothstep(5.,7.,d));` : hazards ? '    if(aa>=1.) return uRockMean;\n    return mix(mirrored(uGrass,w/9.),uRockMean,smoothstep(.12,1.,aa));' : frost ? `    vec3 snow=mix(mirrored(uGrass,w/6.),mirrored(uMeadow,w/17.),.55);
     return snow*(1.+(mark.g*2.-1.)*RELIEF+.09*(mark.a-.5));` : coast ? `    float water=(mark.g-.502)*8.22;
     float wet=smoothstep(-aa,aa,water);
@@ -193,7 +193,7 @@ ${surfaces}${disk}    float special=smoothstep(.15,.38,mark.b), bridge=smoothste
         float line=${canals || hazards ? 'cover(.12,abs(d+.82),aa);' : frost ? '0.;' : coast ? 'max(cover(.09,abs(d+.9),aa),dash*cover(.1,abs(d+1.6),aa));' : 'max(cover(.14,abs(d+1.6),aa),dash*cover(.17,abs(d+2.8),aa));'}
 ${lines}        color=mix(color,asphalt,road);
     }
-${park && park!=='beach' ? `    if(mark.b>0.) {
+${park && park!=='beach' && park!=='fair' ? `    if(mark.b>0.) {
         float path=smoothstep(.04,.96,mark.b);
         float rut=abs(abs(mark.g*8.-4.)-1.08);
         vec3 earth=sand*vec3(.91,.83,.72)*mix(.79,1.,smoothstep(.06,.39,rut));

@@ -601,7 +601,7 @@ it('course 17 uses the park sand, chalk and four acceleration pads',async()=>{
     expect(names).toEqual(['bitume','herbe','vibreur','ligne','acceleration','bois','craie']);
 });
 
-describe.each([3,17])('course %i painted ground',level=>{
+describe.each([3,14,17])('course %i painted ground',level=>{
     const track=new Engine(level,28).track;
     // Bilinear sampling at texel centres, as on the phone.
     function sample(bytes:Uint8Array,size:number,channel:number,x:number,y:number) {
@@ -624,7 +624,7 @@ describe.each([3,17])('course %i painted ground',level=>{
             expect(sample(field.mark,field.markSize,1,(p.x-field.x)*k-.5,(p.y-field.y)*k-.5)).toBeCloseTo(i>=79 ? 1 : 0);
         }
     });
-    else it('keeps textured sand through the entire fork with soft ends',async()=>{
+    else if(level===17) it('keeps textured sand through the entire fork with soft ends',async()=>{
         const {tours}=await import('../src/games/derapage/places');
         const field=groundField(track,1024,true,tours[17]);
         const shader=tourShader(4,false,false,false,[],true);
@@ -649,7 +649,7 @@ describe.each([3,17])('course %i painted ground',level=>{
         const {tours}=await import('../src/games/derapage/places');
         const f=groundField(track,1024,true,tours[level]);
         const town=level===3;
-        expect(tourShader(town ? 1 : 4,false,false,false,[],town ? 'beach' : true)).toContain(town ? 'd=10.*field.g-7.;' : 'd=8.*field.g-5.5;');
+        expect(tourShader(town ? 1 : 4,false,false,false,[],town ? 'beach' : level===14 ? 'fair' : true)).toContain(town ? 'd=10.*field.g-7.;' : 'd=8.*field.g-5.5;');
         const k=f.size/f.extent;
         let worst=0;
         for(const [i,p] of track.points.entries()) {
@@ -657,13 +657,23 @@ describe.each([3,17])('course %i painted ground',level=>{
             if(!a || !b) throw new Error('Missing join');
             const length=Math.hypot(b.x-a.x,b.y-a.y);
             const dx=(b.x-a.x)/length,dy=(b.y-a.y)/length;
-            for(const radius of town ? [3.43,7.05,8.25] : [3.43,5.15,6.35]) for(const sign of [-1,1]) {
+            for(const radius of town ? [3.43,7.05,8.25] : level===14 ? [3.43,5.53,6.73] : [3.43,5.15,6.35]) for(const sign of [-1,1]) {
                 const x=p.x-sign*dy*radius,y=p.y+sign*dx*radius;
                 const d=(s:number)=>(town ? 10 : 8)*sample(f.data,f.size,1,(x+s*dx-f.x)*k-.5,(y+s*dy-f.y)*k-.5)-(town ? 7 : 5.5);
                 worst=Math.max(worst,Math.abs(d(-.25)-d(.25)));
-                expect(d(0)).toBeCloseTo(radius-(town ? 9.85 : 7.95),0);
+                expect(d(0)).toBeCloseTo(radius-(town ? 9.85 : level===14 ? 8.33 : 7.95),0);
             }
         }
         expect(worst).toBeLessThan(.09);
-    });
+    },20000);
+});
+
+it('course 14 has a boardwalk between the road and sand, with four painted boosts',()=>{
+    const track=new Engine(14,28).track;
+    expect(track.boosts.map(b=>b.index)).toEqual([14,33,62,81]);
+    expect(track.walls.filter(Boolean)).toHaveLength(40);
+    expect(track.trees).toHaveLength(23);
+    const shader=tourShader(4,false,false,false,[],'fair');
+    expect(shader).toContain('mirrored(uWood,w/6.)');
+    expect(shader).toContain('mix(sand,mirrored(uGrass,w/9.),smoothstep(8.,10.,d))');
 });

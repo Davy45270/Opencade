@@ -390,7 +390,7 @@ export function meadowScenery(t:Track):readonly Scenery[] {
         (c.shortcut && i>=c.shortcut.from-2 && i<=c.shortcut.to+2) ||
         [...c.jumps,...c.berms,...c.leaves ?? [],...c.lava ?? []].some(j=>Math.abs(i-j)<=2);
     const park=c.theme.kart==='bamboo';
-    const signMargin=park || c.theme.kart==='volcano' ? 8 : c.name==='La Cour des arches' ? 7.3 :
+    const signMargin=park || c.theme.kart==='volcano' ? 8 : ['La Cour des arches','L’Anneau des vents'].includes(c.name) ? 7.3 :
         ['La Descente en ruban','Les Balcons de pierre','Les Docks clairs'].includes(c.name) ? 6 : 1;
     const turns=bends(t);
     for(const bend of turns) {

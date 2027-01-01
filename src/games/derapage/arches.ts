@@ -10,14 +10,14 @@ export function arches():Tour {
         passage:{portrait:15,landscape:15,span:1,approach:22,posts:22},
         // Extend just the fabric between supports or the clear timber above the doors.
         beams:{
-            ivoire:[157,125,2],safran:[136,116,2],franges:[125,98,2],
+            ivoire:[157,125,8],safran:[136,116,2],franges:[125,98,2],
             ombrage:[174,117,2],voile:[159,106,2],portes:[155,62,8],fanions:[199,151,2],
         },
         landmarks:['sechoir','carriole','palmier','cierge','misaine'],
         streetRange:92,...blocks,places:[
             {name:'Terrasses',page:'lieu1',pitch:[13,9],start:0,surface:'asphalt',petals:0,
                 borders:[[3,2,1],[1,2,3]],crowd:['toits','toitsD','toitsF'],
-                crossings:[[2,'ivoire',1,2.2,90]],
+                crossings:[[0,'ivoire',1,2.2,90]],
                 left:[
                     [1.5,'maison03',1.62,2.33],[2.3,'toitsF',1.38,0.60],[5,'sechoir',2.96,2.34],
                     [7.5,'maison13',1.58,1.42],[8.2,'cuisines',4.63,9.97],

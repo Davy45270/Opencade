@@ -2274,7 +2274,7 @@ test('a suspended renderer frees the batch once without retiring the next course
     expect(pool.live.size).toBe(0);
 });
 
-test.each([0,2,3,17,23,26,28])('resident lap %i fits with the ground and all textures awaiting postrender',async level=>{
+test.each([0,2,3,14,17,23,26,28])('resident lap %i fits with the ground and all textures awaiting postrender',async level=>{
     const pool=await deferredTextures(level);
     const art=pool.course(level);
     await art.load(0);
@@ -2367,7 +2367,7 @@ test.each(['replay','place','course'])('peak with deferred postrender on %s',asy
     expect(pool.live.size).toBe(0);
 },20000);
 
-describe.each([0,2,3,17,23,26,28])('streamed course at index %i',level=>{
+describe.each([0,2,3,14,17,23,26,28])('streamed course at index %i',level=>{
     const tour=required(tours[level]),second=required(tour.places[1]).start;
     const resident=['piste',...tour.places.map(p=>p.page)].sort();
     test('one lap keeps every place, including the wrap, within the texture budget',async()=>{
@@ -2584,7 +2584,7 @@ describe.each([0,2,3,17,23,26,28])('streamed course at index %i',level=>{
     });
 });
 
-test.each([0,2,3,17,23,26,28])('obstacles retain their exact page and frame across boundaries on course %i',async level=>{
+test.each([0,2,3,14,17,23,26,28])('obstacles retain their exact page and frame across boundaries on course %i',async level=>{
     const {art}=loader('',level);
     await art.load(0);
     const image={setFlipX(){return this;},setTint(){return this;}};
@@ -2603,7 +2603,7 @@ test.each([0,2,3,17,23,26,28])('obstacles retain their exact page and frame acro
                 const index=nearest(track,item).index;
                 if(places.filter(p=>p.start<=index).pop()!==place) continue;
                 const style=required(item.obstacle);
-                const frame=level===23 ? 'pot' : level===17 ? 'souche' : level===26 || level===3 ? 'roche' : place.obstacle ?? style.frame;
+                const frame=level===14 ? 'tonneau' : level===23 ? 'pot' : level===17 ? 'souche' : level===26 || level===3 ? 'roche' : place.obstacle ?? style.frame;
                 const name=art.obstacle(item,point,162);
                 const [actual,...args]=required(sprite.mock.calls.at(-1));
                 expect([actual,args[0],name]).toEqual(['obstacles',frame,frame]);
@@ -2621,7 +2621,7 @@ test.each([0,2,3,17,23,26,28])('obstacles retain their exact page and frame acro
 });
 
 // Bounds of the lowest tenth at alpha >= 90, measured on the shipped frames.
-test.each([28,0,2,3,17,23,26])('painted feet are centred and match collision diameters on course %i',async level=>{
+test.each([28,0,2,3,14,17,23,26])('painted feet are centred and match collision diameters on course %i',async level=>{
     const {art}=loader('',level);
     await art.load(0);
     const image={setFlipX(){return this;},setTint(){return this;}};
@@ -2755,7 +2755,7 @@ test('a late place response cannot repaint a closed scene or replace the new cou
 
 // Compare both endpoints even when the renderer has nothing to submit.
 // A change of atlas membership must not hide an object from the oracle.
-test.each([0,2,3,17,23,26,28])('roadside transitions every 0.4 units across seven lanes on course %i',async level=>{
+test.each([0,2,3,14,17,23,26,28])('roadside transitions every 0.4 units across seven lanes on course %i',async level=>{
     const {groundField}=await import('../src/games/derapage/ground3d');
     const {billboards}=await import('../src/games/derapage/tour-view');
     const {halfWidth,offset}=await import('../src/games/derapage/places');
@@ -2846,6 +2846,7 @@ test.each([0,2,3,17,23,26,28])('roadside transitions every 0.4 units across seve
         }
     }
     console.log({level,steps,planned,rejected,absent,cuts,unloaded});
+    if(level===14) expect(rejected).toBe(0);
     art.destroy();
     expect({cuts,unloaded,absent}).toEqual({cuts:0,unloaded:0,absent:0});
 },60000);

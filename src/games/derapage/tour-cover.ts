@@ -1,3 +1,4 @@
+import type { Batch } from './street-view';
 import { required } from '../../engines/derapage/access';
 import { opaque } from './tour-opaque';
 
@@ -46,4 +47,26 @@ export function facadeCover(left:number,width:number) {
         return {start,end};
     }
     return {record,hidden};
+}
+
+export type ScreenBounds={left:number;right:number;top:number;foot:number;z:number};
+
+// A group is a single cutout. Reject the whole pose if a nearer column
+// crosses it. Only the low fence may cover the lower part of a group.
+export function wholeGroup(group:ScreenBounds,scene:Batch[],barrels:ScreenBounds[],left:number,right:number) {
+    const {left:l,right:r,top,foot,z}=group;
+    if(l<left || r>right || top<0 || foot>640) return false;
+    if(barrels.some(b=>b.z<z && b.right>l && b.left<r && b.top<foot && b.foot>top)) return false;
+    for(const b of scene) {
+        const depths=b.edgeDepths,v=b.vertices;
+        if(!depths && b.depth<=3+100/(1+z)) continue;
+        const bottom=b.rail ? top+.4*(foot-top) : foot;
+        for(let i=0;i<v.length;i+=16) {
+            const x=required(v[i]),X=required(v[i+8]);
+            if(Math.min(x,X)>=r || Math.max(x,X)<=l) continue;
+            if(Math.min(required(v[i+1]),required(v[i+9]))>=bottom || Math.max(required(v[i+5]),required(v[i+13]))<=top) continue;
+            if(!depths || Math.min(required(depths[i/8]),required(depths[i/8+1]))<z) return false;
+        }
+    }
+    return true;
 }
