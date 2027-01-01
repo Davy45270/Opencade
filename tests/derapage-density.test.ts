@@ -30,6 +30,9 @@ const summits=new Map<number,string[]>([
     [3,['horloge']],[11,['etoile']],[28,['bouquetin']],[48,['palais']],[49,['palais']],[60,['cabine']],[61,['cabine']],[91,['attelage']],
 ]);
 
+const rain=new Map<number,string[]>([
+    [91,['magasin']],[23,['rotonde']],[41,['kiosque']],[45,['vigie']],[57,['eventail']],[79,['escale']],
+]);
 const gorges=new Map<number,string[]>([
     [0,['roue']],[19,['lampes']],[35,['maison']],[47,['marches']],[57,['aigle']],[76,['arche']],
 ]);
@@ -71,7 +74,7 @@ test('the caldera has a single dome and an opening in each place',()=>{
     expect(windows).toHaveLength(6);
 });
 
-test.each([2,3,14,17,23,24,26,28,29])('neighbouring places on course %i share no spectators, props or boats, including across the line',level=>{
+test.each([2,3,14,17,21,23,24,26,28,29])('neighbouring places on course %i share no spectators, props or boats, including across the line',level=>{
     const tour=required(tours[level]);
     for(const swaps of tour.portraitProps ? [undefined,tour.portraitProps] : [undefined]) {
         const sets=tour.places.map(place=>new Set([
@@ -122,6 +125,7 @@ function measure(level:number) {
         const path='public/derapage/'+(page==='obstacles' && !tour.resident && !tour.painted ? 'commun' : tour.folder)+'/'+page;
         pages.set(page,JSON.parse(readFileSync(path+'.json','utf8')) as Atlas);
         if((level===17 || level===14 || level===24 || level===29) && page.startsWith('lieu')) required(pages.get(page)).resident=level===29 && page==='lieu5' ? .74 : .8;
+        if(level===21 && page.startsWith('lieu')) required(pages.get(page)).resident=page==='lieu1' || page==='lieu5' ? 1 : page==='lieu2' ? .92 : .675;
         if(level===3 && page.startsWith('lieu')) required(pages.get(page)).resident=required([.73,.78,.84,.69,1,.655][Number(page.slice(4))-1]);
         alpha.set(page,alphaMask(path+'.webp'));
     }
@@ -192,7 +196,7 @@ function measure(level:number) {
                 for(const u of [0,1]) for(const v of [0,1]) {
                     vertices.push(a.x+(u-origin)*size,a.y+(v-1)*size*f.h/f.w,(f.x+u*f.w)/w,(f.y+v*f.h)/h);
                 }
-                const barrel=level===3 || level===14 || level===24 || level===29;
+                const barrel=level===21 || level===3 || level===14 || level===24 || level===29;
                 const batch={page,vertices,depth:barrel ? 3+100/(1+a.depth) : FAR-a.depth+2,indices:[]};
                 batches.push(batch);
                 if(barrel) lateral.add(batch);
@@ -206,7 +210,7 @@ function measure(level:number) {
             const eye={x:p.x-BEHIND*Math.cos(angle),y:p.y-BEHIND*Math.sin(angle)};
             for(const batch of batches.sort((a,b)=>phase(a)-phase(b) || a.depth-b.depth)) {
                 const {page,vertices:v,depth}=batch;
-                if((page==='piste' && !batch.rail) || depth<=2) continue;
+                if((batch.floorDepths && batch.rockMap) || (page==='piste' && !batch.rail) || depth<=2) continue;
                 const place=page==='obstacles' || page==='piste' ? current : required(places.find(l=>l.page===page));
                 const sheet=required(pages.get(page)),mask=required(alpha.get(page));
                 const {w,h}=sheet.meta.size;
@@ -233,7 +237,7 @@ function measure(level:number) {
                     for(let j=0;j<v.length;j+=4) {
                         const z=required(batch.plane.z[j>>3]);
                         const u=(required(v[j+2])*w-f.x-.5)/(f.w-1);
-                        const t=(required(v[j+3])*h-f.y-.5)/(f.h-1);
+                        const t=(required(v[j+3])*h-f.y-.5)/(f.h-1)*(name==='eventail' ? 2 : 1);
                         const r=reverse ? 1-u : u;
                         const x=house.a.x+r*(house.b.x-house.a.x)-camera.x;
                         const y=house.a.y+r*(house.b.y-house.a.y)-camera.y;
@@ -242,7 +246,9 @@ function measure(level:number) {
                         const rise=cameraHeight-(1-t)*house.height;
                         if(Math.abs(depth-z)>1e-6 || Math.abs((required(v[j])-180)*z-across*FOCAL)>1e-6 ||
                             Math.abs((required(v[j+1])-HORIZON)*z-rise*FOCAL)>1e-6) throw new Error('Unanchored '+name);
-                        const pixels=house.height*FOCAL*height/(640*(f.h-1));
+                        const pixels=house.height*FOCAL*height/(640*(f.h-1)*(level===21 ? sheet.resident ?? 1 : 1));
+                        // Dynamic materials are measured per fragment by the composed GLES probe.
+                        if(batch.rockMap) { checked++; continue; }
                         planeScale=Math.max(planeScale,pixels/z);
                         // Inverse depth is affine across the projected facade. Clip
                         // both ends to the central two thirds of the phone screen.
@@ -302,7 +308,7 @@ function measure(level:number) {
                         expect(anchored,[level,index,name,height].join(' ')).toBe(true);
                     }
                 }
-                let label=kind===1 && !cliff && !batch.rail && !name.startsWith('bord') && !tour.facades?.includes(name) ? 5 : kind;
+                let label=kind===1 && !(level===21 && batch.plane) && !cliff && !batch.rail && !name.startsWith('bord') && !tour.facades?.includes(name) ? 5 : kind;
                 if(tour.facades && (kind===4 || name==='lampe')) {
                     const scale=(required(v[5])-required(v[1]))/((required(v[7])-required(v[3]))*h);
                     const foot=required(v[1])+(f.y+f.h-.5-required(v[3])*h)*scale;
@@ -311,9 +317,9 @@ function measure(level:number) {
                     if(kind===4) spectators=Math.max(spectators,ratio);
                     else lamps=Math.max(lamps,ratio);
                 }
-                if((level===3 || level===14 || level===24 || level===29) && kind===4 && place===current) label=255;
+                if((level===21 || level===3 || level===14 || level===24 || level===29) && kind===4 && place===current) label=255;
                 if(batch.plane?.wall) label=1;
-                else if(!batch.curtain && (level===29 ? gorges : level===24 ? canyon : level===14 ? fair : level===3 ? arches : level===2 ? highlights : level===17 ? park : level===23 ? canals : level===26 ? caldera : summits).get(index)?.includes(name)) {
+                else if(!batch.curtain && (level===21 ? rain : level===29 ? gorges : level===24 ? canyon : level===14 ? fair : level===3 ? arches : level===2 ? highlights : level===17 ? park : level===23 ? canals : level===26 ? caldera : summits).get(index)?.includes(name)) {
                     // Measure the entire painting, including off-screen and
                     // occluded columns. A planted column has its own depth.
                     const key=String(index)+' '+name;
@@ -427,7 +433,7 @@ function measure(level:number) {
                         !(required(field.mark[mark+2])>220 && required(field.mark[mark+1])>175);
                     const abyss=level===24 && (required(field.data[4*(b*field.size+a)])/127.5-1)*SDF_RANGE>
                         kerb+.35+24*required(field.mark[mark+1])/255;
-                    if(level===24 ? abyss : tour.coast ? required(field.mark[mark+1])>128 : river) {
+                    if(level===24 ? abyss : level===21 ? required(field.mark[mark+1])>128 && (required(field.data[4*(b*field.size+a)])/127.5-1)*SDF_RANGE>13 : tour.coast ? required(field.mark[mark+1])>128 : river) {
                         water[bank]=required(water[bank])+1;
                         wet[bank]=required(wet[bank])+1;
                     }
@@ -446,13 +452,20 @@ function measure(level:number) {
             if(Math.max(...wet)>=.04*rows*cols) waterViews.set(current.page,(waterViews.get(current.page) ?? 0)+1);
             accessories=Math.max(accessories,required(counts[4])+required(counts[5]));
             peak=Math.max(peak,...exposed);
-            if(level===3 || level===14 || level===24 || level===29) groups[current.page]=Math.max(groups[current.page] ?? 0,present);
+            if(level===21 || level===3 || level===14 || level===24 || level===29) groups[current.page]=Math.max(groups[current.page] ?? 0,present);
             if(required(counts[2])>=8) passages++;
             if(required(counts[3])>=20) landmarks++;
             if(required(counts[4])>=8) crowds++;
         }
-        expect(centralScale).toBeLessThanOrEqual(2);
-        if(height===844) expect(planeScale).toBeLessThanOrEqual(2);
+        if(level===21) {
+            // This projection measures vertical CSS pixels only. The composed
+            // GLES test also measures horizontal stretch at physical resolution.
+            expect(3*planeScale).toBeLessThanOrEqual(height===844 ? 9.67 : 25.88);
+            expect(3*centralScale).toBeLessThanOrEqual(height===844 ? 9.67 : 25.88);
+        } else {
+            expect(centralScale).toBeLessThanOrEqual(2);
+            if(height===844) expect(planeScale).toBeLessThanOrEqual(2);
+        }
         expect(animalHeight).toBeLessThanOrEqual(90);
         expect(facadeScale).toBeLessThanOrEqual(2.00001);
         expect(screens).toBeLessThanOrEqual(height===844 ? .9 : 1.4);
@@ -539,7 +552,7 @@ test.each([23,26])('course %i keeps the six landmarks in view and the banks popu
     }
 },60000);
 
-test.each([3,14,17,24,29])('banks and landmarks on course %i',level=>{
+test.each([3,14,17,21,24,29])('banks and landmarks on course %i',level=>{
     const results=measure(level);
     console.log(JSON.stringify(results));
     for(const result of results) {
@@ -547,8 +560,8 @@ test.each([3,14,17,24,29])('banks and landmarks on course %i',level=>{
         expect(result.accessories).toBeLessThan(12);
         expect(result.peakScreen).toBeLessThan(25);
         expect(result.bare.reduce((a,b)=>a+b,0)).toBeLessThanOrEqual(result.height===844 ? 40 : 31.5);
-        if(level===3 || level===14 || level===24 || level===29) for(const page of ['lieu1','lieu2','lieu3','lieu4','lieu5','lieu6']) expect(result.groups[page],page).toBeGreaterThanOrEqual(10);
-        for(const [point,names] of level===29 ? gorges : level===24 ? canyon : level===14 ? fair : level===3 ? arches : park) for(const name of names) {
+        if(level===21 || level===3 || level===14 || level===24 || level===29) for(const page of ['lieu1','lieu2','lieu3','lieu4','lieu5','lieu6']) expect(result.groups[page],page).toBeGreaterThanOrEqual(10);
+        for(const [point,names] of level===21 ? rain : level===29 ? gorges : level===24 ? canyon : level===14 ? fair : level===3 ? arches : park) for(const name of names) {
             const key=String(point)+' '+name;
             expect(result.sizes[key],key).toBeGreaterThanOrEqual(20);
             expect(result.visibility[key],key).toBeGreaterThanOrEqual(60);

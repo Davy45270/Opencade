@@ -1,3 +1,4 @@
+import { riverSky } from './rain-view';
 import { canyonMark } from './canyon';
 import { retireTexture } from './retire-texture';
 import { keepMoorings, paintCoast } from './coast';
@@ -67,6 +68,11 @@ export function groundField(t: Track, size = SDF_SIZE, painted=false,tour?:Tour)
     let step=steps.next();
     while(!step.done) step=steps.next();
     return step.value;
+}
+
+function smoothQuay(offset:number) {
+    const t=Math.max(0,Math.min(1,offset/27));
+    return t*t*(3-2*t);
 }
 
 function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<void,GroundField> {
@@ -191,6 +197,13 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
         // Raw GL upload keeps alpha independent of tunnel and elevation.
         if(painted) {
             const x=(k+.5)*extent/markSize+x0,y=(j+.5)*extent/markSize+y0;
+            if(tour?.sand==='rain') {
+                // Keep both basins independent of the nearest road joint.
+                // The inlets taper under the gallery and the last shop row.
+                const east=Math.min(x-15,y+29,42+28*smoothQuay(x-53)-y);
+                const west=Math.min(-18-x,y+25,52+23*smoothQuay(-x-43)-y);
+                mark[index+1]=Math.round(255*Math.max(0,Math.min(1,Math.max(east,west)/6)));
+            }
             const patch=Math.sin(.21*x+Math.sin(.36*y))+Math.cos(.17*y+Math.sin(.47*x))+.23*Math.sin(.84*x+.71*y);
             mark[index+3]=tour && tour.sand!=='gorges' && mark[index+2]===255 ? 0 : Math.round(128+115*Math.tanh(patch*1.5));
         } else mark[index+3]=255;
@@ -280,6 +293,7 @@ export function meadowMaterials(frame: (name: string) => AtlasCut,tour:boolean|T
     };
     const base={uAsphalt:rect('bitume'),uGrass:rect('herbe'),uStripe:rect('vibreur'),uChecks:rect('ligne'),uBoost:rect('acceleration')};
     if(!tour) return base;
+    if(typeof tour!=='boolean' && tour.sand==='rain') return {...base,uWood:rect('galets'),uWater:rect('eau'),uStone:rect('grille'),uChalk:rect('ligne')};
     if(typeof tour!=='boolean' && tour.sand==='gorges') return {...base,uWood:rect('bois'),uChalk:rect('craie'),
         uStone:rect('rouge'),uSquare:rect('gravier'),uMeadow:rect('braise')};
     if(typeof tour!=='boolean' && tour.sand==='canyon') return {...base,uWood:rect('bois'),uChalk:rect('craie'),uStone:rect('tablier')};
@@ -650,7 +664,7 @@ export class Ground3d {
             const {lava,jumps,gap}=t.circuit;
             return 'derapage-hazards-'+[lava?.length ?? 0,jumps.length,gap?.length ?? 0,t.boosts.length].join('-');
         }
-        const prefix=tour.sand==='gorges' ? 'derapage-gorges-' : tour.sand==='canyon' ? 'derapage-canyon-' : tour.sand==='fair' ? 'derapage-fair-' : tour.sand==='beach' ? 'derapage-arches-' : tour.sand ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
+        const prefix=tour.sand==='rain' ? 'derapage-rain-' : tour.sand==='gorges' ? 'derapage-gorges-' : tour.sand==='canyon' ? 'derapage-canyon-' : tour.sand==='fair' ? 'derapage-fair-' : tour.sand==='beach' ? 'derapage-arches-' : tour.sand ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
         return prefix+String(t.boosts.length);
     }
     private track?: Track;
@@ -688,7 +702,7 @@ export class Ground3d {
                 const disk=tour && tour.folder!=='pres' && !tour.sand && !tour.hazards ? scene.textures.get(meadowKey('disque')) : texture;
                 const frames=meadowMaterials(name => (name==='acceleration' ? disk : texture).get(name),tour);
                 const tiles=tour?.hazards;
-                const means=tour?.sand==='gorges' || tour?.sand==='canyon' ? {bitume:[65,54,69],vibreur:[221,113,80]} : tour?.sand==='fair' ? {bitume:[40,49,73],vibreur:[224,103,103]} : tour?.sand==='beach' ? {bitume:[54,53,71],vibreur:[226,113,77]} : tour?.sand ? {bitume:[91,71,80],vibreur:[229,121,94]} : materials;
+                const means=tour?.sand==='rain' ? {bitume:[43,48,74],vibreur:[156,140,165]} : tour?.sand==='gorges' || tour?.sand==='canyon' ? {bitume:[65,54,69],vibreur:[221,113,80]} : tour?.sand==='fair' ? {bitume:[40,49,73],vibreur:[224,103,103]} : tour?.sand==='beach' ? {bitume:[54,53,71],vibreur:[226,113,77]} : tour?.sand ? {bitume:[91,71,80],vibreur:[229,121,94]} : materials;
                 Object.assign(this.uniforms,frames,padUniforms(t,tour ? t.boosts.length : undefined),{
                     ...(tiles ? {...hazardUniforms(t),uRockMean:tiles.rock.map(v=>v/255),uLavaMean:tiles.lava.map(v=>v/255)} : tour && !tour.coast ? {uBridge:bridgeAxis(t,tour)} : {}),
                     uLift:tiles || tour?.sand ? [0,0,0] : contrastLift(materials),uRoadMean:(tiles?.asphalt ?? means.bitume).map(v=>v/255),uStripeMean:(tiles?.stripe ?? means.vibreur).map(v=>v/255),
@@ -773,7 +787,10 @@ export class Ground3d {
         const top=this.tour ? view.horizon+PANORAMA_OVERLAP-1 : this.theme==='meadow' ? view.horizon-1 : 0;
         if(this.tour) {
             const bridge=this.uniforms.uBridge;
-            if(Array.isArray(bridge)) this.uniforms.uRiver=riverView(bridge,camera);
+            if(this.tour.sand==='rain') {
+                const {start,end}=riverSky(view.width,view.zoom);
+                this.uniforms.uRiver=[view.width*view.zoom/760,camera.angle*2/Math.PI,start,end];
+            } else if(Array.isArray(bridge)) this.uniforms.uRiver=riverView(bridge,camera);
         }
         const {a,b}=t.finishLine;
         const margin=t.circuit.theme.urban ? URBAN_MARGIN : this.tour?.border?.margin;

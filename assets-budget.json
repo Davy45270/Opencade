@@ -8,6 +8,7 @@
     { "path": "public/ferraille/lot3/", "maxImage": 560000, "maxSide": 2048, "maxTotal": 2000000 },
     { "path": "public/ferraille/lot2/", "maxImage": 480000, "maxSide": 2048, "maxTotal": 1900000 },
     { "path": "public/ferraille/", "maxImage": 1400000, "maxSide": 2048, "maxTotal": 2100000 },
+    { "path": "public/derapage/pluie/", "maxImage": 398000, "maxSide": 2048, "maxTotal": 2235000 },
     { "path": "public/derapage/gorges/", "maxImage": 472000, "maxSide": 2048, "maxTotal": 2012000 },
     { "path": "public/derapage/combe/", "maxImage": 341000, "maxSide": 2048, "maxTotal": 1897000 },
     { "path": "public/derapage/fete/", "maxImage": 360000, "maxSide": 1540, "maxTotal": 2211000 },

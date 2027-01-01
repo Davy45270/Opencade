@@ -1,3 +1,4 @@
+import { drizzle } from './rain-view';
 import { canyonAir } from './canyon-view';
 import { pendingTextures } from './retire-texture';
 import { driverPage, meadowKey } from './meadow-atlas';
@@ -1333,6 +1334,18 @@ export class DerapageScene extends Phaser.Scene {
             const dusty=(Boolean(meadow) || !reduced) && !t.circuit.theme.urban && !p.jumpMs && offRoad(t,p,edge)>0 && Math.hypot(p.vx,p.vy)>2;
             const tour=meadow?.tour;
             if(tour) tourCamera(width,tour.camera);
+            if(tour?.sand==='rain') {
+                const drops=drizzle(edge.index,reduced,width);
+                if(drops) {
+                    const streaks=layer(99).lineStyle(.85,0xc0eaff,.32).beginPath();
+                    for(let i=0;i<drops;i++) {
+                        const y=(i*167+e.frames*(6+i%4))%660;
+                        const x=left+((i*137.73+width-.19*y)%width);
+                        streaks.moveTo(x,y).lineTo(x+1.6,y-7-i%4);
+                    }
+                    streaks.strokePath();
+                }
+            }
             if(tour?.sand==='canyon') canyonAir(layer(.12),left,width,this.zoom);
             const kartHalf=meadow && tour ? meadow.kartHalf(playerScale(this.canvasWidth,this.canvasHeight,this.dpr,meadow.driverHeight)) : 2;
             this.groundDrawn = this.drawGround(t, camera, left, width,kartHalf);
@@ -1434,7 +1447,8 @@ export class DerapageScene extends Phaser.Scene {
                 const height = treeHeight(tree) * a.scale;
                 this.drawnTree(treePanel(essence, height*this.zoom), a.x, a.y, treeShown(height,this.zoom), 0, depth, false);
                 return true;
-            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette,Boolean(tour),Boolean(tour?.hazards),tour?.sand==='park',tour?.sand==='fair' || tour?.sand==='canyon' || tour?.sand==='gorges');
+            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette,Boolean(tour),Boolean(tour?.hazards),tour?.sand==='park',tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon' || tour?.sand==='gorges',
+            tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon');
             if(meadow && this.groundDrawn) for(const pad of t.boosts) {
                 const q=projectPoint(pad,camera);
                 if(q && pad===t.boosts[0]) this.rampCenter={x:q.x,y:q.y};

@@ -56,6 +56,36 @@ vec3 sandstone(vec2 p,float detail){
     vec3 red=mix(vec3(.32,.096,.24),vec3(.88,.365,.36),smoothstep(-.1,.68,shade));
     return mix(red,vec3(1.,.79,.52),smoothstep(.58,1.12,shade));
 }
+// The same brass ribs continue into the water. Coordinates are fractions
+// of the full painting, so a change of viewing angle cannot move the sill.
+vec3 marquee(vec2 p){
+    float ripple=stone(p*vec2(54.,210.));
+    float glow=stone(p*vec2(14.,42.));
+    if(p.y>.5) p.x+=.018*ripple;
+    vec2 d=vec2(p.x-.5,abs(p.y-.5)-.18);
+    float r=length(d);
+    vec3 gold=vec3(1.,.72,.24);
+    vec3 dark=vec3(.32,.11,.25);
+    vec3 color=mix(dark,vec3(.63,.43,.68),.6+.32*sin(p.x*86.));
+    if(d.y>0. && r<.385){
+        float rib=atan(d.x,d.y)*11./3.141593;
+        float panel=abs(fract(rib)-.5);
+        color=mix(vec3(.96,.03,.43),vec3(.02,.88,.84),step(.5,fract(.5*rib)));
+        color*=.60+.35*sin(8.*r)+.3*panel;
+        color+=.31*pow(panel*2.,4.)+.18*glow;
+        if(r>.345) color=mix(color,dark,smoothstep(.345,.378,r));
+        if(r<.113 || panel>.46 || r>.37) color=gold*(.84+.24*cos(62.*rib));
+    }else if(d.y<0. && abs(d.x)<.22){
+        float bar=abs(fract(d.x*9.)-.5);
+        color=mix(dark,gold+.17*cos(d.y*39.),smoothstep(.036,.16,bar));
+        color*=.65+.35*smoothstep(-.18,-.045,d.y)+.38*glow;
+        if(abs(d.y+.135)<.006 || abs(d.y+.05)<.005) color=dark;
+    }
+    if(abs(d.y)<.017 || (d.y<0. && abs(abs(d.x)-.30)<.014)) color=gold;
+    if(abs(d.y)<.012) color*=.52+.62*step(.38,fract(24.*p.x));
+    if(p.y>.5) color*=.85+.28*cos(391.*p.y)+.4*ripple;
+    return clamp(color+ripple*.18,0.,1.);
+}
 void main(){
     vec4 c=texture2D(sheet,uv);
     if(paint.y<0.){
@@ -72,6 +102,13 @@ void main(){
         size=z*max(length(vec2(a.x,b.x)),length(vec2(a.y,b.y)))/max(1.e-16,abs(a.x*b.y-b.x*a.y));
 #endif
         if(c.a<.5) discard;
+        if(rockLimits.x>rockLimits.y){
+            float painting=1.-smoothstep(1.48,1.98,size);
+            vec3 material=rockLimits.x==3. ? marquee(p) :
+                mix(vec3(.43,.23,.49),vec3(1.,.68,.17),.46+.33*sin(24.*p.x)+.26*stone(p*vec2(30.,110.)));
+            gl_FragColor=vec4(mix(clamp(material,0.,1.),c.rgb/c.a,painting),1.)*paint.x;
+            return;
+        }
         // A shared strip of stone hides differences in painting resolution
         // both at the cornice and where the bank changes direction.
         float edge=min(p.x-rockLimits.x,rockLimits.y-p.x);

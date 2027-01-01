@@ -35,6 +35,7 @@ type Anchors = Record<string,Record<string,Anchor>>;
 interface FrameRect { x:number; y:number; w:number; h:number }
 /** Share of its painted size at which a page of scenery stays in memory. */
 export function residentScale(tour:Tour,page:string):number {
+    if(tour.sand==='rain') return page==='lieu1' || page==='lieu5' ? 1 : page==='lieu2' ? .92 : .675;
     const atlas=tour.facadeAtlas;
     if(tour.sand==='gorges' && page==='lieu5') return .74;
     if(atlas) return page===atlas.page ? 1 : atlas.otherScale;
@@ -146,6 +147,7 @@ export class MeadowAtlas {
             if(tour?.passage?.posts) for(const [,name] of place.crossings) if(name!=='porte' && name!=='portes' && name!=='portail' && name!=='arrivee') names.push('pilier'+name,name+'Haut');
             for(const name of frames(place)) if(tour?.gables?.[name]) names.push(tour.gables[name][0]);
         }
+        else if(tour?.sand==='rain' && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel galets grille eau ouvert'.split(' ');
         else if(tour?.sand && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel craie bois ouvert'.split(' ');
         else if(tour?.hazards && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel craie lave tremplin faille detour ouvert'.split(' ');
         else if(tour?.frost && name==='piste') names=['bitume','herbe','vibreur','ligne','acceleration','panorama','ciel','traces','givre','craie'];

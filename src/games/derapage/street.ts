@@ -1,3 +1,4 @@
+import { waterfront } from './rain-view';
 import { required } from '../../engines/derapage/access';
 import type { Track, Vec } from '../../engines/derapage/track';
 import { streetPlan, halfWidth, offset, station, type Site, type Tour } from './places';
@@ -12,6 +13,11 @@ export function street(t:Track,tour:Tour,portrait=false) {
     const cache=overrides ? portraitStreets : streets;
     const existing=cache.get(t);
     if(existing) return existing;
+    if(tour.sand==='rain') {
+        const houses=waterfront(tour);
+        cache.set(t,houses);
+        return houses;
+    }
     const houses:House[]=[];
     for(const place of tour.places) for(const side of [-1,1]) {
         for(const site of side<0 ? place.left : place.right) {

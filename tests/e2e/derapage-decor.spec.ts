@@ -74,7 +74,6 @@ test('Z47-Z48 décors dessinés par David : barrière, caisse, panneaux, murs de
     const town=['maison','kiosque','reverbere','horloge','chats','phoques'];
     for (const [level, name, prefix, kit] of [
         [1,'ville','ancre',town],
-        [21,'quais','observatoire',['villa','glacier','globes','spirale','croissant','chats','chauves-souris']],
         [9,'technique','gauche',['pompe','charrette','meule','cloture','cochons','bleuets','epis','veaux','coq','epouvantail']],
         [4,'phare','dauphin',town],
     ] as const) {
@@ -84,6 +83,13 @@ test('Z47-Z48 décors dessinés par David : barrière, caisse, panneaux, murs de
         expect(keys.every(k=>allowed.has(k))).toBe(true);
         await shot(page, `${name}-3d`, 0, 140, 360, 360);
     }
+    // The rainy city has its own painted boxwood tubs; nothing remains of the former quays.
+    await page.evaluate(()=>{window.requireDerapage().loadLevel(21,28);window.requireDerapage().advance(0);});
+    await page.waitForFunction(()=>!window.requireDerapage().view().loading);
+    const rainy=await nearProp(page,21,'buisObstacle');
+    expect(rainy).toContain('buisObstacle');
+    expect(rainy.filter(k=>['observatoire','villa','glacier','spirale','croissant','chauves-souris'].some(old=>k.startsWith(old)))).toEqual([]);
+    await shot(page,'quais-3d',0,140,360,360);
     // The shader paints the complete disk with a single oriented atlas frame.
     await page.evaluate(()=>{window.requireDerapage().loadLevel(2,28);window.requireDerapage().advance(0);});
     await page.waitForFunction(()=>!window.requireDerapage().view().loading);

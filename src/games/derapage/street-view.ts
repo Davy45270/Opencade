@@ -1,3 +1,4 @@
+import { finishes, pool } from './rain-view';
 import { required } from '../../engines/derapage/access';
 import type { Track, Vec } from '../../engines/derapage/track';
 import type { Atlas } from './meadow-atlas';
@@ -48,7 +49,9 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
         const dx=p.x-camera.x,dy=p.y-camera.y;
         return {x:(dy*cos-dx*sin)*FOCAL,z:BEHIND+dx*cos+dy*sin};
     }
+    const wet=tour.sand==='rain';
     const faces=[];
+    const reflections:Batch[]=[];
     const shared=tour.facadeAtlas?.page;
     for(const house of street(track,tour,width<640)) {
         const range=tour.streetRange;
@@ -67,12 +70,28 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
         // plane. Only a solid building has a painted rear elevation.
         const rear=a.x*b.z>b.x*a.z;
         if(tour.panels && rear) continue;
+        if(wet) {
+            if(rear!==house.reverse) continue;
+            const reflection=pool(house,atlas,camera,width,alpha);
+            if(reflection) reflections.push(reflection);
+        }
         for(const wall of [false,true]) {
             let l=rear ? b : a,r=rear ? a : b;
             if(wall) {
-                if(tour.panels || tour.landmarks?.includes(house.site[1])) continue;
+                if((wet && house.site[1]==='eventail') || tour.panels || tour.landmarks?.includes(house.site[1])) continue;
                 l=project(house.corner);
                 r=project(house.end);
+                if(wet) {
+                    // On the way out the other end of the block faces us.
+                    // Translate both ends of the return along the frontage.
+                    if((l.x*r.z>r.x*l.z)===house.reverse) {
+                        const dx=house.b.x+house.a.x-2*house.corner.x;
+                        const dy=house.b.y+house.a.y-2*house.corner.y;
+                        l=project({x:house.corner.x+dx,y:house.corner.y+dy});
+                        r=project({x:house.end.x+dx,y:house.end.y+dy});
+                    }
+                    if(l.x*r.z>r.x*l.z) [l,r]=[r,l];
+                }
             }
             if(Math.max(l.z,r.z)<2 || Math.min(l.x-l.z*width/2,r.x-r.z*width/2)>0 ||
                 Math.max(l.x+l.z*width/2,r.x+r.z*width/2)<0) continue;
@@ -88,7 +107,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
             if(from<to && Math.max(near,far)>=2) faces.push({l,r,alpha,wall,atlas,page,house,from,to,depth:(near+far)/2});
         }
     }
-    const batches:Batch[]=[];
+    const batches:Batch[]=reflections;
     const upper=new Float32Array(Math.ceil(width)).fill(Infinity),lower=new Float32Array(upper.length);
     const far=new Float32Array(upper.length);
     for(const {l,r,alpha,wall,atlas,page,house,from:first,to:lastU,depth} of faces.sort((a,b)=>a.depth-b.depth)) {
@@ -100,7 +119,16 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
         const high=FOCAL*(HEIGHT-(solid ? height*.77 : height)),low=FOCAL*HEIGHT;
         const plane={z:[] as number[],wall,site};
         const batch:Batch={page,vertices:[],indices:[],depth:3+100/(1+Math.max(2,depth)),plane};
-        if(tour.sand==='beach' || tour.sand==='canyon' || tour.sand==='gorges') {
+        const fan=wet && name==='eventail';
+        const rows=(f.h-1)*(fan ? .5 : 1);
+        if(fan) {
+            const kept=atlas.resident ?? 1;
+            const unit=height/rows;
+            batch.rockMap=[w/(f.w-1),h/(f.h-1),-(f.x+.5)/(f.w-1),-(f.y+.5)/(f.h-1)];
+            batch.rockLimits=[finishes.marquee,0,Math.floor(w*kept),Math.floor(h*kept)];
+            batch.rockFootprint=unit*zoom*(FOCAL+width+640)/kept;
+            if(alpha<1) batch.alpha=alpha;
+        } else if(tour.sand==='beach' || tour.sand==='canyon' || tour.sand==='gorges') {
             // The nearer end bounds magnification across the clipped wall.
             const z=Math.min(l.z+(r.z-l.z)*first,l.z+(r.z-l.z)*lastU);
             const kept=atlas.resident ?? 1;
@@ -117,7 +145,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
             const z=l.z+(r.z-l.z)*u;
             return {x:180+(l.x+(r.x-l.x)*u)/z,z};
         }
-        const bands=wall || (!tour.panels && f.w<.7*f.h) ? undefined : contour(required(atlas.frames[name]));
+        const bands=wet || wall || (!tour.panels && f.w<.7*f.h) ? undefined : contour(required(atlas.frames[name]));
         function quad(a:number,b:number,top=0,bottom=1) {
             if(a>b) [a,b]=[b,a];
             if(!bands) {
@@ -137,7 +165,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
                 const tx=(f.x+.5+(solid ? plan[2] : u*(columns-1)))/w;
                 const y=f.y+.5+(solid ? plan[3] : 0);
                 for(const v of [top,bottom]) {
-                    batch.vertices.push(x,HORIZON+(high+(low-high)*v)/z,tx,(y+(solid ? 0 : v*(f.h-1)))/h);
+                    batch.vertices.push(x,HORIZON+(high+(low-high)*v)/z,tx,(y+(solid ? 0 : v*rows))/h);
                 }
                 plane.z.push(z);
             }

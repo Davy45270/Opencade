@@ -135,15 +135,15 @@ function raster({sheets,masks,track,tour}:ReturnType<typeof course>,cols:number,
         if(camera && pass instanceof TourView) {
             const {frames,meta:{size:{w,h}}}=required(sheets.get('obstacles'));
             const red=tour.folder==='gorges',fair=tour.folder==='fete',canyon=tour.folder==='combe';
-            const f=required(red ? frames.gresRouge : canyon ? frames.bloc : fair ? frames.tonneau : frames.roche).frame;
+            const f=required(tour.folder==='pluie' ? frames.buisObstacle : red ? frames.gresRouge : canyon ? frames.bloc : fair ? frames.tonneau : frames.roche).frame;
             for(const tree of track.trees) {
                 const p=projectPoint(tree,camera);
                 if(!p) continue;
                 // Contact widths measured on the obstacle sheets.
-                const scale=Math.min(2*tree.radius*p.scale/(red ? 162 : canyon ? 160 : fair ? 120 : 134),2*640/(3*rows));
+                const scale=Math.min(2*tree.radius*p.scale/(tour.folder==='pluie' ? 135 : red ? 162 : canyon ? 160 : fair ? 120 : 134),2*640/(3*rows));
                 const state={visible:true};
                 const image={frame:{u0:f.x/w,u1:(f.x+f.w)/w,v0:1-f.y/h,v1:1-(f.y+f.h)/h},
-                    x:p.x,y:p.y,scaleX:scale,scaleY:scale,displayOriginX:red || canyon ? 81 : fair ? 69 : 79,displayOriginY:f.h,
+                    x:p.x,y:p.y,scaleX:scale,scaleY:scale,displayOriginX:tour.folder==='pluie' ? 67.5 : red || canyon ? 81 : fair ? 69 : 79,displayOriginY:f.h,
                     displayWidth:f.w*scale,displayHeight:f.h*scale,tintTopLeft:0xffffff,alpha:1,
                     setVisible:(value:boolean)=>{state.visible=value;}};
                 pass.settle(image as unknown as Phaser.GameObjects.Image,'obstacles',p.depth);
@@ -216,7 +216,7 @@ test.each([[0,17,-6.392],[0,95,14.12],[26,45,-40]] as const)(
         expect(worst).toBeLessThanOrEqual(.03);
     },120000);
 
-test.each([0,2,3,14,17,23,24,26,28,29])('all spans fade continuously on course %i',level=>{
+test.each([0,2,3,14,17,21,23,24,26,28,29])('all spans fade continuously on course %i',level=>{
     const c=course(level);
     const {draw,check}=raster(c,211,98);
     let peak=0;
@@ -248,7 +248,7 @@ test.each([0,2,3,14,17,23,24,26,28,29])('all spans fade continuously on course %
     check();
 },20000);
 
-test.each([0,2,3,14,17,23,24,26,28])('paintings read left to right on course %i',level=>{checkOrientation(level,0,96);},120000);
+test.each([0,2,3,14,17,21,23,24,26,28])('paintings read left to right on course %i',level=>{checkOrientation(level,0,96);},120000);
 test.each([0,24,48,72])('paintings read left to right on course 29 from %i',start=>{checkOrientation(29,start,start+24);},20000);
 
 function checkOrientation(level:number,start:number,end:number) {
@@ -308,7 +308,7 @@ test.each([[390,844,4.311],[844,390,2.565]] as const)('pandas and entrance throu
 function town(level=3) {
     const c=course(level);
     for(const [page,sheet] of c.sheets) if(page!=='piste') {
-        sheet.resident=level===29 && page==='lieu5' ? .74 : level===14 || level===24 || level===29 ? .8 : required([.73,.78,.84,.69,1,.655][Number(page.slice(4))-1]);
+        sheet.resident=level===21 ? page==='lieu1' || page==='lieu5' ? 1 : page==='lieu2' ? .92 : .675 : level===29 && page==='lieu5' ? .74 : level===14 || level===24 || level===29 ? .8 : required([.73,.78,.84,.69,1,.655][Number(page.slice(4))-1]);
     }
     const path='public/derapage/'+c.tour.folder+'/obstacles';
     c.sheets.set('obstacles',JSON.parse(readFileSync(path+'.json','utf8')) as Atlas);
@@ -372,12 +372,12 @@ test.each([3,14])('course %i keeps stalls and a second row visible after the dep
     pass.check();
 },20000);
 
-test.each([3,14,24,29])('course %i crowds survive depth testing in the six approaches',level=>{
+test.each([3,14,21,24,29])('course %i crowds survive depth testing in the six approaches',level=>{
     const c=town(level);
     for(const [cols,rows,half] of [[844,390,2.565],[390,844,4.311]] as const) {
         const view=640*cols/rows,pass=raster(c,cols,rows,view,true);
         tourCamera(view,c.tour.camera);
-        for(const [j,i] of (level===29 ? [0,18,38,52,56,86] : level===24 ? [0,17,28,45,53,80] : level===3 ? [1,16,32,46,62,82] : [1,19,35,44,60,80]).entries()) {
+        for(const [j,i] of (level===21 ? [5,22,40,51,58,77] : level===29 ? [0,18,38,52,56,86] : level===24 ? [0,17,28,45,53,80] : level===3 ? [1,16,32,46,62,82] : [1,19,35,44,60,80]).entries()) {
             const place=required(c.tour.places[j]),p=required(c.track.points[i]),q=required(c.track.points[i+1]);
             const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x)};
             for(const frame of [0,20]) {
@@ -392,6 +392,7 @@ test.each([3,14,24,29])('course %i crowds survive depth testing in the six appro
                 const label=[cols,i,frame].join('/');
                 console.log(label,groups.join(','));
                 expect(Math.max(...groups),label).toBeGreaterThan(300);
+                if(level===21) expect(groups[0],label).toBeGreaterThan(cols===390 ? 600 : 750);
                 if(i===16) expect(groups.filter(n=>n>250).length,label).toBeGreaterThanOrEqual(3);
                 if(level===3) expect(counts.get(meadowKey('obstacles')+'roche'),label).toBeGreaterThan(500);
             }
@@ -572,7 +573,7 @@ test.each(phones)('course 29 reveals the town at the slot exit at %i × %i',(col
     pass.check();
 },20000);
 
-test.each([24,29])('course %i keeps the painted finish in sight on approach and looking back',level=>{
+test.each([21,24,29])('course %i keeps the painted finish in sight on approach and looking back',level=>{
     const c=town(level);
     for(const [cols,rows,half] of phones) {
         const view=640*cols/rows,pass=raster(c,cols,rows,view,true);

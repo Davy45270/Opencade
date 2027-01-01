@@ -20,7 +20,7 @@ function axis(track:Track,index:number) {
 // Project each occupied rectangle on the same transverse plane. The two
 // posts and the hanging rope share a fade, even on an oblique approach.
 export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
-    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false) {
+    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false) {
     const point=axis(track,index);
     const a=point(0),b=point(1);
     const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
@@ -33,7 +33,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         // Extend the middle festoon in complete repeats. Do not scale
         // the timbers or move the ends of the painted feet independently.
         const unit=vertical ? size/f.h : size/f.w;
-        const period=key==='portail' ? 48 : key==='arrivee' ? 72 : 0;
+        const period=wet ? 0 : key==='portail' ? 48 : key==='arrivee' ? 72 : 0;
         const repeats=key==='arrivee' ? (red ? 11 : 6) : period ? Math.ceil(((index===54 ? 37 : 33)/unit-.30*f.w)/period) : 0;
         const extra=repeats*period,full=f.w+extra;
         const width=unit*full,height=unit*f.h;
@@ -67,7 +67,10 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         }
     }
     const portrait=right-left<640;
-    if(name==='portail') panel(name,0,0,portrait ? 29 : 18,false);
+    // The full festoon has almost three times the resolution of the
+    // separate lintel. Its transparent centre is removed by the atlas cuts.
+    if(wet) panel(name,0,0,name==='arrivee' ? 35.6 : 39,false);
+    else if(name==='portail') panel(name,0,0,portrait ? 29 : 18,false);
     else if(name==='arrivee') panel(name,0,0,red ? 13 : portrait ? 20 : 18,false);
     else {
         for(const d of [-20,20]) panel('pilier'+name,d,0,red ? 11.6 : 16.25,true);

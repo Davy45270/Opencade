@@ -58,6 +58,7 @@ export function wholeGroup(group:ScreenBounds,scene:Batch[],barrels:ScreenBounds
     if(l<left || r>right || top<0 || foot>640) return false;
     if(barrels.some(b=>b.z<z && b.right>l && b.left<r && b.top<foot && b.foot>top)) return false;
     for(const b of scene) {
+        if(b.floorDepths && b.rockMap) continue;
         const depths=b.edgeDepths,v=b.vertices;
         if(!depths && b.depth<=3+100/(1+z)) continue;
         const bottom=b.rail ? top+.4*(foot-top) : foot;

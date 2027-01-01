@@ -283,7 +283,7 @@ export function chaseAngle(t: Track, p:Camera & {vx:number;vy:number}, previous:
 interface Run { x:number; y:number; width:number; height:number; color:number; next?:Run; linked?:boolean }
 const runs:Run[]=[], colors:number[]=[];
 let above:Run[]=[], row:Run[]=[];
-export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engine['snapshot']>, kart: (id: number, x: number, y: number, size: number, rotation: number, depth: number) => void, layer?: (depth: number) => Phaser.GameObjects.Graphics, scenery?: (item: Scenery, screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => void, pickup?: (kind: 'crate' | 'puddle', x: number, y: number, size: number, depth: number) => boolean, tree?: (item: Vec & Pick<Scenery,'radius'|'obstacle'|'paint'>, kind: 'engine' | 'tree' | 'fir', screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => boolean, skyDrawn = false, boostGround = 0x64edbd, width = 360, heading = e.karts[0]?.angle, top = 96, groundDrawn = false, meadow = false, palette?:Palette,tour=false,paintedHazards=false,paintedTrail=false,paintedRails=false): RenderCost {
+export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engine['snapshot']>, kart: (id: number, x: number, y: number, size: number, rotation: number, depth: number) => void, layer?: (depth: number) => Phaser.GameObjects.Graphics, scenery?: (item: Scenery, screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => void, pickup?: (kind: 'crate' | 'puddle', x: number, y: number, size: number, depth: number) => boolean, tree?: (item: Vec & Pick<Scenery,'radius'|'obstacle'|'paint'>, kind: 'engine' | 'tree' | 'fir', screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => boolean, skyDrawn = false, boostGround = 0x64edbd, width = 360, heading = e.karts[0]?.angle, top = 96, groundDrawn = false, meadow = false, palette?:Palette,tour=false,paintedHazards=false,paintedTrail=false,paintedRails=false,paintedBerms=paintedRails): RenderCost {
     const g=graphics;
     const p=e.karts[0];
     const cost={lines:0,samples:0,segmentChecks:0,boostChecks:0,sprites:0,sites:0};
@@ -294,7 +294,7 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
     // Spend the same sample budget on wider, shorter frames.
     const band=Math.ceil((640-HORIZON)/Math.floor(3210/columns));
     const index=surfaceIndex(t);
-    if(groundDrawn) groundMarks(g,t,camera,left,right,boostGround,meadow,palette,paintedHazards,paintedTrail,paintedRails);
+    if(groundDrawn) groundMarks(g,t,camera,left,right,boostGround,meadow,palette,paintedHazards,paintedTrail,paintedRails,paintedBerms);
     // The flat sky is the fallback until the horizon of the cup covers it.
     // The drawn horizon fills the whole band from the view top (scene.drawSky), so no flat sky shows above it.
     else if(!skyDrawn) { g.fillStyle(0x8ac7dd); g.fillRect(left,top,width,HORIZON-top); }
@@ -640,7 +640,7 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
 }
 
 /** Boost strips, shortcut and finish checks as ground polygons, over the shader ground. */
-function groundMarks(g: Phaser.GameObjects.Graphics, t: Track, camera: Camera, left: number, right: number, boostGround: number, painted:boolean,palette?:Palette,paintedHazards=false,paintedTrail=false,paintedRails=false): void {
+function groundMarks(g: Phaser.GameObjects.Graphics, t: Track, camera: Camera, left: number, right: number, boostGround: number, painted:boolean,palette?:Palette,paintedHazards=false,paintedTrail=false,paintedRails=false,paintedBerms=paintedRails): void {
     const visible=(q: Vec[]): boolean => q.some(p=>p.x>=left && p.x<=right && p.y<=640) || (Math.min(...q.map(p=>p.x))<left && Math.max(...q.map(p=>p.x))>right);
     const fill=(points: Vec[], color: number,alpha=1): void => {
         const q=groundPolygon(points,camera);
@@ -706,8 +706,8 @@ function groundMarks(g: Phaser.GameObjects.Graphics, t: Track, camera: Camera, l
                 }
             }
         }
-        // The painted shoulders already follow the banked turns.
-        if(!paintedRails) for(const {a,b} of t.bermEdges) {
+        // A painted fence can coexist with the light lip of a banked turn.
+        if(!paintedBerms) for(const {a,b} of t.bermEdges) {
             const len=Math.hypot(b.x-a.x,b.y-a.y), x=(b.y-a.y)/len,y=(a.x-b.x)/len;
             fill([{x:a.x+x,y:a.y+y},{x:b.x+x,y:b.y+y},{x:b.x-x,y:b.y-y},{x:a.x-x,y:a.y-y}],0xffe6a1);
         }
