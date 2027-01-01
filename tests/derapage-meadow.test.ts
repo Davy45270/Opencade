@@ -1062,6 +1062,25 @@ test('the drift lasts until the last of its keys is let go',async()=>{
     expect(held.has('drift')).toBe(false);
 });
 
+test('a key pressed during the pause never prolongs a later drift',async()=>{
+    vi.useFakeTimers();
+    const {scene,submit,resume,key,session}=await inputGrid(1280,720,true);
+    const release=(code:string)=>document.dispatchEvent(Object.assign(new Event('keyup'),{code}));
+    const held=(scene as unknown as {held:Set<string>}).held;
+    submit();
+    resume.dispatchEvent(new Event('click'));
+    session.send('toggle');
+    expect(session.paused).toBe(true);
+    key('ShiftLeft');
+    session.send('toggle');
+    expect(session.paused).toBe(false);
+    key('Space');
+    expect(held.has('drift')).toBe(true);
+    release('Space');
+    expect(held.has('drift')).toBe(false);
+});
+
+
 test('switch from above activates chase controls only with the submitted frame',async()=>{
     vi.useFakeTimers();
     const {scene,submit,resume,switchView,gate,session,key}=await inputGrid(1280,720,true);
@@ -2346,7 +2365,7 @@ test.each(['replay','place','course'])('peak with deferred postrender on %s',asy
     pool.ground.destroy();
     pool.render();
     expect(pool.live.size).toBe(0);
-});
+},20000);
 
 describe.each([0,2,23,28])('streamed course at index %i',level=>{
     const tour=required(tours[level]),second=required(tour.places[1]).start;

@@ -39,6 +39,7 @@ import { KART_COUNT } from '../../engines/derapage/race';
 import { nearest, at, boostStrip, offRoad, type Vec } from '../../engines/derapage/track';
 import { Inputs, renderTouchControls, type TouchButton } from '../../shell/input';
 import { MOBILE_PLAY, nativeKeyTarget, PlaySession } from '../../shell/pause';
+import { HeldActions } from './held-actions';
 import { setHud } from '../../shell/hud';
 import { Progression } from '../../shell/progression';
 import { browserStorage, readSave, writeSave, recordCircuitLap, readValue, writeValue } from '../../shell/storage';
@@ -575,7 +576,7 @@ export class DerapageScene extends Phaser.Scene {
         this.cameras.main.setZoom(this.zoom).setScroll(180-w/2,320-h/2);
         this.hudContent='';
     }
-    private held = new Set<string>();
+    private held = new HeldActions();
     private pointer = 0;
     private thumb: Thumb | null = null;
     private cameraFixed = true;
@@ -923,8 +924,8 @@ export class DerapageScene extends Phaser.Scene {
         document.querySelector('#play-area')?.append(this.live);
         this.inputs.cleanup(()=>{ this.live?.remove(); });
         document.querySelector('#game')?.append(this.hud);
-        const action = (id: string, held: boolean): void => {
-            if (!held) { this.held.delete(id); return; }
+        const action = (id: string, held: boolean, source = 'touch'): void => {
+            if (!held) { this.held.release(id, source); return; }
             if(this.session.startBlocked) return;
             if (this.session.state === 'ready')
                 this.session.send('start');
@@ -935,7 +936,7 @@ export class DerapageScene extends Phaser.Scene {
             if (id === 'special' && this.engine.special()) sound.playEffect('boost');
             if (id === 'bonus')
                 this.pendingBonus = true;
-            this.held.add(id);
+            this.held.press(id, source);
         };
         renderTouchControls(this.inputs, derapageButtons, (id, held) => { action(id.replace('derapage-', ''), held); });
         // Touch play: no written instruction under the thumbs; the DOM HUD replaces the canvas text.
@@ -946,19 +947,16 @@ export class DerapageScene extends Phaser.Scene {
         placeHud();
         const keys: Record<string, string> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Space: 'drift', ShiftLeft: 'drift', ShiftRight: 'drift', KeyC: 'special', KeyX: 'bonus', ControlLeft: 'bonus', ControlRight: 'bonus' };
         const resume=document.querySelector('#resume');
-        // Space and both Shift keys drift: letting one go while another stays down keeps the drift.
-        const down=new Set<string>();
         for (const type of ['keydown', 'keyup'])
             this.inputs.on(document, type, event => { const e = event as KeyboardEvent; const id = keys[e.code]; if (id) {
-                if(type==='keyup') { down.delete(e.code); if(![...down].some(code=>keys[code]===id)) this.held.delete(id); return; }
-                down.add(e.code);
-                if(this.session.startBlocked || (e.repeat && !this.held.has(id)) || this.session.paused || this.selecting || this.engine.status!=='playing' ||
+                if(type==='keyup') { this.held.release(id, e.code); return; }
+                if(this.session.startBlocked || (e.repeat && !this.held.from(id, e.code)) || this.session.paused || this.selecting || this.engine.status!=='playing' ||
                     // The hidden start button can still own focus until layout runs.
                     (nativeKeyTarget(e.target) && !(e.target===resume && e.code.startsWith('Arrow')))) return;
                 e.preventDefault();
-                action(id, type === 'keydown');
+                action(id, true, e.code);
             } });
-        this.inputs.on(window, 'blur', () => { down.clear(); this.held.clear(); this.pointer = 0; this.thumb = null; });
+        this.inputs.on(window, 'blur', () => { this.held.clear(); this.pointer = 0; this.thumb = null; });
         const area = document.querySelector<HTMLElement>('#game');
         if (area) {
             this.inputs.on(area,'pointerdown',event=>{
