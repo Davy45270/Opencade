@@ -29,6 +29,9 @@ const summits=new Map<number,string[]>([
     [3,['horloge']],[11,['etoile']],[28,['bouquetin']],[48,['palais']],[49,['palais']],[60,['cabine']],[61,['cabine']],[91,['attelage']],
 ]);
 
+const park=new Map<number,string[]>([
+    [17,['grues']],[32,['equilibre']],[51,['gourmand']],[68,['guetteurs']],[80,['cascade']],
+]);
 const caldera=new Map<number,string[]>([
     [6,['orgue']],[26,['volcan']],[36,['samovar']],[43,['dragon']],[45,['dragon']],[53,['treuil']],[84,['baobab']],
 ]);
@@ -55,7 +58,7 @@ test('the caldera has a single dome and an opening in each place',()=>{
     expect(windows).toHaveLength(6);
 });
 
-test.each([2,23,26,28])('neighbouring places on course %i share no spectators, props or boats, including across the line',level=>{
+test.each([2,17,23,26,28])('neighbouring places on course %i share no spectators, props or boats, including across the line',level=>{
     const tour=required(tours[level]);
     for(const swaps of tour.portraitProps ? [undefined,tour.portraitProps] : [undefined]) {
         const sets=tour.places.map(place=>new Set([
@@ -105,6 +108,7 @@ function measure(level:number) {
     for(const page of ['piste',...(tour.coast || tour.resident || tour.painted ? ['obstacles'] : []),...tour.places.map(p=>p.page)]) {
         const path='public/derapage/'+(page==='obstacles' && !tour.resident && !tour.painted ? 'commun' : tour.folder)+'/'+page;
         pages.set(page,JSON.parse(readFileSync(path+'.json','utf8')) as Atlas);
+        if(level===17 && page.startsWith('lieu')) required(pages.get(page)).resident=.8;
         if(page!=='piste' || tour.border?.open) alpha.set(page,alphaMask(path+'.webp'));
     }
     const aspects=new Map<string,number>();
@@ -237,10 +241,11 @@ function measure(level:number) {
                 // Recover the base of the full billboard from its trimmed UVs.
                 // Measure it against every road segment, including other bends.
                 if(!batch.plane && !batch.rail && lateral.has(batch) && kind!==2 && !name.startsWith('bord') && !tour.coast?.birds.includes(name)) {
-                    const sx=(required(v[8])-required(v[0]))/((required(v[10])-required(v[2]))*w);
+                    const signed=(required(v[8])-required(v[0]))/((required(v[10])-required(v[2]))*w);
+                    const sx=Math.abs(signed);
                     const sy=(required(v[5])-required(v[1]))/((required(v[7])-required(v[3]))*h);
                     const foot=required(v[1])+(f.y+f.h-.5-required(v[3])*h)*sy;
-                    const x=required(v[0])+(f.x+.5-required(v[2])*w)*sx;
+                    const x=required(v[0])+(f.x+f.w/2-required(v[2])*w)*signed-(f.w-1)*sx/2;
                     const scale=(foot-HORIZON)/(cameraHeight-(tour.hazards && kind===4 ? tour.border?.height ?? 0 : 0));
                     checkFoot(x,x+(f.w-1)*sx,scale,name);
                     // Invert the submitted bottom edge, independently of the
@@ -280,7 +285,7 @@ function measure(level:number) {
                     else lamps=Math.max(lamps,ratio);
                 }
                 if(batch.plane?.wall) label=1;
-                else if((level===2 ? highlights : level===23 ? canals : level===26 ? caldera : summits).get(index)?.includes(name)) {
+                else if((level===2 ? highlights : level===17 ? park : level===23 ? canals : level===26 ? caldera : summits).get(index)?.includes(name)) {
                     // Measure the entire painting, including off-screen and
                     // occluded columns. A planted column has its own depth.
                     const key=String(index)+' '+name;
@@ -299,7 +304,8 @@ function measure(level:number) {
                             }
                         }
                     } else {
-                        const sx=(required(v[8])-required(v[0]))/((required(v[10])-required(v[2]))*w);
+                        const signed=(required(v[8])-required(v[0]))/((required(v[10])-required(v[2]))*w);
+                        const sx=Math.abs(signed);
                         const sy=(required(v[5])-required(v[1]))/((required(v[7])-required(v[3]))*h);
                         rise=sy*(f.h-1);
                         for(let y=f.y;y<f.y+f.h;y++) for(let x=f.x;x<f.x+f.w;x++) {
@@ -473,6 +479,22 @@ test.each([23,26])('course %i keeps the six landmarks in view and the banks popu
         }
         expect(result.bare.reduce((a,b)=>a+b,0)).toBeLessThanOrEqual(result.height===844 ? 15.8+24.2 : 17.7+13.8);
         for(const [point,names] of level===23 ? canals : caldera) for(const name of names) {
+            const key=String(point)+' '+name;
+            expect(result.sizes[key],key).toBeGreaterThanOrEqual(20);
+            expect(result.visibility[key],key).toBeGreaterThanOrEqual(60);
+        }
+    }
+},60000);
+
+test('park banks and landmarks on course 17',()=>{
+    const results=measure(17);
+    console.log(JSON.stringify(results));
+    for(const result of results) {
+        expect(result.spectators).toBeLessThanOrEqual(1.20001);
+        expect(result.accessories).toBeLessThan(12);
+        expect(result.peakScreen).toBeLessThan(25);
+        expect(result.bare.reduce((a,b)=>a+b,0)).toBeLessThanOrEqual(result.height===844 ? 40 : 31.5);
+        for(const [point,names] of park) for(const name of names) {
             const key=String(point)+' '+name;
             expect(result.sizes[key],key).toBeGreaterThanOrEqual(20);
             expect(result.visibility[key],key).toBeGreaterThanOrEqual(60);

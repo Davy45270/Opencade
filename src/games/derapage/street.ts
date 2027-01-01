@@ -33,13 +33,15 @@ export function street(t:Track,tour:Tour,portrait=false) {
             }
             // The outer pixels are transparent around balconies and eaves.
             const corner={x:b.x-.09*width*dx,y:b.y-.09*width*dy};
-            const end={x:corner.x-side*dy*.65,y:corner.y+side*dx*.65};
+            const gable=tour.gables?.[name];
+            const length=gable ? height*gable[1]/gable[2] : .65;
+            const end={x:corner.x-side*dy*length,y:corner.y+side*dx*length};
             houses.push({a,b,corner,end,reverse:side>0,height,site,page:place.page});
         }
     }
     // Bound each return by the empty disc around its painted corner.
     // Two such walls cannot meet even inside a tight bend.
-    if(!tour.panels) for(const house of houses) {
+    if(!tour.panels && !tour.gables) for(const house of houses) {
         const {corner,end}=house;
         let length=.65;
         for(const other of houses) {

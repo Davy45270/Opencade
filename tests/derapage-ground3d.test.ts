@@ -222,6 +222,13 @@ it('painted hazards, bridges, slalom, berms and quays keep world coordinates',as
             if(key==='lineBetween') vertices.push({x:Number(args[0]),y:Number(args[1])});
         }});
         draw3d(graphics as never,snapshot,()=>{},undefined,undefined,undefined,undefined,true,undefined,360,0,0,true,true);
+        if(ink===0xd0a267) {
+            expect(vertices.length).toBeGreaterThan(0);
+            vertices.length=0;
+            draw3d(graphics as never,snapshot,()=>{},undefined,undefined,undefined,undefined,true,undefined,360,0,0,true,true,undefined,true,false,true);
+            expect(vertices).toHaveLength(0);
+            return;
+        }
         if(e.track.circuit.gap && ink===0x845934) {
             // The shader draws the hole and both detours. The fallback timber
             // would cover all three with an opaque rectangle.
@@ -343,9 +350,9 @@ it('leaf and lava ink covers exactly the nearest active footprint',async()=>{
 it('raised rails follow the collidable sides and cast a wider shadow',async()=>{
     const {railSections}=await import('../src/games/derapage/track-art');
     const {required}=await import('../src/engines/derapage/access');
-    for(const level of [1,16,19,21,25,26,29]) {
+    for(const level of [1,16,17,19,21,25,26,29]) {
         const t=new Engine(level).track,rails=railSections(t);
-        expect(rails.length).toBe(t.walls.filter(Boolean).length*2);
+        expect(rails.length).toBe(level===17 ? 85 : t.walls.filter(Boolean).length*2);
         const [start,end]=required(rails[0]).inside;
         const a=required(start),b=required(end),p=required(t.points[0]),q=required(t.points[1]);
         const offset=(v:typeof p)=>Math.abs((v.x-p.x)*(q.y-p.y)-(v.y-p.y)*(q.x-p.x))/Math.hypot(q.x-p.x,q.y-p.y);
@@ -575,4 +582,74 @@ it('filters the five lava masks and tile coordinates without bleeding into the r
         expect(sample(x,pad.y,2)).toBeCloseTo(i*32);
         expect(sample(x,pad.y,0)).toBeGreaterThan(32);
     }
+});
+
+it('course 17 uses the park sand, chalk and four acceleration pads',async()=>{
+    const {tours}=await import('../src/games/derapage/places');
+    const {track}=new Engine(17,28);
+    expect(track.boosts.map(b=>b.index)).toEqual([11,27,53,64]);
+    expect(track.trees).toHaveLength(91);
+    expect(track.walls.filter(Boolean)).toHaveLength(44);
+    const sheet=JSON.parse(readFileSync('public/derapage/parc/piste.json','utf8')) as import('../src/games/derapage/meadow-atlas').Atlas;
+    const names:string[]=[];
+    meadowMaterials(name=>{
+        names.push(name);
+        const f=sheet.frames[name]?.frame;
+        if(!f) throw new Error(name);
+        return {cutX:f.x,cutY:f.y,cutWidth:f.w,cutHeight:f.h,source:{width:1540,height:1270}};
+    },tours[17]);
+    expect(names).toEqual(['bitume','herbe','vibreur','ligne','acceleration','bois','craie']);
+});
+
+describe('course 17 painted ground',()=>{
+    const track=new Engine(17,28).track;
+    // Bilinear sampling at texel centres, as on the phone.
+    function sample(bytes:Uint8Array,size:number,channel:number,x:number,y:number) {
+        const i=Math.floor(x),j=Math.floor(y);
+        const row=(r:number)=>((bytes[4*(r*size+i)+channel] ?? 0)*(1-x+i)+
+            (bytes[4*(r*size+i+1)+channel] ?? 0)*(x-i))/255;
+        return row(j)*(1-y+j)+row(j+1)*(y-j);
+    }
+
+    it('keeps textured sand through the entire fork with soft ends',async()=>{
+        const {tours}=await import('../src/games/derapage/places');
+        const field=groundField(track,1024,true,tours[17]);
+        const shader=tourShader(4,false,false,false,[],true);
+        expect(shader).toContain('sand=mirrored(uWood,w/6.)');
+        expect(shader).toContain('path=smoothstep(.04,.96,mark.b)');
+        expect(shader).toContain('earth=sand*');
+        expect(shader).toContain('color=mix(color,earth*');
+        const k=field.markSize/field.extent;
+        // Fixed survey from the two junctions, at about half-unit intervals.
+        const coverage=(i:number,side:number)=>sample(field.mark,field.markSize,2,
+            (-26.516955-53.203746*i/128+.544*side-field.x)*k-.5,
+            (61.810936-34.494250*i/128-.839*side-field.y)*k-.5);
+        for(let i=1;i<128;i++) {
+            expect(coverage(i,0)).toBeGreaterThan(i>=16 && i<=112 ? .92 : .04);
+            expect(coverage(i,-4)).toBeLessThan(.08);
+            expect(coverage(i,4)).toBeLessThan(.08);
+        }
+        for(const i of [0,128]) expect(coverage(i,0)).toBeLessThan(.1);
+    });
+
+    it('keeps the three chalk offsets continuous on both sides at all 96 joins',async()=>{
+        const {tours}=await import('../src/games/derapage/places');
+        const f=groundField(track,1024,true,tours[17]);
+        expect(tourShader(4,false,false,false,[],true)).toContain('d=8.*field.g-5.5;');
+        const k=f.size/f.extent;
+        let worst=0;
+        for(const [i,p] of track.points.entries()) {
+            const a=track.points[(i+95)%96],b=track.points[(i+1)%96];
+            if(!a || !b) throw new Error('Missing join');
+            const length=Math.hypot(b.x-a.x,b.y-a.y);
+            const dx=(b.x-a.x)/length,dy=(b.y-a.y)/length;
+            for(const radius of [3.43,5.15,6.35]) for(const sign of [-1,1]) {
+                const x=p.x-sign*dy*radius,y=p.y+sign*dx*radius;
+                const d=(s:number)=>8*sample(f.data,f.size,1,(x+s*dx-f.x)*k-.5,(y+s*dy-f.y)*k-.5)-5.5;
+                worst=Math.max(worst,Math.abs(d(-.25)-d(.25)));
+                expect(d(0)).toBeCloseTo(radius-7.95,0);
+            }
+        }
+        expect(worst).toBeLessThan(.09);
+    });
 });

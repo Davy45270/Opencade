@@ -84,8 +84,9 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
     const far=new Float32Array(upper.length);
     for(const {l,r,alpha,wall,atlas,page,house,from:first,to:lastU,depth} of faces.sort((a,b)=>a.depth-b.depth)) {
         const {site,height}=house,name=site[1],plan=required(streetPlan(tour,house.page,name));
-        const f=required(atlas.frames[name]).frame,{w,h}=atlas.meta.size;
-        const high=FOCAL*(HEIGHT-(wall ? height*.77 : height)),low=FOCAL*HEIGHT;
+        const gable=wall && tour.gables?.[name],solid=wall && !gable;
+        const f=required(atlas.frames[gable ? gable[0] : name]).frame,{w,h}=atlas.meta.size;
+        const high=FOCAL*(HEIGHT-(solid ? height*.77 : height)),low=FOCAL*HEIGHT;
         const plane={z:[] as number[],wall,site};
         const batch:Batch={page,vertices:[],indices:[],depth:3+100/(1+Math.max(2,depth)),plane};
         if(alpha<1) batch.alpha=alpha;
@@ -112,10 +113,10 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
             const i=batch.vertices.length/4;
             for(const u of [a,b]) {
                 const {x,z}=point(u);
-                const tx=(f.x+.5+(wall ? plan[2] : u*(f.w-1)))/w;
-                const y=f.y+.5+(wall ? plan[3] : 0);
+                const tx=(f.x+.5+(solid ? plan[2] : u*(f.w-1)))/w;
+                const y=f.y+.5+(solid ? plan[3] : 0);
                 for(const v of [top,bottom]) {
-                    batch.vertices.push(x,HORIZON+(high+(low-high)*v)/z,tx,(y+(wall ? 0 : v*(f.h-1)))/h);
+                    batch.vertices.push(x,HORIZON+(high+(low-high)*v)/z,tx,(y+(solid ? 0 : v*(f.h-1)))/h);
                 }
                 plane.z.push(z);
             }

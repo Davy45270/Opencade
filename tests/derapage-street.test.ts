@@ -36,7 +36,7 @@ function course(level:number) {
 
 // Consume the actual interleaved vertices, texture bindings and depth mask.
 // White scenery over black measures the contribution of the covered scene.
-function raster({sheets,masks}:ReturnType<typeof course>,cols:number,rows:number) {
+function raster({sheets,masks}:ReturnType<typeof course>,cols:number,rows:number,viewWidth=width) {
     const pixels=new Float32Array(cols*rows),depths=new Float32Array(cols*rows);
     const seen=new Array<string>(cols*rows),strength=new Float32Array(cols*rows);
     let write=true,page='',data=new Float32Array(0);
@@ -101,7 +101,7 @@ function raster({sheets,masks}:ReturnType<typeof course>,cols:number,rows:number
         pass.draw(batches);
         pixels.fill(0);depths.fill(Infinity);seen.fill('');strength.fill(1);
         Reflect.apply(object.render,object,[renderer,{width:cols,height:rows},{
-            getX:(x:number)=>(x-180)*cols/width+cols/2,getY:(_:number,y:number)=>y*rows/640,
+            getX:(x:number)=>(x-180)*cols/viewWidth+cols/2,getY:(_:number,y:number)=>y*rows/640,
         }]);
         if(submitted!==fades.length) ordered=false;
         return pixels.slice();
@@ -165,7 +165,7 @@ test.each([[0,17,-6.392],[0,95,14.12],[26,45,-40]] as const)(
         expect(worst).toBeLessThanOrEqual(.03);
     },120000);
 
-test.each([0,2,23,26,28])('all spans fade continuously on course %i',level=>{
+test.each([0,2,17,23,26,28])('all spans fade continuously on course %i',level=>{
     const c=course(level);
     const {draw,check}=raster(c,211,98);
     let peak=0;
@@ -197,15 +197,55 @@ test.each([0,2,23,26,28])('all spans fade continuously on course %i',level=>{
     check();
 },120000);
 
-test.each([0,2,23,26,28])('paintings read left to right on course %i',level=>{
+test.each([0,2,17,23,26,28])('paintings read left to right on course %i',level=>{
     const c=course(level);
     for(const s of c.track.distances.slice(0,c.track.points.length)) for(let turn=-50;turn<=50;turn+=5) {
-        for(const {plane,rail,vertices:v} of c.frame(s,turn)) {
+        for(const {page,plane,rail,vertices:v} of c.frame(s,turn)) {
             if(rail || plane?.wall) continue;
             for(let j=0;j<v.length;j+=16) {
-                if((required(v[j+8])-required(v[j]))*(required(v[j+10])-required(v[j+2])) < -1e-8)
+                if((required(v[j+8])-required(v[j]))*(required(v[j+10])-required(v[j+2])) < -1e-8) {
+                    if(level===17) {
+                        const sheet=required(c.sheets.get(page));
+                        const x=required(v[j+2])*sheet.meta.size.w,y=required(v[j+3])*sheet.meta.size.h;
+                        const name=Object.entries(sheet.frames).find(([, {frame:f}])=>x>=f.x && x<f.x+f.w && y>=f.y && y<f.y+f.h)?.[0];
+                        if(name && /T[0-5]$/.test(name)) continue;
+                    }
                     throw new Error(['Mirrored',plane?.site,s,turn].join(' '));
+                }
             }
         }
     }
 },120000);
+
+test.each([[390,844,4.311],[844,390,2.565]] as const)('pandas and entrance through the depth pass on course 17 at %i × %i',(cols,rows,half)=>{
+    const c=course(17),view=640*cols/rows;
+    for(const [name,sheet] of c.sheets) if(name.startsWith('lieu')) sheet.resident=.8;
+    const pass=raster(c,cols,rows,view);
+    tourCamera(view,c.tour.camera);
+    // Independent screen windows around the faces (not the tower or
+    // bamboo below them), and the tiled roof above the finish line.
+    for(const [point,page,name,portrait,landscape] of [
+        [1,'lieu1','bienvenue',[47,374,73,395,260],[238,152,262,170,155]],
+        [17,'lieu2','reveil',[37,417,68,440,340],[222,163,253,186,340]],
+        [32,'lieu3','roulade',[26,377,73,403,640],[214,147,260,173,610]],
+        [51,'lieu4','gourmand',[42,303,105,347,1450],[249,106,291,138,760]],
+        [68,'lieu5','guetteurs',[73,212,145,241,920],[290,55,339,75,430]],
+        [80,'lieu6','bain',[39,364,66,383,190],[228,149,253,166,135]],
+        [81,'lieu1','porte',[169,273,281,320,1650],[391,54,528,115,3100]],
+    ] as const) {
+        const p=required(c.track.points[point]),q=required(c.track.points[point+1]);
+        const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x)};
+        const batches=tourBatches(c.track,c.tour,c.sheets,camera,station(c.track,point),view,0,false,3*rows/640,half);
+        pass.draw(batches.filter(b=>b.depth>3));
+        const {names,alpha}=pass.owners(),key=meadowKey(page)+name;
+        const [left,top,right,bottom,minimum]=cols===390 ? portrait : landscape;
+        let visible=0;
+        for(let y=top;y<bottom;y++) for(let x=left;x<right;x++) {
+            const i=y*cols+x;
+            if(names[i]===key && required(alpha[i])>.8) visible++;
+        }
+        console.log(name,cols,visible);
+        expect(visible,name).toBeGreaterThanOrEqual(minimum);
+    }
+    pass.check();
+});

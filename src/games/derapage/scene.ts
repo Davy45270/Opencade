@@ -1347,8 +1347,8 @@ export class DerapageScene extends Phaser.Scene {
                 edgeLayer.fillGradientStyle(grass,grass,grass,grass,0,0,1,1).fillRect(left,HORIZON-10,width,11);
             }
             if(!tour) setCameraHeight(meadow ? MEADOW_HEIGHT : this.groundDrawn ? CAMERA_HEIGHT.shader : CAMERA_HEIGHT.graphics);
-            if(!t.circuit.shortcut) dropFall(this.textures);
-            const fall=waterfall(t,camera,this.zoom);
+            if(!t.circuit.shortcut || tour?.park) dropFall(this.textures);
+            const fall=tour?.park ? null : waterfall(t,camera,this.zoom);
             const curtain=fall && fallTexture(this.textures,reduced ? 0 : this.sceneTime);
             if(fall && curtain) {
                 const at=placeFall(fall);
@@ -1430,7 +1430,7 @@ export class DerapageScene extends Phaser.Scene {
                 const height = treeHeight(tree) * a.scale;
                 this.drawnTree(treePanel(essence, height*this.zoom), a.x, a.y, treeShown(height,this.zoom), 0, depth, false);
                 return true;
-            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette,Boolean(tour),Boolean(tour?.hazards));
+            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette,Boolean(tour),Boolean(tour?.hazards),Boolean(tour?.park));
             if(meadow && this.groundDrawn) for(const pad of t.boosts) {
                 const q=projectPoint(pad,camera);
                 if(q && pad===t.boosts[0]) this.rampCenter={x:q.x,y:q.y};

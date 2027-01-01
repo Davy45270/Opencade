@@ -1,0 +1,113 @@
+import type { Tour } from './places';
+import { groves } from './park-groves';
+
+export function park():Tour {
+    const tour:Tour={
+        folder:'parc',park:true,decor:'pres',camera:{focal:318,portrait:.425,behind:13.6,landscapeBehind:10.5},
+        border:{height:6.6,margin:3,open:'ouvert'},resident:{obstacle:'souche',bonus:'bonus'},
+        passage:{portrait:34,landscape:15,span:1,approach:22,posts:24.65},
+        landmarks:['bienvenue','reveil','roulade','bain','grues','equilibre','gourmand','guetteurs','cascade'],
+        plans:{claustra:[220,93,0,0],muret:[234,78,0,0],chaume:[227,116,0,0]},
+        gables:{claustra:['boutRouge',100,132],muret:['boutPierre',119,140],chaume:['pignon',117,136]},
+        lots:{5.3:[11,0,6.09,45],34.3:[12,0,4.81,45],83.15:[12,0,7.49,45]},
+        streetRange:92,facades:[],
+        places:[
+            {name:'Portique',page:'lieu1',start:0,surface:'asphalt',petals:0,
+                borders:[[3,2,1],[1,2,3]],crowd:['roux','rouxD','rouxF'],
+                crossings:[[0,'porte',8.3,4.65,105],[8,'lanternes',3.1,2.45,94]],
+                left:[
+                    [4.64,'bienvenue',4.45,1.76],[4.3,'rouxD',1.84,1.1],[5.3,'claustra',2.09,1.82],[5.7,'portiqueT1',2.95,2.45],[6.3,'roseauHerbe',1.96,1.22],
+                    [7.3,'lampion',1.96,1.22],[8.3,'portiqueB2',1.65,0.84],[9,'portiqueT3',2.95,2.45],[9.3,'portiqueB5',1.65,0.84],
+                    [10.3,'portiqueJ1',1.96,1.22],[11,'portique3',2.29,2.12],[12.3,'portiqueB4',1.65,0.84],[13,'portiqueT5',2.95,2.45],
+                    [13.3,'portiqueJ3',1.96,1.22],
+                ],
+                right:[
+                    [0.3,'rouxF',1.84,1.1],[0.7,'portiqueT0',2.95,2.45],[1.3,'portiqueJ0',1.96,1.22],[2.3,'lion',1.96,1.22],
+                    [3.3,'portiqueJ5',1.96,1.22],[4.3,'portiqueJ2',1.96,1.22],[5,'portique1',2.29,2.12],[6.6,'portiqueT2',2.95,2.45],
+                    [7.3,'roux',1.84,1.1],[8,'portique2',2.29,2.12],[8.3,'portiqueJ4',1.96,1.22],[9.3,'portiqueB3',1.65,0.84],
+                    [10,'portiqueT4',2.95,2.45],[11.3,'portiqueB0',1.65,0.84],[12.3,'pot',1.96,1.22],[13.3,'portiqueB1',1.65,0.84],
+                ],
+            },
+            {name:'Allée des épis',page:'lieu2',start:14,surface:'asphalt',petals:0,
+                borders:[[3,2,1],[1,2,3]],crowd:['oiseaux','oiseauxD','oiseauxF'],
+                crossings:[[18,'epis',3.1,2.45,94]],
+                left:[
+                    [19.9,'reveil',3.24,1.76],[14.3,'alleeB0',1.65,0.84],[15.3,'alleeB1',1.65,0.84],[16.3,'alleeJ5',1.96,1.22],[17.3,'roseaux',1.96,1.22],
+                    [18.4,'alleeT1',2.95,2.45],[21,'grues',3.138,3.1827],[25.4,'allee3',2.29,2.12],[26.3,'alleeB5',1.65,0.84],
+                    [27,'alleeT5',2.95,2.45],[27.3,'alleeJ3',1.96,1.22],
+                ],
+                right:[
+                    [14.3,'alleeB4',1.65,0.84],[15,'alleeT0',2.95,2.45],[15.3,'alleeJ0',1.96,1.22],[16.3,'alleeB2',1.65,0.84],
+                    [17.3,'oiseaux',1.84,1.1],[17.7,'allee1',2.29,2.12],[18.3,'alleeJ2',1.96,1.22],[19.3,'joncs',1.96,1.22],
+                    [19.5,'alleeT2',2.95,2.45],[20.3,'plumes',1.96,1.22],[21.3,'oiseauxD',1.84,1.1],[21.9,'allee2',2.29,2.12],
+                    [22.3,'alleeJ4',1.96,1.22],[23,'alleeT3',2.95,2.45],[23.3,'orge',1.96,1.22],[24.3,'alleeJ1',1.96,1.22],
+                    [25,'alleeT4',2.95,2.45],[25.3,'oiseauxF',1.84,1.1],[26.3,'chariot',1.96,1.22],[27.3,'alleeB3',1.65,0.84],
+                ],
+            },
+            {name:'Rocaille',page:'lieu3',start:28,surface:'asphalt',petals:0,
+                borders:[[3,2,1],[1,2,3]],crowd:['singes','singesD','singesF'],
+                crossings:[[33,'galets',3.1,2.45,94]],
+                left:[
+                    [35.25,'roulade',4.72,1.76],[28.3,'rocailleB0',1.65,0.84],[29.3,'rocailleB5',1.65,0.84],[30.3,'rocailleB3',1.65,0.84],[32.3,'pagode',1.96,1.22],
+                    [33.4,'rocailleT1',2.95,2.45],[36,'equilibre',3.113,2.6542],[40.4,'rocaille3',2.29,2.12],[43.3,'rocailleJ2',1.96,1.22],
+                    [45.3,'rocailleB2',1.65,0.84],[48,'rocailleT5',2.95,2.45],[48.3,'rocailleJ4',1.96,1.22],
+                ],
+                right:[
+                    [29,'rocailleT0',2.95,2.45],[30.3,'rocailleJ1',1.96,1.22],[32.3,'singesD',1.84,1.1],[32.7,'rocaille1',2.29,2.12],
+                    [33.3,'singesF',1.84,1.1],[34.3,'muret',2.09,1.82],[35,'rocailleT2',2.95,2.45],[35.3,'rocailleJ3',1.96,1.22],
+                    [36.9,'rocaille2',2.29,2.12],[37.3,'singes',1.84,1.1],[38.3,'lanterne',1.96,1.22],[39,'rocailleT3',2.95,2.45],
+                    [39.3,'rocailleJ0',1.96,1.22],[40.3,'rocailleJ5',1.96,1.22],[42.3,'rocailleB4',1.65,0.84],[44,'rocailleT4',2.95,2.45],
+                    [46.3,'blocs',1.96,1.22],[49.3,'rocailleB1',1.65,0.84],
+                ],
+            },
+            {name:'Le repas',page:'lieu4',start:50,surface:'asphalt',petals:0,
+                borders:[[3,2,1],[1,2,3]],crowd:['petits','petitsD','petitsF'],
+                crossings:[[52,'feuilles',3.1,2.45,80]],
+                left:[
+                    [50.3,'petitsF',1.84,1.1],[51.3,'cannes',1.96,1.22],[52.4,'repasT1',2.95,2.45],[55,'gourmand',3.148,3.6254],
+                    [59,'repasT5',2.95,2.45],[59.3,'repasJ4',1.96,1.22],[59.4,'repas3',2.29,2.12],
+                ],
+                right:[
+                    [50,'repasT0',2.95,2.45],[50.3,'petitsD',1.84,1.1],[50.77,'repasB0',1.65,0.84],[51.3,'repasJ1',1.96,1.22],
+                    [51.7,'repas1',2.29,2.12],[51.77,'repasB1',1.65,0.84],[52.3,'repasJ3',1.96,1.22],[52.77,'repasB2',1.65,0.84],
+                    [53.3,'assis',1.96,1.22],[53.77,'repasB3',1.65,0.84],[54,'repasT2',2.95,2.45],[54.3,'repasJ0',1.96,1.22],
+                    [54.77,'repasB4',1.65,0.84],[55.3,'repasJ5',1.96,1.22],[55.77,'repasB5',1.65,0.84],[55.9,'repas2',2.29,2.12],
+                    [56.3,'repasJ2',1.96,1.22],[57,'repasT3',2.95,2.45],[57.3,'pousses',1.96,1.22],[58,'repasT4',2.95,2.45],
+                    [58.3,'panier',1.96,1.22],[59.3,'petits',1.84,1.1],
+                ],
+            },
+            {name:'Sieste sur les rondins',page:'lieu5',start:60,surface:'asphalt',petals:0,
+                borders:[[3,2,1],[1,2,3]],crowd:['dormeurs','dormeursD','dormeursF'],
+                crossings:[[62,'jade',3.1,2.45,94]],
+                left:[
+                    [60.3,'rondinsB0',1.65,0.84],[61.3,'rondinsB2',1.65,0.84],[62.3,'rondinsB1',1.65,0.84],[63.3,'rondinsB4',1.65,0.84],
+                    [64,'rondinsT1',2.95,2.45],[64.3,'dormeursD',1.84,1.1],[65.3,'rondinsJ4',1.96,1.22],[66.3,'rondinsJ1',1.96,1.22],
+                    [67,'rondinsT2',2.95,2.45],[67.3,'echelle',1.96,1.22],[68.3,'sieste',1.96,1.22],[69,'rondinsT3',2.95,2.45],
+                    [72,'guetteurs',3.208,3.4922],[76.3,'boisLie',1.96,1.22],[76.4,'rondins3',2.29,2.12],[77,'rondinsT4',2.95,2.45],
+                    [77.3,'rondinsJ0',1.96,1.22],[78.3,'rondinsJ3',1.96,1.22],[79,'rondinsT5',2.95,2.45],[79.3,'rondinsJ5',1.96,1.22],
+                ],
+                right:[
+                    [60.2,'rondins1',2.29,2.12],[60.3,'rondinsB5',1.65,0.84],[61,'rondinsT0',2.95,2.45],[61.3,'rondinsJ2',1.96,1.22],
+                    [62.3,'rondinsB3',1.65,0.84],[63.3,'dormeursF',1.84,1.1],[63.5,'rondins2',2.29,2.12],[64.3,'dormeurs',1.84,1.1],
+                ],
+            },
+            {name:'Bassin et chaume',page:'lieu6',start:80,surface:'asphalt',petals:0,
+                borders:[[3,2,1],[1,2,3]],crowd:['loutres','loutresD','loutresF'],
+                crossings:[[81,'glycines',3.1,2.45,94]],
+                left:[
+                    [83.1,'bain',5.5,1.76],[80.3,'lotus',1.96,1.22],[81.4,'bassinT1',2.95,2.45],[84,'cascade',3.138,3.3102],[88.3,'bassinJ1',1.96,1.22],
+                    [88.4,'bassin3',2.29,2.12],[89,'bassinT3',2.95,2.45],[90.3,'bassinB2',1.65,0.84],[91.3,'bassinJ3',1.96,1.22],
+                    [92.3,'bassinB3',1.65,0.84],[93.3,'bassinB4',1.65,0.84],[94.2,'bassinT5',2.95,2.45],[95.3,'bassinJ5',1.96,1.22],
+                ],
+                right:[
+                    [80,'bassinT4',3.3,1.08],[80.1,'bassinT0',3.82,1.82],[80.2,'bassinT3',4.42,2.1],[80.3,'loutresF',1.84,1.1],[81.3,'bassinJ2',1.96,1.22],[83.15,'chaume',2.09,1.82],[84.9,'bassin2',2.29,2.12],
+                    [85,'bassinT2',2.95,2.45],[85.3,'bassinJ4',1.96,1.22],[86.3,'mare',1.96,1.22],[86.6,'bassin1',2.29,2.12],
+                    [87.3,'loutresD',1.84,1.1],[88.3,'bassinB1',1.65,0.84],[89.8,'loutres',1.84,1.1],[91.6,'bassinT0',2.95,2.45],
+                    [92.3,'bassinB5',1.65,0.84],[93.3,'bassinJ0',1.96,1.22],[93.6,'bassinT4',2.95,2.45],[95.3,'bassinB0',1.77,0.84],
+                ],
+            },
+        ],
+    };
+    groves(tour);
+    return tour;
+}

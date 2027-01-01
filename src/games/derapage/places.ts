@@ -1,3 +1,4 @@
+import { park } from './park';
 import { caldera } from './caldera';
 import { circuits } from '../../engines/derapage/circuits';
 import { presStreet } from './street-lots';
@@ -36,6 +37,8 @@ export interface Place {
 export type Lot=[setback:number,shift:number,height:number,yaw:number];
 export interface Tour {
     folder:string;
+    park?:boolean;
+    gables?:Record<string,[string,number,number]>;
     decor?:string;
     plans?:Record<string,[number,number,number,number]>;
     relief?:string[];
@@ -127,7 +130,7 @@ function meadow():Tour {
 }
 
 // By circuit name: a tour follows its circuit through the catalogue.
-const factories={'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
+const factories={'Bambou Express':park,'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
 export const tours:Partial<Record<number,Tour>>={};
 for(const [name,create] of Object.entries(factories)) {
     const level=circuits.findIndex(c=>c.name===name);
@@ -183,6 +186,7 @@ type Foot={x:number;y:number;lateral:number;width:number;along:number};
 const layouts=new WeakMap<Track,Map<Site,Foot>>();
 // These groups fit entirely below the bottom row at the near plane.
 export function lowPainting(tour:Tour,[,name,,size]:Site):boolean {
+    if(tour.park) return size<1.8;
     if(name==='poteau' || name==='lampe') return false;
     return tour.hazards ? size<2 : tour.frost ? size<=.78 : tour.canals ? size<=.95 : !tour.camera && size<=.36;
 }
@@ -193,7 +197,7 @@ export function clearance(t:Track,tour:Tour,width:number,short=false) {
     const radius=width/2;
     const margin=t.circuit.theme.urban ? URBAN_MARGIN : 3;
     if(short) return verge(t,tour)+radius+.06;
-    if(tour.hazards && tour.camera) {
+    if((tour.hazards || tour.park) && tour.camera) {
         const {behind,landscapeBehind=10,focal}=tour.camera;
         const reach=Math.max(behind,landscapeBehind)-2;
         const halfView=640*844/390/focal;
@@ -207,13 +211,14 @@ export function layout(t:Track,tour:Tour) {
     const cached=layouts.get(t);
     if(cached) return cached;
     const sites=new Map<Site,Foot>();
+    const occupied:Foot[]=[];
     for(const place of tour.places) for(const side of [-1,1]) for(const site of side<0 ? place.left : place.right) {
         const [index,name,start,size]=site;
         if(streetPlan(tour,place.page,name) || tour.coast?.boats.includes(name)) continue;
         const half=halfWidth(t,index),s=station(t,index);
         const people=place.crowd.includes(name),landmark=tour.landmarks?.includes(name);
         const prop=tour.facades && !landmark && !people;
-        const span=size*half*(tour.facades?.includes(name) || tour.relief?.includes(name) ? 1.36 : prop ? .75 : 1);
+        const span=size*half*(tour.park ? 1 : (tour.facades?.includes(name) || tour.relief?.includes(name) ? 1.36 : prop ? .75 : 1));
         const width=people ? Math.min(span,place.crowdWidth ?? Infinity) :
             tour.relief?.includes(name) && lowPainting(tour,site) ? Math.min(12,span) : span;
         const edge=clearance(t,tour,width,people || lowPainting(tour,site))+(tour.coast?.birds.includes(name) ? 2 : 0);
@@ -231,7 +236,14 @@ export function layout(t:Track,tour:Tour) {
                 const other=nearest(t,p);
                 const separation=Math.abs(other.along-s);
                 if(!landmark && Math.min(separation,t.length-separation)>45 && other.distance<distance*.95) break;
-                sites.set(site,{...p,along,lateral:side*distance/half,width});
+                // Keep separate bases in the park even where adjacent normals converge.
+                if(tour.park && occupied.some(q=>(q.x-p.x)**2+(q.y-p.y)**2 < Math.max(2.5,(width+q.width)*.105)**2)) {
+                    distance+=3;
+                    continue;
+                }
+                const foot={...p,along,lateral:side*distance/half,width};
+                sites.set(site,foot);
+                if(tour.park) occupied.push(foot);
                 break;
             }
             if(sites.has(site)) break;
