@@ -389,8 +389,8 @@ export function meadowScenery(t:Track):readonly Scenery[] {
         (c.gates.length && i>=6 && i<=50) || (level===16 && Math.abs(i-summit)<=3) || (c.gap && i>=44 && i<=54) ||
         (c.shortcut && i>=c.shortcut.from-2 && i<=c.shortcut.to+2) ||
         [...c.jumps,...c.berms,...c.leaves ?? [],...c.lava ?? []].some(j=>Math.abs(i-j)<=2);
-    const park=c.theme.kart==='bamboo';
-    const signMargin=park || c.theme.kart==='volcano' ? 8 : ['La Cour des arches','L’Anneau des vents'].includes(c.name) ? 7.3 :
+    const wideSigns=c.theme.kart==='bamboo' || c.name==='La Combe des échos';
+    const signMargin=wideSigns || c.theme.kart==='volcano' ? 8 : ['La Cour des arches','L’Anneau des vents'].includes(c.name) ? 7.3 :
         ['La Descente en ruban','Les Balcons de pierre','Les Docks clairs'].includes(c.name) ? 6 : 1;
     const turns=bends(t);
     for(const bend of turns) {
@@ -399,7 +399,7 @@ export function meadowScenery(t:Track):readonly Scenery[] {
         let best:Scenery|undefined,score=-1;
         for(const lead of [14,11,8,5,2,-1,-4,-7,-10,-13,-16,-19,-22,-25,17,20,23,26,-28,-31,-34,-37,-40,-46,-52]) {
             const sign=beside(t,bend.along-lead,bend.right ? -1 : 1,'sign',3.5,!bend.right,signMargin);
-            if(!room(sign) || (park && roadClearance(t,sign)<sign.radius+8.3)) continue;
+            if(!room(sign) || (wideSigns && roadClearance(t,sign)<sign.radius+8.3)) continue;
             // The arrow always tells the next move: never where the road still turns the other way,
             // nor, past the start of its bend, where that bend is over (12 degrees over 20 units, as in bends()).
             const going=turnAhead(t,nearest(t,sign).along)*(bend.right ? 1 : -1);

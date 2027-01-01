@@ -1,0 +1,134 @@
+import type Phaser from 'phaser';
+import { meadowScenery } from './scenery';
+import { street } from './street';
+import { required } from '../../engines/derapage/access';
+import { at, type Vec, type Track } from '../../engines/derapage/track';
+import type { Atlas } from './meadow-atlas';
+import { offset, station, layout, type Tour } from './places';
+import type { Batch } from './street-view';
+import { HORIZON, projectPoint, type Camera } from './view3d';
+
+// The approach curls back against the north post. Skew the entrance
+// downstream to leave the adjacent bend outside both feet.
+function axis(track:Track,index:number) {
+    const s=station(track,index),origin=at(track,s);
+    const end=index ? offset(track,s,1) : track.finishLine.a;
+    const angle=Math.atan2(end.y-origin.y,end.x-origin.x)-(index===54 ? .38 : 0);
+    return (d:number)=>({x:origin.x+d*Math.cos(angle),y:origin.y+d*Math.sin(angle)});
+}
+
+// Project each occupied rectangle on the same transverse plane. The two
+// posts and the hanging rope share a fade, even on an oblique approach.
+export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
+    batch:Batch,left:number,right:number,reserve:number,zoom:number) {
+    const point=axis(track,index);
+    const a=point(0),b=point(1);
+    const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
+    const column=(d:number)=>projectPoint(point(d*sign),camera);
+    const {w,h}=atlas.meta.size,scale=atlas.resident ?? .8;
+    const pixels=zoom/Math.min(Math.floor(w*scale)/w,Math.floor(h*scale)/h);
+    let fade=batch.alpha ?? 1;
+    function panel(key:string,centre:number,base:number,size:number,vertical:boolean) {
+        const {frame:f,boxes}=required(atlas.frames[key]);
+        // Extend the middle festoon in complete repeats. Do not scale
+        // the timbers or move the ends of the painted feet independently.
+        const unit=vertical ? size/f.h : size/f.w;
+        const period=key==='portail' ? 48 : key==='arrivee' ? 72 : 0;
+        const repeats=period ? Math.ceil(((index===54 ? 37 : 33)/unit-.30*f.w)/period) : 0;
+        const extra=repeats*period,full=f.w+extra;
+        const width=unit*full,height=unit*f.h;
+        const l=column(centre-width/2),r=column(centre+width/2);
+        if(!l || !r || l.x>=r.x) { fade=0; return; }
+        const high=base+height;
+        const top=Math.min(l.y-high*l.scale,r.y-high*r.scale);
+        const ratio=Math.max(l.depth/r.depth,r.depth/l.depth);
+        const stretch=pixels*Math.max(height*Math.max(l.scale,r.scale)/(f.h-1),(r.x-l.x)*ratio/full*f.w/(f.w-1));
+        fade=Math.min(fade,(2-stretch)*3,(top-reserve)/15,(l.x-left)/12,(right-r.x)/12);
+        if(fade<=0) return;
+        for(const [x,y,X,Y] of boxes ?? [[0,0,f.w,f.h] as const]) {
+            if(!period) emit(x,X,0);
+            else {
+                const mid=(f.w-period)/2;
+                emit(x,Math.min(mid,X),0);
+                for(let j=0;j<=repeats;j++) emit(Math.max(x,mid),Math.min(X,mid+period),j*period);
+                emit(Math.max(x,mid+period),X,extra);
+            }
+            function emit(a:number,b:number,shift:number) {
+                if(b<=a) return;
+                const i=batch.vertices.length/4;
+                for(const texel of [a,b]) {
+                    const p=required(column(centre+(texel+shift-full/2)*unit) ?? undefined);
+                    for(const v of [y/f.h,Y/f.h]) batch.vertices.push(p.x,p.y-(high-height*v)*p.scale,
+                        (f.x+.5+texel/f.w*(f.w-1))/w,(f.y+.5+v*(f.h-1))/h);
+                    (batch.edgeDepths ??= []).push(p.depth);
+                }
+                batch.indices.push(i,i+1,i+2,0,i+1,i+2,i+3,0);
+            }
+        }
+    }
+    const portrait=right-left<640;
+    if(name==='portail') panel(name,0,0,portrait ? 29 : 18,false);
+    else if(name==='arrivee') panel(name,0,0,portrait ? 29 : 21,false);
+    else {
+        for(const d of [-20,20]) panel('pilier'+name,d,0,16.25,true);
+        for(const x of [-15,-5,5,15]) panel(name+'Haut',x,14.7,10,false);
+    }
+    if(fade<=0) batch.indices.length=0;
+    else batch.alpha=fade;
+}
+
+// These shelves live behind the ground pass. The road masks their tops
+// on the near bank, while the far bank exposes the full depth of the rock.
+export function shelves(track:Track,tour:Tour,sheets:Map<string,Atlas>,camera:Camera,width:number,zoom:number) {
+    const layers:Batch[]=[];
+    const land=(point:Vec,span:number,index:number)=>{
+        const p=projectPoint(point,camera);
+        if(!p || p.y>665 || p.depth>112) return;
+        const page='lieu'+String(index+1),data=sheets.get(page);
+        if(!data) return;
+        const f=required(data.frames['socle'+String(index)]).frame,{w,h}=data.meta.size;
+        const scale=Math.min(p.scale*span/f.w,1.98*(data.resident ?? 1)/zoom);
+        const size=f.w*scale;
+        if(Math.abs(p.x-180)>(size+width)/2) return;
+        const height=f.h*scale,top=p.y-height*.13;
+        const vertices:number[]=[];
+        for(const x of [0,1]) for(const y of [0,1]) vertices.push(p.x+(x-.5)*size,top+y*height,
+            (f.x+.5+x*(f.w-1))/w,(f.y+.5+y*(f.h-1))/h);
+        layers.push({page,vertices,indices:[0,1,2,0,1,2,3,0],depth:.15+.4/(1+p.depth),
+            alpha:Math.min(1,(112-p.depth)/16)});
+    };
+    for(const [i,p] of track.trees.entries()) land(p,p.radius*5+4,i%6);
+    for(const sign of meadowScenery(track)) if(sign.kind==='sign') land(sign,13,2);
+    for(const [i,place] of tour.places.entries()) {
+        for(const site of place.left.concat(place.right)) {
+            const foot=layout(track,tour).get(site);
+            if(foot) land(foot,Math.max(11,foot.width*1.35),i);
+        }
+        for(const [index,name] of place.crossings) for(const side of [-1,1]) {
+            land(axis(track,index)(side*(index===54 ? 24 : name==='arrivee' ? 22 : 20)),15,index===54 ? 2 : i);
+        }
+    }
+    for(const house of street(track,tour,width<640)) {
+        const {a,b}=house;
+        land({x:(a.x+b.x)/2,y:(a.y+b.y)/2},1.6*Math.hypot(a.x-b.x,a.y-b.y),Number(house.page.slice(4))-1);
+    }
+    return layers;
+}
+
+// Reserve the rightmost strip for a dissolve over the next copy. The
+// source is the same 2044 by 724 painting in both orientations.
+export const overlap=.04;
+export function canyonSky(width:number,zoom:number) {
+    const span=Math.min(width<640 ? 1020 : 1920,1.99*2043*(1-overlap)/zoom);
+    const tall=span*723/(2043*(1-overlap));
+    return {span,tall,top:HORIZON-.26*tall,bottom:HORIZON+.74*tall};
+}
+
+export function canyonAir(air:Phaser.GameObjects.Graphics,left:number,width:number,zoom:number) {
+    const {top,bottom}=canyonSky(width,zoom);
+    // Continue the blue above the clouds without repeating a thin strip.
+    if(top>0) air.fillGradientStyle(0x0738ba,0x0738ba,0x0861ee,0x0861ee).fillRect(left,0,width,top+1);
+    air.fillGradientStyle(0x0861ee,0x0861ee,0x0861ee,0x0861ee,1,1,0,0).fillRect(left,top,width,38);
+    if(bottom<640) air.fillGradientStyle(0x312c71,0x312c71,0x312c71,0x312c71,0,0,.92,.92)
+        .fillRect(left,bottom-40,width,680-bottom);
+}

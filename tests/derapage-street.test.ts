@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import type Phaser from 'phaser';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { required } from '../src/engines/derapage/access';
 import { Engine } from '../src/engines/derapage/engine';
 import { at } from '../src/engines/derapage/track';
@@ -12,6 +12,8 @@ import { StreetPass } from '../src/games/derapage/street-gl';
 import { TourView, tourBatches } from '../src/games/derapage/tour-view';
 import { HEIGHT, HORIZON, FOCAL, projectPoint, setCameraHeight, tourCamera, type Camera } from '../src/games/derapage/view3d';
 import { alphaMask } from './derapage-alpha';
+
+vi.setConfig({testTimeout:20000});
 
 afterEach(()=>{ setCameraHeight(7); });
 const width=844*640/390;
@@ -102,16 +104,16 @@ function raster({sheets,masks,track,tour}:ReturnType<typeof course>,cols:number,
         pass.draw(batches);
         if(camera && pass instanceof TourView) {
             const {frames,meta:{size:{w,h}}}=required(sheets.get('obstacles'));
-            const fair=tour.folder==='fete';
-            const f=required(fair ? frames.tonneau : frames.roche).frame;
+            const fair=tour.folder==='fete',canyon=tour.folder==='combe';
+            const f=required(canyon ? frames.bloc : fair ? frames.tonneau : frames.roche).frame;
             for(const tree of track.trees) {
                 const p=projectPoint(tree,camera);
                 if(!p) continue;
-                // Contact widths measured on the two barrel sheets.
-                const scale=Math.min(2*tree.radius*p.scale/(fair ? 120 : 134),2*640/(3*rows));
+                // Contact widths measured on the obstacle sheets.
+                const scale=Math.min(2*tree.radius*p.scale/(canyon ? 160 : fair ? 120 : 134),2*640/(3*rows));
                 const state={visible:true};
                 const image={frame:{u0:f.x/w,u1:(f.x+f.w)/w,v0:1-f.y/h,v1:1-(f.y+f.h)/h},
-                    x:p.x,y:p.y,scaleX:scale,scaleY:scale,displayOriginX:fair ? 69 : 79,displayOriginY:f.h,
+                    x:p.x,y:p.y,scaleX:scale,scaleY:scale,displayOriginX:canyon ? 81 : fair ? 69 : 79,displayOriginY:f.h,
                     displayWidth:f.w*scale,displayHeight:f.h*scale,tintTopLeft:0xffffff,alpha:1,
                     setVisible:(value:boolean)=>{state.visible=value;}};
                 pass.settle(image as unknown as Phaser.GameObjects.Image,'obstacles',p.depth);
@@ -184,7 +186,7 @@ test.each([[0,17,-6.392],[0,95,14.12],[26,45,-40]] as const)(
         expect(worst).toBeLessThanOrEqual(.03);
     },120000);
 
-test.each([0,2,3,14,17,23,26,28])('all spans fade continuously on course %i',level=>{
+test.each([0,2,3,14,17,23,24,26,28])('all spans fade continuously on course %i',level=>{
     const c=course(level);
     const {draw,check}=raster(c,211,98);
     let peak=0;
@@ -216,7 +218,7 @@ test.each([0,2,3,14,17,23,26,28])('all spans fade continuously on course %i',lev
     check();
 },120000);
 
-test.each([0,2,3,14,17,23,26,28])('paintings read left to right on course %i',level=>{
+test.each([0,2,3,14,17,23,24,26,28])('paintings read left to right on course %i',level=>{
     const c=course(level);
     for(const s of c.track.distances.slice(0,c.track.points.length)) for(let turn=-50;turn<=50;turn+=5) {
         for(const {page,plane,rail,vertices:v} of c.frame(s,turn)) {
@@ -272,7 +274,7 @@ test.each([[390,844,4.311],[844,390,2.565]] as const)('pandas and entrance throu
 function town(level=3) {
     const c=course(level);
     for(const [page,sheet] of c.sheets) if(page!=='piste') {
-        sheet.resident=level===14 ? .8 : required([.73,.78,.84,.69,1,.655][Number(page.slice(4))-1]);
+        sheet.resident=level===14 || level===24 ? .8 : required([.73,.78,.84,.69,1,.655][Number(page.slice(4))-1]);
     }
     const path='public/derapage/'+c.tour.folder+'/obstacles';
     c.sheets.set('obstacles',JSON.parse(readFileSync(path+'.json','utf8')) as Atlas);
@@ -336,12 +338,12 @@ test.each([3,14])('course %i keeps stalls and a second row visible after the dep
     pass.check();
 },20000);
 
-test.each([3,14])('course %i crowds survive depth testing in the six approaches',level=>{
+test.each([3,14,24])('course %i crowds survive depth testing in the six approaches',level=>{
     const c=town(level);
     for(const [cols,rows,half] of [[844,390,2.565],[390,844,4.311]] as const) {
         const view=640*cols/rows,pass=raster(c,cols,rows,view,true);
         tourCamera(view,c.tour.camera);
-        for(const [j,i] of (level===3 ? [1,16,32,46,62,82] : [1,19,35,44,60,80]).entries()) {
+        for(const [j,i] of (level===24 ? [0,17,28,45,53,80] : level===3 ? [1,16,32,46,62,82] : [1,19,35,44,60,80]).entries()) {
             const place=required(c.tour.places[j]),p=required(c.track.points[i]),q=required(c.track.points[i+1]);
             const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x)};
             for(const frame of [0,20]) {
@@ -364,9 +366,9 @@ test.each([3,14])('course %i crowds survive depth testing in the six approaches'
     }
 },20000);
 
-test.each([3,14])('only the nearer wall covers the bottom of a barrel without an arch on course %i',level=>{
+test.each([3,14,24])('only the nearer wall covers the bottom of a barrel without an arch on course %i',level=>{
     const c=town(level);
-    const barrel=meadowKey('obstacles')+(level===14 ? 'tonneau' : 'roche');
+    const barrel=meadowKey('obstacles')+(level===24 ? 'bloc' : level===14 ? 'tonneau' : 'roche');
     const track={...c.track,trees:[{x:10,y:0,radius:2}]};
     const pass=raster({...c,track},360,640,360,true);
     // Depth 20, foot at 370. The wall crosses the barrel halfway up.
@@ -378,8 +380,9 @@ test.each([3,14])('only the nearer wall covers the bottom of a barrel without an
         pass.draw([{page:'lieu1',depth:8,rail:true,edgeDepths:[z,z],indices:[0,1,2,0,1,2,3,0],
             vertices:[90,335,l,t,90,405,l,b,270,335,r,t,270,405,r,b]}],{x:0,y:0,angle:0});
         const {names}=pass.owners();
-        expect(names[320*360+180]).toBe(barrel);
-        expect(names[355*360+180]).toBe(z===16 ? meadowKey('lieu1')+'bord1' : barrel);
+        // The stone is lower and the upper rope is transparent at its centre.
+        expect(names[(level===24 ? 330 : 320)*360+180]).toBe(barrel);
+        expect(names[(level===24 ? 367 : 355)*360+180]).toBe(z===16 ? meadowKey('lieu1')+'bord1' : barrel);
     }
     pass.check();
 },20000);

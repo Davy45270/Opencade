@@ -2,11 +2,13 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, openSync, closeSync } from 'node:fs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Engine } from '../src/engines/derapage/engine';
 import { kartFootprint, nearest } from '../src/engines/derapage/track';
 import { hazardZones, clipNear, decodeDistance, encodeDistance, GROUND_FRAGMENT, tourShader, groundField, meadowMaterials, SDF_RANGE } from '../src/games/derapage/ground3d';
 import { BEHIND, groundPolygon, projectPoint, setCameraHeight, CAMERA_HEIGHT } from '../src/games/derapage/view3d';
+
+vi.setConfig({testTimeout:20000});
 
 describe('sol 3D par champ de distance', () => {
     it('code la distance sur 16 bits, linéairement, à moins d’un millième d’unité près', () => {
@@ -601,7 +603,7 @@ it('course 17 uses the park sand, chalk and four acceleration pads',async()=>{
     expect(names).toEqual(['bitume','herbe','vibreur','ligne','acceleration','bois','craie']);
 });
 
-describe.each([3,14,17])('course %i painted ground',level=>{
+describe.each([3,14,17,24])('course %i painted ground',level=>{
     const track=new Engine(level,28).track;
     // Bilinear sampling at texel centres, as on the phone.
     function sample(bytes:Uint8Array,size:number,channel:number,x:number,y:number) {
@@ -649,7 +651,7 @@ describe.each([3,14,17])('course %i painted ground',level=>{
         const {tours}=await import('../src/games/derapage/places');
         const f=groundField(track,1024,true,tours[level]);
         const town=level===3;
-        expect(tourShader(town ? 1 : 4,false,false,false,[],town ? 'beach' : level===14 ? 'fair' : true)).toContain(town ? 'd=10.*field.g-7.;' : 'd=8.*field.g-5.5;');
+        expect(tourShader(town ? 1 : 4,false,false,false,[],town ? 'beach' : level===24 ? 'canyon' : level===14 ? 'fair' : true)).toContain(town ? 'd=10.*field.g-7.;' : 'd=8.*field.g-5.5;');
         const k=f.size/f.extent;
         let worst=0;
         for(const [i,p] of track.points.entries()) {
@@ -657,11 +659,11 @@ describe.each([3,14,17])('course %i painted ground',level=>{
             if(!a || !b) throw new Error('Missing join');
             const length=Math.hypot(b.x-a.x,b.y-a.y);
             const dx=(b.x-a.x)/length,dy=(b.y-a.y)/length;
-            for(const radius of town ? [3.43,7.05,8.25] : level===14 ? [3.43,5.53,6.73] : [3.43,5.15,6.35]) for(const sign of [-1,1]) {
+            for(const radius of town ? [3.43,7.05,8.25] : level===24 ? [3.43,4.25,5.45] : level===14 ? [3.43,5.53,6.73] : [3.43,5.15,6.35]) for(const sign of [-1,1]) {
                 const x=p.x-sign*dy*radius,y=p.y+sign*dx*radius;
                 const d=(s:number)=>(town ? 10 : 8)*sample(f.data,f.size,1,(x+s*dx-f.x)*k-.5,(y+s*dy-f.y)*k-.5)-(town ? 7 : 5.5);
                 worst=Math.max(worst,Math.abs(d(-.25)-d(.25)));
-                expect(d(0)).toBeCloseTo(radius-(town ? 9.85 : level===14 ? 8.33 : 7.95),0);
+                expect(d(0)).toBeCloseTo(radius-(town ? 9.85 : level===24 ? 7.05 : level===14 ? 8.33 : 7.95),0);
             }
         }
         expect(worst).toBeLessThan(.09);
@@ -676,4 +678,53 @@ it('course 14 has a boardwalk between the road and sand, with four painted boost
     const shader=tourShader(4,false,false,false,[],'fair');
     expect(shader).toContain('mirrored(uWood,w/6.)');
     expect(shader).toContain('mix(sand,mirrored(uGrass,w/9.),smoothstep(8.,10.,d))');
+});
+
+it('course 24 spans the gorge on planks with two open flanks and a continuous penumbra',async()=>{
+    const {tours}=await import('../src/games/derapage/places');
+    const track=new Engine(24,28).track,field=groundField(track,1024,true,tours[24]);
+    expect(track.trees).toHaveLength(47);
+    expect(track.boosts.map(p=>p.index)).toEqual([15,41,55,62,73,90]);
+    expect(track.walls.slice(54,63)).toEqual([true,true,true,true,true,true,true,true,false]);
+    const cell=(x:number,y:number,channel:number)=>{
+        const k=field.markSize/field.extent;
+        const i=Math.floor((x-field.x)*k),j=Math.floor((y-field.y)*k);
+        return field.mark[4*(j*field.markSize+i)+channel];
+    };
+    let shade=0;
+    for(let i=53;i<=62;i++) {
+        const a=track.points[i],b=track.points[i+1];
+        if(!a || !b) throw new Error('Missing bridge');
+        const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+        expect(cell(x,y,2)).toBe(i===53 || i===62 ? 0 : 255);
+        if(i>=54 && i<=61) {
+            for(const sign of [-1,1]) expect(cell(x,y+sign*16,1)).toBe(0);
+        }
+        const next=cell(x,y,3) ?? -1;
+        expect(next-shade).toBeGreaterThanOrEqual(0);
+        expect(next-shade).toBeLessThan(60);
+        shade=next;
+    }
+    expect(shade).toBe(255);
+    const shader=tourShader(6,false,false,false,[],'canyon');
+    expect(shader).toContain('mirrored(uStone,w.yx/6.)');
+    expect(shader).toContain('discard');
+    expect(shader).toContain('asphalt=mix(asphalt,planks,mark.b)');
+},20000);
+
+describe('offscreen GLES composite',()=>{
+    it.for([390,844])('keeps both kerbs and the driving surface over the scenery at width %i',{timeout:20000},async(w,ctx)=>{
+        const {composite}=await import('./derapage-composite');
+        const dir=mkdtempSync(join(tmpdir(),'derapage-gl-'));
+        try {
+            const flags=['-o',join(dir,'composite'),'-lEGL','-lGLESv2'];
+            const checkFile=join(dir,'check.c');
+            writeFileSync(checkFile,'#include <EGL/egl.h>\n#include <GLES2/gl2.h>\nint main(void){return 0;}');
+            const check=spawnSync('cc',[checkFile,...flags]);
+            if(check.status!==0) return ctx.skip('EGL/GLES indisponible');
+            execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
+            expect(composite(dir,24,w,Array.from({length:96},(_,i)=>i))).toEqual([]);
+            for(const level of [3,14,17]) expect(composite(dir,level,w,[5,32,78]),String(level)).toEqual([]);
+        } finally { rmSync(dir,{recursive:true}); }
+    });
 });

@@ -1,25 +1,5 @@
 // One-pixel GLES probe for the production fragment shader, without a window.
-#include <EGL/egl.h>
-#include <GLES2/gl2.h>
-#include <stdio.h>
-#include <stdlib.h>
-
-static GLuint program;
-static void attach(GLenum type, const char *source) {
-    GLuint shader=glCreateShader(type);
-    glShaderSource(shader,1,&source,NULL);
-    glCompileShader(shader);
-    GLint ok;
-    glGetShaderiv(shader,GL_COMPILE_STATUS,&ok);
-    if (!ok) {
-        char log[4096];
-        glGetShaderInfoLog(shader,sizeof log,NULL,log);
-        fprintf(stderr,"%s\n",log);
-        exit(2);
-    }
-    glAttachShader(program,shader);
-}
-#define U(name) glGetUniformLocation(program,#name)
+#include "derapage-egl.h"
 static void pixel(void) {
     unsigned char rgba[4];
     glDrawArrays(GL_TRIANGLES,0,3);
@@ -29,16 +9,8 @@ static void pixel(void) {
 }
 
 int main(void) {
-    EGLDisplay display=eglGetDisplay(EGL_DEFAULT_DISPLAY);
-    EGLint configAttrs[]={EGL_SURFACE_TYPE,EGL_PBUFFER_BIT,EGL_RENDERABLE_TYPE,EGL_OPENGL_ES2_BIT,EGL_RED_SIZE,8,EGL_NONE};
-    EGLint surfaceAttrs[]={EGL_WIDTH,1,EGL_HEIGHT,1,EGL_NONE};
-    EGLint contextAttrs[]={EGL_CONTEXT_CLIENT_VERSION,2,EGL_NONE};
-    EGLConfig config;
-    EGLint count;
-    if (!eglInitialize(display,NULL,NULL) || !eglChooseConfig(display,configAttrs,&config,1,&count) || !count) return 4;
-    EGLSurface surface=eglCreatePbufferSurface(display,config,surfaceAttrs);
-    EGLContext context=eglCreateContext(display,config,EGL_NO_CONTEXT,contextAttrs);
-    if (surface==EGL_NO_SURFACE || context==EGL_NO_CONTEXT || !eglMakeCurrent(display,surface,surface,context)) return 5;
+    int status=start(1,1);
+    if(status) return status;
     char fragment[65536]={0};
     if (!fread(fragment,1,sizeof fragment-1,stdin)) return 6;
     program=glCreateProgram();

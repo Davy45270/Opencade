@@ -1,3 +1,4 @@
+import { canyon } from './canyon';
 import { fair } from './fair';
 import { arches } from './arches';
 import { park } from './park';
@@ -41,7 +42,7 @@ export interface Place {
 export type Lot=[setback:number,shift:number,height:number,yaw:number];
 export interface Tour {
     folder:string;
-    sand?:'park'|'beach'|'fair';
+    sand?:'park'|'beach'|'fair'|'canyon';
     gables?:Record<string,[string,number,number]>;
     decor?:string;
     plans?:Record<string,[number,number,number,number]>;
@@ -136,7 +137,7 @@ function meadow():Tour {
 }
 
 // By circuit name: a tour follows its circuit through the catalogue.
-const factories={'L’Anneau des vents':fair,'La Cour des arches':arches,'Bambou Express':park,'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
+const factories={'La Combe des échos':canyon,'L’Anneau des vents':fair,'La Cour des arches':arches,'Bambou Express':park,'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
 export const tours:Partial<Record<number,Tour>>={};
 for(const [name,create] of Object.entries(factories)) {
     const level=circuits.findIndex(c=>c.name===name);
@@ -192,6 +193,7 @@ type Foot={x:number;y:number;lateral:number;width:number;along:number};
 const layouts=new WeakMap<Track,Map<Site,Foot>>();
 // These groups fit entirely below the bottom row at the near plane.
 export function lowPainting(tour:Tour,[,name,,size]:Site):boolean {
+    if(tour.sand==='canyon') return size<1.3;
     if(tour.sand==='fair') return size<1;
     if(tour.sand) return size<1.8;
     if(name==='poteau' || name==='lampe') return false;

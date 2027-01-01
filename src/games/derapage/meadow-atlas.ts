@@ -44,7 +44,7 @@ export function residentScale(tour:Tour,page:string):number {
     }
     return tour.sand ? .80 : tour.folder==='pres' ? .57 : tour.hazards ? .71 : .56;
 }
-export interface Atlas { /** Share of the painted size really in memory, 1 when absent. */ resident?:number; shadows?:Record<string,string>; frames:Record<string,{frame:FrameRect; top?:number[]; boxes?:[number,number,number,number][]}>; meta:{size:{w:number;h:number}} }
+export interface Atlas { /** Share of the painted size really in memory, 1 when absent. */ resident?:number; shadows?:Record<string,string>; frames:Record<string,{frame:FrameRect; anchor?:number; top?:number[]; boxes?:[number,number,number,number][]}>; meta:{size:{w:number;h:number}} }
 export const meadowKey = (name:string):string => 'derapage-meadow-'+name;
 
 /** Family of drawings of each circuit, by its name: a circuit keeps its scenery wherever it sits in the catalogue. */
@@ -141,7 +141,8 @@ export class MeadowAtlas {
         else if(name==='obstacles') names=resident ? [resident.obstacle,resident.bonus] : tour?.painted ?? ['borne','futs','casiers'];
         else if(place) {
             names=frames(place);
-            if(tour?.passage?.posts) for(const [,name] of place.crossings) if(name!=='porte' && name!=='portes') names.push('pilier'+name,name+'Haut');
+            if(tour?.sand==='canyon') names.push('boutG','boutD','socle'+String(tour.places.indexOf(place)));
+            if(tour?.passage?.posts) for(const [,name] of place.crossings) if(name!=='porte' && name!=='portes' && name!=='portail' && name!=='arrivee') names.push('pilier'+name,name+'Haut');
             for(const name of frames(place)) if(tour?.gables?.[name]) names.push(tour.gables[name][0]);
         }
         else if(tour?.sand && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel craie bois ouvert'.split(' ');
@@ -155,6 +156,7 @@ export class MeadowAtlas {
         else if(name==='variete') names=Object.keys(collections[this.kit].decor);
         else if(name==='arbres') names=[...new Set(paintedTrees[this.kit])];
         else names=(shared[name] ?? poses+(name.endsWith('-rival') ? turned : '')).split(' ');
+        if(name==='piste' && tour?.sand==='canyon') names.push('tablier');
         if(name==='piste' && tour?.flags) names.push(...tour.flags);
         if(name==='piste' && tour?.sand==='beach') names.push('jardin','cieljardin','large','ciellarge');
         const [data,blob]=await Promise.all([
@@ -168,7 +170,7 @@ export class MeadowAtlas {
                 }
                 if(place) for(const key of names) {
                     const frame=required(info.frames[key]);
-                    if(key.startsWith('bord') ? frame.top?.length!==frame.frame.w : !frame.boxes?.length) throw new Error(key);
+                    if((key.startsWith('bord') || key==='boutG' || key==='boutD') ? frame.top?.length!==frame.frame.w : !frame.boxes?.length) throw new Error(key);
                 }
                 if(folder && name==='piste' && !info.shadows) throw new Error(name);
                 if(name==='arbres') info.frames=Object.fromEntries(names.map(id=>[id,required(info.frames[id])]));

@@ -91,7 +91,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
         const high=FOCAL*(HEIGHT-(solid ? height*.77 : height)),low=FOCAL*HEIGHT;
         const plane={z:[] as number[],wall,site};
         const batch:Batch={page,vertices:[],indices:[],depth:3+100/(1+Math.max(2,depth)),plane};
-        if(tour.sand==='beach') {
+        if(tour.sand==='beach' || tour.sand==='canyon') {
             // The nearer end bounds magnification across the clipped wall.
             const z=Math.min(l.z+(r.z-l.z)*first,l.z+(r.z-l.z)*lastU);
             const kept=atlas.resident ?? 1;

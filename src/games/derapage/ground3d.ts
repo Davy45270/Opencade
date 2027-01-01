@@ -1,3 +1,4 @@
+import { canyonMark } from './canyon';
 import { retireTexture } from './retire-texture';
 import { keepMoorings, paintCoast } from './coast';
 import { tourFragment, riverView } from './tour-ground';
@@ -6,7 +7,7 @@ import { yieldToInput, meadowKey, type Palette } from './meadow-atlas';
 import type Phaser from 'phaser';
 import { circuits } from '../../engines/derapage/circuits';
 import { required } from '../../engines/derapage/access';
-import { kartFootprint, type Track, type Vec } from '../../engines/derapage/track';
+import { offRoad, kartFootprint, type Track, type Vec } from '../../engines/derapage/track';
 import { CITY_KERB } from './landscape';
 import { groundOf } from './horizon-sprites';
 import { groundRelief, inTunnel, RELIEF_STRENGTH, TUNNEL_ROAD } from './surface';
@@ -166,6 +167,15 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
             const surface=materials?.[segment];
             mark[index+2]=surface==='stone' ? 128 : surface==='wood' ? 255 : 0;
         }
+        if(tour?.sand==='canyon') {
+            if(segment>=0) {
+                const p=required(t.points[segment]),q=required(t.points[(segment+1)%n]);
+                const x=x0+(k+.5)*extent/markSize-p.x,y=y0+(j+.5)*extent/markSize-p.y;
+                const dx=q.x-p.x,dy=q.y-p.y;
+                canyonMark(segment,dx*y-dy*x,segment+(x*dx+y*dy)/(dx*dx+dy*dy),mark,index);
+            }
+            continue;
+        }
         if(tour?.coast) continue; // Shore and rails occupy green and alpha instead.
         if(painted && segment>=0) {
             if(range>0) mark[index+1]=Math.round(255*(required(t.heights[segment])-low)/range);
@@ -264,6 +274,7 @@ export function meadowMaterials(frame: (name: string) => AtlasCut,tour:boolean|T
     };
     const base={uAsphalt:rect('bitume'),uGrass:rect('herbe'),uStripe:rect('vibreur'),uChecks:rect('ligne'),uBoost:rect('acceleration')};
     if(!tour) return base;
+    if(typeof tour!=='boolean' && tour.sand==='canyon') return {...base,uWood:rect('bois'),uChalk:rect('craie'),uStone:rect('tablier')};
     if(typeof tour!=='boolean' && tour.sand) return {...base,uWood:rect('bois'),uChalk:rect('craie')};
     if(typeof tour!=='boolean' && tour.hazards) return {...base,uChalk:rect('craie'),
         uLava:rect('lave'),uGap:rect('faille'),uRamp:rect('tremplin'),uDeck:rect('detour')};
@@ -631,7 +642,7 @@ export class Ground3d {
             const {lava,jumps,gap}=t.circuit;
             return 'derapage-hazards-'+[lava?.length ?? 0,jumps.length,gap?.length ?? 0,t.boosts.length].join('-');
         }
-        const prefix=tour.sand==='fair' ? 'derapage-fair-' : tour.sand==='beach' ? 'derapage-arches-' : tour.sand ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
+        const prefix=tour.sand==='canyon' ? 'derapage-canyon-' : tour.sand==='fair' ? 'derapage-fair-' : tour.sand==='beach' ? 'derapage-arches-' : tour.sand ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
         return prefix+String(t.boosts.length);
     }
     private track?: Track;
@@ -669,7 +680,7 @@ export class Ground3d {
                 const disk=tour && tour.folder!=='pres' && !tour.sand && !tour.hazards ? scene.textures.get(meadowKey('disque')) : texture;
                 const frames=meadowMaterials(name => (name==='acceleration' ? disk : texture).get(name),tour);
                 const tiles=tour?.hazards;
-                const means=tour?.sand==='fair' ? {bitume:[40,49,73],vibreur:[224,103,103]} : tour?.sand==='beach' ? {bitume:[54,53,71],vibreur:[226,113,77]} : tour?.sand ? {bitume:[91,71,80],vibreur:[229,121,94]} : materials;
+                const means=tour?.sand==='canyon' ? {bitume:[65,54,69],vibreur:[221,113,80]} : tour?.sand==='fair' ? {bitume:[40,49,73],vibreur:[224,103,103]} : tour?.sand==='beach' ? {bitume:[54,53,71],vibreur:[226,113,77]} : tour?.sand ? {bitume:[91,71,80],vibreur:[229,121,94]} : materials;
                 Object.assign(this.uniforms,frames,padUniforms(t,tour ? t.boosts.length : undefined),{
                     ...(tiles ? {...hazardUniforms(t),uRockMean:tiles.rock.map(v=>v/255),uLavaMean:tiles.lava.map(v=>v/255)} : tour && !tour.coast ? {uBridge:bridgeAxis(t,tour)} : {}),
                     uLift:tiles || tour?.sand ? [0,0,0] : contrastLift(materials),uRoadMean:(tiles?.asphalt ?? means.bitume).map(v=>v/255),uStripeMean:(tiles?.stripe ?? means.vibreur).map(v=>v/255),
@@ -759,6 +770,10 @@ export class Ground3d {
         const {a,b}=t.finishLine;
         const margin=t.circuit.theme.urban ? URBAN_MARGIN : this.tour?.border?.margin;
         const kerbEnd=margin!==undefined ? margin+(view.kartHalf ?? 2) : 1.4;
+        // Beyond an open rail, extend the shoulder locally under the kart
+        // through recovery. Distant lips must stay put during the excursion.
+        const ring=this.tour?.sand==='canyon' ? offRoad(t,camera)+(view.kartHalf ?? 2)+2 :
+            style.ring === 'grass' ? 1 : style.ring === 'cliffs' ? 2 : 0;
         Object.assign(this.uniforms, {
             ...(!this.tour ? {
                 ...(field.size<SDF_SIZE ? {uFieldSize:field.size} : {}),
@@ -774,7 +789,7 @@ export class Ground3d {
             uView: [view.left, view.width, view.horizon, view.heightFocal],
             uLens: [view.focal, view.behind, view.zoom, view.skyFade],
             uBox: [field.x, field.y, 1 / field.extent, field.period],
-            uKerbStyle: [style.kerb === 'drawn' ? 0 : style.kerb === 'plain' ? 1 : 2, this.tour?.coast || this.tour?.border?.margin ? kerbEnd : style.kerb === 'drawn' ? KERB.width : CITY_KERB, field.half, style.ring === 'grass' ? 1 : style.ring === 'cliffs' ? 2 : 0],
+            uKerbStyle: [style.kerb === 'drawn' ? 0 : style.kerb === 'plain' ? 1 : 2, this.tour?.coast || this.tour?.border?.margin ? kerbEnd : style.kerb === 'drawn' ? KERB.width : CITY_KERB, field.half, ring],
         });
         this.shader.setPosition(view.left, top).setSize(view.width, 640-top).setDisplaySize(view.width, 640-top).setVisible(true);
     }

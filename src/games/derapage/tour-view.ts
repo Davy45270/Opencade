@@ -1,3 +1,4 @@
+import { canyonSky, canyonSpan, overlap, shelves } from './canyon-view';
 import { calderaHills } from './caldera-hills';
 import { StreetPass } from './street-gl';
 import { projectStreet, type Batch } from './street-view';
@@ -46,7 +47,7 @@ type Sample={x:number;y:number;s:number;u:number;joint:boolean;opening?:boolean;
 type LandingPoint={x:number;y:number;dx:number;dy:number};
 type Strip={
     period:number;side:number;page:string;name:string;columns:Sample[];
-    rise?:number;radius?:number;landing?:LandingPoint[];endCap?:boolean;
+    rise?:number;gate?:boolean;radius?:number;landing?:LandingPoint[];endCap?:boolean;
 };
 const LANDING_WIDTH=8;
 
@@ -149,6 +150,12 @@ export function ribbons(track:Track,tour:Tour,kartHalf=2,portrait=false) {
             }
         }
     }
+    if(tour.sand==='canyon') for(const [i,strip] of strips.entries()) {
+        if(strip.page==='piste') continue;
+        const neighbour=(d:number)=>strips[(i+d+strips.length)%strips.length];
+        if(neighbour(-1)?.page==='piste') strip.name='boutG';
+        else if(neighbour(1)?.page==='piste') strip.name='boutD';
+    }
     // Keep the remaining solid railing on either end of the shortcut.
     if(tour.sand) for(const strip of strips) for(const point of strip.columns) {
         const fork=shortcutAt(track,point);
@@ -159,7 +166,7 @@ export function ribbons(track:Track,tour:Tour,kartHalf=2,portrait=false) {
 // Keep only geometry and normalized texture coordinates, never a texture.
 // Both poses of an animated crowd occupy exactly the same world rectangle.
 function cuts(atlas:Atlas,name:string,small:boolean) {
-    const {frame:f,boxes}=required(atlas.frames[name]),{w,h}=atlas.meta.size;
+    const {frame:f,boxes,anchor=.5}=required(atlas.frames[name]),{w,h}=atlas.meta.size;
     // Keep the outside contour but group neighbouring runs on small props.
     // The alpha channel still cuts out the holes between them.
     const groups:[number,number,number,number][]=[];
@@ -172,7 +179,7 @@ function cuts(atlas:Atlas,name:string,small:boolean) {
         } else groups.push([x,y,r,d]);
     }
     return groups.map(([a,b,c,d])=>({
-        l:a/f.w-.5,r:c/f.w-.5,t:b/f.h-1,b:d/f.h-1,
+        l:a/f.w-anchor,r:c/f.w-anchor,t:b/f.h-1,b:d/f.h-1,
         u:(f.x+.5+a*(f.w-1)/f.w)/w,v:(f.y+.5+b*(f.h-1)/f.h)/h,
         U:(f.x+.5+c*(f.w-1)/f.w)/w,V:(f.y+.5+d*(f.h-1)/f.h)/h,
     }));
@@ -211,8 +218,8 @@ function paintings(track:Track,tour:Tour,place:Place,atlas:Atlas,portrait:boolea
             tour.facades?.includes(name) ? 1.06 : 1);
         const low=boat ? name!=='barge' && world.width<7 : !hills?.has(site) && lowPainting(tour,site);
         // The small volcanic outcrops must pass below the bottom row at depth two.
-        const lowHeight=tour.sand ? (portrait ? 16 : tour.sand==='beach' ? 6.2 : 6.7) : tour.relief?.includes(name) || swaps?.has(site) ? 15.8 : tour.hazards ? 11 : 6;
-        const cap=people ? (tour.canals ? 4 : tour.facades ? 4.8 : 6) :
+        const lowHeight=tour.sand==='canyon' && !portrait ? 6.1 : tour.sand ? (portrait ? 16 : tour.sand==='beach' ? 6.2 : 6.7) : tour.relief?.includes(name) || swaps?.has(site) ? 15.8 : tour.hazards ? 11 : 6;
+        const cap=people ? (tour.sand==='canyon' ? 5.95 : tour.canals ? 4 : tour.facades ? 4.8 : 6) :
             name==='lampe' ? 8 : low && tour.camera ? lowHeight/stretch : Infinity;
         const size=tour.sand && !portrait && !low && tour.landmarks?.includes(name) ? .45 : 1;
         let width=Math.min(size*world.width*(name==='gondole' ? .92 : 1),cap*f.w/f.h);
@@ -220,7 +227,7 @@ function paintings(track:Track,tour:Tour,place:Place,atlas:Atlas,portrait:boolea
         // along every straight section of the centre line.
         // The town crowds use the same per-frame uniform cap as the
         // stalls. A remote hairpin must not shrink them for the whole lap.
-        const pixels=tour.sand==='fair' || tour.sand==='beach' || (tour.sand && !people) ? Infinity : people ? 89*f.w/f.h : tour.landmarks?.includes(name) ? Infinity : 2*(f.w-1)/stretch;
+        const pixels=tour.sand==='canyon' || tour.sand==='fair' || tour.sand==='beach' || (tour.sand && !people) ? Infinity : people ? 89*f.w/f.h : tour.landmarks?.includes(name) ? Infinity : 2*(f.w-1)/stretch;
         if(Number.isFinite(pixels)) for(const [j,a] of track.points.entries()) {
             const b=required(track.points[(j+1)%track.points.length]);
             const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
@@ -454,7 +461,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
                 (b.edgeDepths ??= []).push(HEIGHT*FOCAL/(a.y-HORIZON),HEIGHT*FOCAL/(c.y-HORIZON));
             }
         }
-        if(!tour.courtyards) return {quad,cut,edge,f};
+        if(!tour.courtyards && !canyon) return {quad,cut,edge,f};
         // A whole repeat may cross several segments of a bend. Allocate
         // enough texels to the steepest end of each perspective interval,
         // then fit an integer number of repeats between the two joints.
@@ -548,32 +555,59 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
         }
         return {quad,cut,edge:repeatEdge,finish,f};
     }
-    const sky=batch('piste',1.5);
+    // The canyon fills the frame behind the ground shader (depth .5).
+    const sky=batch('piste',tour.sand==='canyon' ? .1 : 1.5);
     const portrait=width<640;
+    const canyon=tour.sand==='canyon';
     const shore=tour.sand==='beach',fair=tour.sand==='fair';
     const background=shore && along>=station(track,39) && along<station(track,94) ?
         along<station(track,56) ? 'jardin' : 'large' : '';
-    const skyPaint=painter(sky,portrait ? 'ciel'+background : (background || 'panorama'));
+    const skyName=portrait ? 'ciel'+background : (background || 'panorama');
+    const skyPaint=painter(sky,skyName);
     // On the largest phones the panorama stops at twice its own pixels.
+    const gorge=canyon ? canyonSky(width,zoom) : undefined;
     const viewSpan=fair ? portrait ? 910 : 980 : Math.max(width,portrait ? 296 : 1200);
-    const span=Math.min(2*(skyPaint.f.w-1)/zoom,viewSpan);
+    const span=gorge?.span ?? Math.min(2*(skyPaint.f.w-1)/zoom,viewSpan);
     // Two widths per turn against the steering. The pier wraps directly so
     // the wheel never meets its reflection. Other skies meet at mirrored edges.
     const turn=(camera.angle/(2*Math.PI)%1+1)%1;
-    const start=180-span/2-(turn*2+(fair ? .19 : 0))*span;
-    const bottom=HORIZON+PANORAMA_OVERLAP;
+    // The high mesas drift slowly with the kart. The closer shelves
+    // use full world projection and overtake them along the straight.
+    const phase=canyon ? .00034*camera.x-.00026*camera.y : fair ? .19 : 0;
+    const start=180-span/2-(turn*2+phase)*span;
+    const bottom=gorge?.bottom ?? HORIZON+PANORAMA_OVERLAP;
     // Keep the proportions of the painting: a wide view crops the top of its sky.
     const waterline=fair && !portrait ? .805 : 1;
-    const tall=span*skyPaint.f.h/skyPaint.f.w,high=Math.min(bottom,tall*waterline);
+    const tall=gorge?.tall ?? span*skyPaint.f.h/skyPaint.f.w,high=Math.min(bottom,tall*waterline);
     const cropped=waterline-high/tall,gap=bottom-high;
-    const copies=fair ? Math.ceil(width/(2*span))+1 : 1;
+    const copies=fair || canyon ? Math.ceil(width/(2*span))+1 : 1;
+    // Cross-fade just the joining cliffs, never reverse the river or clouds.
+    const joins:ReturnType<typeof painter>[]=[];
     for(let i=-copies;i<=3+copies;i++) {
         const x=start+span*i;
         if(x>180+width/2 || x+span<180-width/2) continue;
+        if(gorge) {
+            const panel=(paint:ReturnType<typeof painter>,l:number,r:number,u:number,v:number)=>{
+                paint.quad({x:l,y:bottom,h:high},{x:r,y:bottom,h:high},u,v,0,1,cropped,1);
+                if(bottom<640) paint.quad({x:l,y:640,h:640-bottom},{x:r,y:640,h:640-bottom},u,v,0,1,1,1-(640-bottom)/tall);
+            };
+            panel(skyPaint,x,x+span,0,1-overlap);
+            const seam=span*overlap/(1-overlap);
+            if(x+seam<left) continue;
+            const steps=24;
+            for(let j=0;j<steps;j++) {
+                if(!joins[j]) {
+                    const layer=batch('piste',.11);
+                    layer.alpha=1-(j+.5)/steps;
+                    joins[j]=painter(layer,skyName);
+                }
+                panel(required(joins[j]),x+seam*j/steps,x+seam*(j+1)/steps,
+                    1-overlap+overlap*j/steps,1-overlap+overlap*(j+1)/steps);
+            }
+            continue;
+        }
         const u=!fair && i%2 ? 1 : 0,v=1-u;
         skyPaint.quad({x,y:bottom,h:high},{x:x+span,y:bottom,h:high},u,v,0,1,cropped,waterline);
-        // The few units left above mirror the top of the clouds.
-        // At high pixel density reflect only clear sky above the wheel.
         const band=fair ? .07*tall : gap;
         for(let y=gap,j=0;y>.01;y-=band,j++) {
             const h=Math.min(band,y),base=j%2 ? band/tall : 0;
@@ -600,6 +634,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             if(outer) {
                 const fence={...courtyards,border:{...required(tour.border),open:undefined},places:tour.places.map(place=>({...place,pitch:outer.pitch}))};
                 for(const wall of ribbons(track,fence,outer.setback,portrait)) {
+                    wall.gate=true;
                     wall.rise=portrait ? 11 : 5.15;
                     strips.push(wall);
                 }
@@ -659,6 +694,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
     }
     const {strips}=geometry;
     if(sheets.size<2) return batches;
+    if(canyon) batches.push(...shelves(track,tour,sheets,camera,width,zoom));
     const crowds=new Map<Batch,ScreenBounds>();
     const cover=facadeCover(left,width);
     const layers:{depth:number;draw:()=>void}[]=[];
@@ -674,10 +710,13 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             // Beside the kart a painting stops growing at twice its own pixels in
             // memory on this very screen, whatever line the driver takes.
             const ratio=atlas.resident ?? 1,{w:sw,h:sh}=atlas.meta.size;
-            const pixels=2*(fair ? Math.min(Math.floor(sw*ratio)/sw,Math.floor(sh*ratio)/sh) : ratio)/zoom;
+            const pixels=2*(fair || canyon ? Math.min(Math.floor(sw*ratio)/sw,Math.floor(sh*ratio)/sh) : ratio)/zoom;
             const close=Math.min(1,pixels*(item.f.w-1)/(item.width*p.scale),pixels*(item.f.h-1)/(item.height*p.scale));
             const w=item.width*p.scale*close;
-            if(p.x+w/2<left || p.x-w/2>right) continue;
+            // Offset feet can leave more than half of a silhouette in view.
+            // Its individual runs below know the exact anchor of this pose.
+            const reach=canyon ? w : w/2;
+            if(p.x+reach<left || p.x-reach>right) continue;
             const h=item.height*p.scale*close,y=p.y-item.lift*p.scale;
             if(y-h>640 || y<0) continue;
             const layer=batch(page,3+100/(1+p.depth));
@@ -755,6 +794,10 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             b.arch=true;
             if(alpha<1) b.alpha=alpha;
             if(belowMap && center.depth<21) b.alpha=passage?.posts ? alpha*Math.min(1,(center.depth-16)/1.5) : alpha*(center.depth-16)/5;
+            if(canyon) {
+                canyonSpan(track,camera,index,name,atlas,b,left,right,reserve,zoom);
+                continue;
+            }
             if(tour.sand && passage?.posts) {
                 // Use the full painting. The separate little lintels have
                 // too few texels even several segments before the crossing.
@@ -940,11 +983,21 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
         }
         const distance=Math.hypot(dx,dy);
         if(distance>=100) continue;
+        // Retract the outer fence in complete panels as the kart leaves the
+        // promenade. Include both ends even on a long bend.
+        let lift=1;
+        if(strip.gate) {
+            let closest=Infinity;
+            for(const p of strip.columns) closest=Math.min(closest,Math.hypot(p.x-camera.x,p.y-camera.y));
+            lift=Math.min(1,(closest-9)/10);
+            if(lift<=0) continue;
+        }
         const centre=projectPoint(mid,camera);
         const b=batch(page,3+100/(1+(centre?.depth ?? 3)));
         if(distance>80) b.alpha=(100-distance)/20;
+        if(lift<1) b.alpha=lift;
         const paint=painter(b,strip.name);
-        const borderHeight=strip.rise ?? (tour.courtyards ? strip.period*paint.f.h/paint.f.w : height);
+        const borderHeight=canyon ? height/scale : strip.gate ? required(strip.rise)*lift : strip.rise ?? (tour.courtyards ? strip.period*paint.f.h/paint.f.w : height);
         const slab=strip.name===tour.border?.open;
         if(strip.landing && distance<50) {
             // Ground is behind every upright cutout. Its four vertex
@@ -975,7 +1028,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
                 last=undefined;
                 continue;
             }
-            const col=p ? {x:p.x,y:p.y,h:slab ? (fair ? .45 : tour.sand ? 3.8 : 8.5)*p.scale : (open ? .34+.09*Math.sin(point.s*1.7) : point.rise ?? borderHeight)*p.scale} : undefined;
+            const col=p ? {x:p.x,y:p.y,h:slab ? (fair || canyon ? .45 : tour.sand ? 3.8 : 8.5)*p.scale : (open ? .34+.09*Math.sin(point.s*1.7) : point.rise ?? borderHeight)*p.scale} : undefined;
             // Merge short, nearly affine spans in the distance. Never
             // skip a bend, tile boundary or the end of the visible strip.
             if(last && col && !point.joint && Math.abs(col.y-last.y)<1.2 &&
@@ -1063,7 +1116,7 @@ export class TourView {
     settle(image:Phaser.GameObjects.Image,page:string,z:number):void {
         // The barrels share the depth buffer with the town walls even
         // when there is no crossing between the camera and the barrel.
-        if(z<=this.arch && !(this.tour?.courtyards && page==='obstacles')) return;
+        if(z<=this.arch && !((this.tour?.courtyards || this.tour?.sand==='canyon') && page==='obstacles')) return;
         const depth=3+100/(1+z);
         if(!this.street || !this.planted) { image.setDepth(depth); return; }
         const {u0,v0,u1,v1}=image.frame;

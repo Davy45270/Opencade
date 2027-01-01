@@ -1,3 +1,4 @@
+import { canyonAir } from './canyon-view';
 import { pendingTextures } from './retire-texture';
 import { driverPage, meadowKey } from './meadow-atlas';
 import { Meadow, MEADOW_HEIGHT, playerScale } from './meadow';
@@ -1332,7 +1333,7 @@ export class DerapageScene extends Phaser.Scene {
             const dusty=(Boolean(meadow) || !reduced) && !t.circuit.theme.urban && !p.jumpMs && offRoad(t,p,edge)>0 && Math.hypot(p.vx,p.vy)>2;
             const tour=meadow?.tour;
             if(tour) tourCamera(width,tour.camera);
-            else setCameraHeight(MEADOW_HEIGHT);
+            if(tour?.sand==='canyon') canyonAir(layer(.12),left,width,this.zoom);
             const kartHalf=meadow && tour ? meadow.kartHalf(playerScale(this.canvasWidth,this.canvasHeight,this.dpr,meadow.driverHeight)) : 2;
             this.groundDrawn = this.drawGround(t, camera, left, width,kartHalf);
             if(meadow && tour) {
@@ -1433,7 +1434,7 @@ export class DerapageScene extends Phaser.Scene {
                 const height = treeHeight(tree) * a.scale;
                 this.drawnTree(treePanel(essence, height*this.zoom), a.x, a.y, treeShown(height,this.zoom), 0, depth, false);
                 return true;
-            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette,Boolean(tour),Boolean(tour?.hazards),tour?.sand==='park',tour?.sand==='fair');
+            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette,Boolean(tour),Boolean(tour?.hazards),tour?.sand==='park',tour?.sand==='fair' || tour?.sand==='canyon');
             if(meadow && this.groundDrawn) for(const pad of t.boosts) {
                 const q=projectPoint(pad,camera);
                 if(q && pad===t.boosts[0]) this.rampCenter={x:q.x,y:q.y};
