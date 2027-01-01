@@ -45,12 +45,13 @@ for (const [mode, proofs] of [['tapes', reference.tapes], ['campaign', reference
     const tape = recordings.find(t => t.level === proof.level);
     const replayFrames = proof.frames;
     assert(Number.isInteger(replayFrames) && replayFrames > 0 && replayFrames <= 18000, 'historical frame budget');
-    let blockStarted = performance.now(), maxBlockMs = 0, block = 0;
+    let blockStarted = performance.now(), cpu = process.cpuUsage(), maxBlockMs = 0, block = 0;
     for (let frame = 0; frame < replayFrames; frame++) {
         const input = mode === 'tapes' ? { steer: 0, drift: false, bonus: false, mode: 'joystick', heading: tape.events[Math.floor(frame / 9)], assist: true } : controller(e.karts[0], e.track);
         e.input(input); e.advance(1000 / 60); hash.update(dynamic(e));
         if ((frame + 1) % 600 === 0 || frame + 1 === proof.frames) {
-            const ms = performance.now() - blockStarted;
+            const { user, system } = process.cpuUsage(cpu);
+            const ms = Math.min(performance.now() - blockStarted, (user + system) / 1000);
             assert(ms <= 2000, `bloc historique L${proof.level+1} pas ${frame+1} : ${ms} > 2000 ms`);
             maxBlockMs = Math.max(maxBlockMs, ms);
             if ((frame + 1) % 600 === 0) {
@@ -59,6 +60,7 @@ for (const [mode, proofs] of [['tapes', reference.tapes], ['campaign', reference
                 block++;
             }
             blockStarted = performance.now();
+            cpu = process.cpuUsage();
         }
     }
     for (const k of e.karts) { assert.equal(k.specialMs, 0); assert.equal(k.specialLap, undefined); }

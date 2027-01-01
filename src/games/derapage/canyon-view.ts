@@ -20,7 +20,7 @@ function axis(track:Track,index:number) {
 // Project each occupied rectangle on the same transverse plane. The two
 // posts and the hanging rope share a fade, even on an oblique approach.
 export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
-    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false) {
+    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false) {
     const point=axis(track,index);
     const a=point(0),b=point(1);
     const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
@@ -76,8 +76,8 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         // Keep the posts fixed clear of both shoulders. Extend only the
         // checked bunting and the straight wood below the two brackets.
         const {frame:f}=required(atlas.frames[name]);
-        const span=lavender ? 38.8 : 37.6,period=lavender ? 62 : 150,repeats=lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
-        const beam=lavender ? 88 : 106,shaft=14,sections=lavender ? 14 : 18,extension=sections*shaft;
+        const span=museum ? 38.15 : lavender ? 38.8 : 37.6,period=museum ? 56 : lavender ? 62 : 150,repeats=museum ? 16 : lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
+        const beam=lavender ? 88 : 106,shaft=14,sections=museum ? 20 : lavender ? 14 : 18,extension=sections*shaft;
         const l=column(-span/2),r=column(span/2);
         if(!l || !r || l.x>=r.x) { batch.indices.length=0; return; }
         const high=(f.h+extension)*unit;

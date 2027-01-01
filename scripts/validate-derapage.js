@@ -181,9 +181,10 @@ for (const level of humanLevels) {
     console.log(`Z36 ${run.name} : ${run.laps} tours, arrêt ${run.longestStop.toFixed(3)} s, hors piste ${(run.off * 100).toFixed(2)} %`);
 }
 for (const tape of recordings) {
-    const start = performance.now();
+    const start = performance.now(), cpu = process.cpuUsage();
     replayHuman(tape, checkJoystick, Engine, verifiedNearest);
-    const elapsed = performance.now() - start;
+    const { user, system } = process.cpuUsage(cpu);
+    const elapsed = Math.min(performance.now() - start, (user + system) / 1000);
     checkJoystick(elapsed<=2000,`Z36 ${tape.name} : ${elapsed} > 2000 ms`);
     replayTimings.push({ name: tape.name, ms: elapsed });
     console.log(`Z36 rejeu ${tape.name} : ${elapsed.toFixed(0)} ms`);

@@ -2276,7 +2276,7 @@ test('a suspended renderer frees the batch once without retiring the next course
     expect(pool.live.size).toBe(0);
 });
 
-test.each([0,2,3,8,14,17,21,23,24,26,27,28,29])('resident lap %i fits with the ground and all textures awaiting postrender',async level=>{
+test.each([0,1,2,3,8,14,17,21,23,24,26,27,28,29])('resident lap %i fits with the ground and all textures awaiting postrender',async level=>{
     const pool=await deferredTextures(level);
     const art=pool.course(level);
     await art.load(0);
@@ -2292,7 +2292,7 @@ test.each([0,2,3,8,14,17,21,23,24,26,27,28,29])('resident lap %i fits with the g
     console.log({level,peak:pool.peak()});
     expect(pool.uploads()).toBe(2);
     const bytes=pool.peak()+2*StreetPass.bufferBytes;
-    if(level===8 || level===27 || level===21 || level===29) expect(bytes).toBeLessThan(73_000_000);
+    if(level===1 || level===8 || level===27 || level===21 || level===29) expect(bytes).toBeLessThan(73_000_000);
     else expect(bytes).toBeLessThanOrEqual(74_000_000);
     art.destroy();
     pool.ground.destroy();
@@ -2371,7 +2371,7 @@ test.each(['replay','place','course'])('peak with deferred postrender on %s',asy
     expect(pool.live.size).toBe(0);
 },20000);
 
-describe.each([0,2,3,8,14,17,21,23,24,26,27,28,29])('streamed course at index %i',level=>{
+describe.each([0,1,2,3,8,14,17,21,23,24,26,27,28,29])('streamed course at index %i',level=>{
     const tour=required(tours[level]),second=required(tour.places[1]).start;
     const resident=['piste',...tour.places.map(p=>p.page)].sort();
     test('one lap keeps every place, including the wrap, within the texture budget',async()=>{
@@ -2588,7 +2588,7 @@ describe.each([0,2,3,8,14,17,21,23,24,26,27,28,29])('streamed course at index %i
     });
 });
 
-test.each([0,2,3,8,14,17,21,23,24,26,27,28,29])('obstacles retain their exact page and frame across boundaries on course %i',async level=>{
+test.each([0,1,2,3,8,14,17,21,23,24,26,27,28,29])('obstacles retain their exact page and frame across boundaries on course %i',async level=>{
     const {art}=loader('',level);
     await art.load(0);
     const image={setFlipX(){return this;},setTint(){return this;}};
@@ -2607,7 +2607,7 @@ test.each([0,2,3,8,14,17,21,23,24,26,27,28,29])('obstacles retain their exact pa
                 const index=nearest(track,item).index;
                 if(places.filter(p=>p.start<=index).pop()!==place) continue;
                 const style=required(item.obstacle);
-                const frame=level===8 ? 'soucheFleurie' : level===27 ? 'soucheAlpine' : level===21 ? 'buisObstacle' : level===29 ? 'gresRouge' : level===24 ? 'bloc' : level===14 ? 'tonneau' : level===23 ? 'pot' : level===17 ? 'souche' : level===26 || level===3 ? 'roche' : place.obstacle ?? style.frame;
+                const frame=level===1 ? 'borneOr' : level===8 ? 'soucheFleurie' : level===27 ? 'soucheAlpine' : level===21 ? 'buisObstacle' : level===29 ? 'gresRouge' : level===24 ? 'bloc' : level===14 ? 'tonneau' : level===23 ? 'pot' : level===17 ? 'souche' : level===26 || level===3 ? 'roche' : place.obstacle ?? style.frame;
                 const name=art.obstacle(item,point,162);
                 const [actual,...args]=required(sprite.mock.calls.at(-1));
                 expect([actual,args[0],name]).toEqual(['obstacles',frame,frame]);
@@ -2625,7 +2625,7 @@ test.each([0,2,3,8,14,17,21,23,24,26,27,28,29])('obstacles retain their exact pa
 });
 
 // Bounds of the lowest tenth at alpha >= 90, measured on the shipped frames.
-test.each([28,0,2,3,8,14,17,21,23,24,26,27,29])('painted feet are centred and match collision diameters on course %i',async level=>{
+test.each([28,0,1,2,3,8,14,17,21,23,24,26,27,29])('painted feet are centred and match collision diameters on course %i',async level=>{
     const {art}=loader('',level);
     await art.load(0);
     const image={setFlipX(){return this;},setTint(){return this;}};
@@ -2759,7 +2759,7 @@ test('a late place response cannot repaint a closed scene or replace the new cou
 
 // Compare both endpoints even when the renderer has nothing to submit.
 // A change of atlas membership must not hide an object from the oracle.
-test.each([0,2,3,8,14,17,21,23,24,26,27,28,29])('roadside transitions every 0.4 units across seven lanes on course %i',async level=>{
+test.each([0,1,2,3,8,14,17,21,23,24,26,27,28,29])('roadside transitions every 0.4 units across seven lanes on course %i',async level=>{
     const {groundField}=await import('../src/games/derapage/ground3d');
     const {billboards}=await import('../src/games/derapage/tour-view');
     const {halfWidth,offset}=await import('../src/games/derapage/places');

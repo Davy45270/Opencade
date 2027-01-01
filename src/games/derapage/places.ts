@@ -1,3 +1,4 @@
+import { museum } from './museum';
 import { lavender } from './lavender';
 import { alpine } from './alpine';
 import { rain } from './rain';
@@ -47,7 +48,7 @@ export interface Place {
 export type Lot=[setback:number,shift:number,height:number,yaw:number];
 export interface Tour {
     folder:string;
-    sand?:'park'|'beach'|'fair'|'canyon'|'gorges'|'rain'|'alpine'|'lavender';
+    sand?:'park'|'beach'|'fair'|'canyon'|'gorges'|'rain'|'alpine'|'lavender'|'museum';
     gables?:Record<string,[string,number,number]>;
     decor?:string;
     plans?:Record<string,[number,number,number,number]>;
@@ -142,7 +143,7 @@ function meadow():Tour {
 }
 
 // By circuit name: a tour follows its circuit through the catalogue.
-const factories={'Les Trois replis':lavender,'Les Sept lacets':alpine,'La Terrasse des quais':rain,'Le Petit guidon':gorges,'La Combe des échos':canyon,'L’Anneau des vents':fair,'La Cour des arches':arches,'Bambou Express':park,'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
+const factories={'Autour des Invalides':museum,'Les Trois replis':lavender,'Les Sept lacets':alpine,'La Terrasse des quais':rain,'Le Petit guidon':gorges,'La Combe des échos':canyon,'L’Anneau des vents':fair,'La Cour des arches':arches,'Bambou Express':park,'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
 export const tours:Partial<Record<number,Tour>>={};
 for(const [name,create] of Object.entries(factories)) {
     const level=circuits.findIndex(c=>c.name===name);
@@ -198,7 +199,7 @@ type Foot={x:number;y:number;lateral:number;width:number;along:number};
 const layouts=new WeakMap<Track,Map<Site,Foot>>();
 // These groups fit entirely below the bottom row at the near plane.
 export function lowPainting(tour:Tour,[,name,,size]:Site):boolean {
-    if((tour.sand==='lavender' || tour.sand==='alpine') || tour.sand==='rain' || tour.sand==='canyon' || tour.sand==='gorges') return size<1.3;
+    if((tour.sand==='museum' || tour.sand==='lavender' || tour.sand==='alpine') || tour.sand==='rain' || tour.sand==='canyon' || tour.sand==='gorges') return size<1.3;
     if(tour.sand==='fair') return size<1;
     if(tour.sand) return size<1.8;
     if(name==='poteau' || name==='lampe') return false;
@@ -279,7 +280,7 @@ export function castShadows(t:Track,tour:Tour,masks:Record<string,string>,field:
         const half=halfWidth(t,index),p=offset(t,s,lateral*half),q=offset(t,s,lateral*half+1);
         const dx=q.x-p.x,dy=q.y-p.y;
         const x=(p.x-field.x)*n/extent,y=(p.y-field.y)*n/extent;
-        const w=width*half*n/extent,h=(tour.sand==='lavender' ? Math.min(3,height*2) : height*5)*n/extent,r=w/2+2*h;
+        const w=width*half*n/extent,h=(tour.sand==='museum' || tour.sand==='lavender' ? Math.min(3,height*2) : height*5)*n/extent,r=w/2+2*h;
         for(let j=Math.max(0,Math.floor(y-r));j<=Math.min(n-1,y+r);j++) {
             for(let i=Math.max(0,Math.floor(x-r));i<=Math.min(n-1,x+r);i++) {
                 const a=i+.5-x,b=j+.5-y;
@@ -290,7 +291,9 @@ export function castShadows(t:Track,tour:Tour,masks:Record<string,string>,field:
                 const k=4*(j*n+i);
                 // In the alpine riverbed red and alpha encode flow, not shade.
                 if(tour.sand==='alpine' && mark[k+1]) continue;
-                if(tour.sand==='lavender') {
+                // Preserve the basin outline underneath the fish.
+                if(tour.sand==='museum' && mark[k+1] && required(mark[k])<128) continue;
+                if(tour.sand==='museum' || tour.sand==='lavender') {
                     if(opacity) mark[k]=Math.max(required(mark[k]),128+opacity*8);
                 } else mark[k]=Math.max(required(mark[k]),opacity*17);
             }

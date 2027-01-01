@@ -46,16 +46,16 @@ async function nearRamp(page: Page): Promise<string[]> {
 }
 // Circuit index -> the prop drawn by David: the city (barrier), the quays (barrier and crate), the technical cup (sign),
 // the tight bends (tyre walls, Z48).
-const cases: [number, string, string][] = [[1, 'ville', 'barriere'], [21, 'quais', 'caisse'], [9, 'technique', 'panneau'], [4, 'pneus', 'pneus']];
+const cases: [number, string, string][] = [[4, 'ville', 'barriere'], [21, 'quais', 'caisse'], [9, 'technique', 'panneau'], [4, 'pneus', 'pneus']];
 test('Z47-Z48 décors dessinés par David : barrière, caisse, panneaux, murs de pneus et rampes d\'accélération, dans les deux vues', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop-chromium');
     await preferTop(page);
     await page.goto('/?test=1#/derapage');
     await page.waitForFunction(() => Boolean(window.__DERAPAGE_TEST__));
     await page.locator('#resume').click();
-    expect((await nearProp(page, 1, 'barriere')).some(k=>k.startsWith('barriere'))).toBe(true);
     for (const [level, name, prefix] of cases) {
         const keys = await nearProp(page, level, prefix);
+        if (prefix === 'barriere') expect(keys).toContain('barriere_dessus');
         expect(keys.some(k => k.startsWith(prefix))).toBe(true);
         expect(keys.every(k => /_dessus(_g)?$/.test(k))).toBe(true);
         await shot(page, `${name}-dessus`, 40, 250, 280, 280);
@@ -73,7 +73,7 @@ test('Z47-Z48 décors dessinés par David : barrière, caisse, panneaux, murs de
     // The painted circuits have individual landmarks and themed spectators.
     const town=['maison','kiosque','reverbere','horloge','chats','phoques'];
     for (const [level, name, prefix, kit] of [
-        [1,'ville','ancre',town],
+        [1,'musee','borneOr',['gauche','droite']],
         [8,'lavandes','gauche',['droite','soucheFleurie']],
         [27,'alpin','gauche',['droite','soucheAlpine']],
         [9,'technique','gauche',['pompe','charrette','meule','cloture','cochons','bleuets','epis','veaux','coq','epouvantail']],
@@ -81,7 +81,7 @@ test('Z47-Z48 décors dessinés par David : barrière, caisse, panneaux, murs de
     ] as const) {
         const keys = await nearProp(page, level, prefix);
         expect(keys).toContain(prefix);
-        const allowed=new Set(name==='alpin' || name==='lavandes' ? [prefix,...kit] : ['foin','buisson','gauche','droite','rocher','stones',prefix,...kit]);
+        const allowed=new Set(name==='musee' || name==='alpin' || name==='lavandes' ? [prefix,...kit] : ['foin','buisson','gauche','droite','rocher','stones',prefix,...kit]);
         expect(keys.every(k=>allowed.has(k))).toBe(true);
         await shot(page, `${name}-3d`, 0, 140, 360, 360);
     }

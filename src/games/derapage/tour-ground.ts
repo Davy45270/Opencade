@@ -1,3 +1,4 @@
+import { museumFragment } from './museum-ground';
 import { lavenderFragment } from './lavender-ground';
 import type { Tour } from './places';
 import type { Track, Vec } from '../../engines/derapage/track';
@@ -216,10 +217,11 @@ float cover(float edge,float d,float aa) { return clamp((edge-d)/aa+.5,0.,1.); }
 vec3 atlas(vec4 rect,vec2 p) {
     return texture2D(uRoad,rect.xy+fract(p)*rect.zw).rgb;
 }
-${lavender || alpine ? '' : `vec3 mirrored(vec4 rect,vec2 p) {
+${park==='museum' || lavender || alpine ? '' : `vec3 mirrored(vec4 rect,vec2 p) {
     return texture2D(uRoad,rect.xy+abs(2.*fract(.5*p)-1.)*rect.zw).rgb;
 }
 `}${pads.map(name=>'uniform vec4 '+name+';').join('\n')}`;
+    if(park==='museum') return header+museumFragment(projectedField,range);
     if(lavender) return header+lavenderFragment(projectedField,range);
     if(alpine) return header+`
 uniform vec3 uDrift;

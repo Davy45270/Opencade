@@ -406,7 +406,7 @@ export function meadowScenery(t:Track):readonly Scenery[] {
         (c.gates.length && i>=6 && i<=50) || (level===16 && Math.abs(i-summit)<=3) || (c.gap && i>=44 && i<=54) ||
         (c.shortcut && i>=c.shortcut.from-2 && i<=c.shortcut.to+2) ||
         [...c.jumps,...c.berms,...c.leaves ?? [],...c.lava ?? []].some(j=>Math.abs(i-j)<=2);
-    const wideSigns=c.name==='Les Trois replis' || c.name==='Les Sept lacets' || c.name==='La Terrasse des quais' || c.theme.kart==='bamboo' || c.name==='La Combe des échos' || c.name==='Le Petit guidon';
+    const wideSigns=c.name==='Autour des Invalides' || c.name==='Les Trois replis' || c.name==='Les Sept lacets' || c.name==='La Terrasse des quais' || c.theme.kart==='bamboo' || c.name==='La Combe des échos' || c.name==='Le Petit guidon';
     const signMargin=wideSigns || c.theme.kart==='volcano' ? 8 : ['La Cour des arches','L’Anneau des vents'].includes(c.name) ? 7.3 :
         ['La Descente en ruban','Les Balcons de pierre','Les Docks clairs'].includes(c.name) ? 6 : 1;
     const turns=bends(t);
@@ -414,11 +414,14 @@ export function meadowScenery(t:Track):readonly Scenery[] {
         // On linked bends a sign upstream can be behind the approaching
         // driver. Keep the arrow in the narrow view for several positions.
         let best:Scenery|undefined,score=-1;
+        // The left bend at the museum opens onto the fountains. Put its
+        // chevron farther around the bend so it clears the action buttons at the jets.
+        const basin=c.name==='Autour des Invalides' && !bend.right;
         // A sign set far back can leave the frame on a tight approach: then move it closer to the road.
-        for(const margin of [signMargin,6,5,4,3,2,1].filter(m=>m<=signMargin)) {
+        for(const margin of basin ? [1.7] : [signMargin,6,5,4,3,2,1].filter(m=>m<=signMargin)) {
             if(score>=2) break;
-            for(const lead of [14,11,8,5,2,-1,-4,-7,-10,-13,-16,-19,-22,-25,17,20,23,26,-28,-31,-34,-37,-40,-46,-52]) {
-                const sign=beside(t,bend.along-lead,bend.right ? -1 : 1,'sign',3.5,!bend.right,margin);
+            for(const lead of basin ? [-20,-19,-18,-17] : [14,11,8,5,2,-1,-4,-7,-10,-13,-16,-19,-22,-25,17,20,23,26,-28,-31,-34,-37,-40,-46,-52]) {
+                const sign=beside(t,bend.along-lead,bend.right ? -1 : 1,'sign',basin ? 2.25 : 3.5,!bend.right,margin);
                 if(!room(sign) || (wideSigns && roadClearance(t,sign)<sign.radius+margin+.3)) continue;
                 // The arrow always tells the next move: never where the road still turns the other way,
                 // nor, past the start of its bend, where that bend is over (12 degrees over 20 units, as in bends()).
