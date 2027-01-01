@@ -20,7 +20,7 @@ function axis(track:Track,index:number) {
 // Project each occupied rectangle on the same transverse plane. The two
 // posts and the hanging rope share a fade, even on an oblique approach.
 export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
-    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false) {
+    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false) {
     const point=axis(track,index);
     const a=point(0),b=point(1);
     const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
@@ -69,12 +69,15 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
     const portrait=right-left<640;
     // The full festoon has almost three times the resolution of the
     // separate lintel. Its transparent centre is removed by the atlas cuts.
-    if(alpine && name==='arrivee') {
+    if(lavender && name!=='arrivee') {
+        for(const d of [-20,20]) panel('pilier'+name,d,0,8.2,true);
+        for(const x of [-16,-8,0,8,16]) panel(name+'Haut',x,7.6,8,false);
+    } else if(alpine && name==='arrivee') {
         // Keep the posts fixed clear of both shoulders. Extend only the
         // checked bunting and the straight wood below the two brackets.
         const {frame:f}=required(atlas.frames[name]);
-        const span=37.6,period=150,repeats=5,extra=repeats*period,full=f.w+extra,unit=span/full;
-        const beam=106,shaft=14,sections=18,extension=sections*shaft;
+        const span=lavender ? 38.8 : 37.6,period=lavender ? 62 : 150,repeats=lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
+        const beam=lavender ? 88 : 106,shaft=14,sections=lavender ? 14 : 18,extension=sections*shaft;
         const l=column(-span/2),r=column(span/2);
         if(!l || !r || l.x>=r.x) { batch.indices.length=0; return; }
         const high=(f.h+extension)*unit;
@@ -95,7 +98,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         if(fade>0) {
             const mid=(f.w-period)/2;
             piece(0,mid,0,beam,0,0);
-            for(let j=0;j<=repeats;j++) piece(mid,mid+period,0,82,j*period,0);
+            for(let j=0;j<=repeats;j++) piece(mid,mid+period,0,lavender ? 88 : 82,j*period,0);
             piece(mid+period,f.w,0,beam,extra,0);
             for(const x of [0,f.w-76]) {
                 const dx=x ? extra : 0;

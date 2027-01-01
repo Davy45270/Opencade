@@ -37,18 +37,18 @@ test('Z48 David\'s boost ramp: its top view and its four quarters, 25 kB at most
     expect(bytes).toBeLessThan(25_000);
 });
 
-test('Z47-Z48 barrier in the city, crate on the quays, signs in the technical cup, tyres in the tight bends', () => {
+test('Z47-Z48 barrier in the city, crate on the quays, signs at bends, tyres in the tight bends', () => {
     const kinds = (name: string) => {
         const level = circuits.findIndex(c => c.name === name);
         return new Set(drawnDecor(buildTrack(level)).map(item => item.kind));
     };
-    expect(kinds('Autour des Invalides')).toEqual(new Set(['barrier']));
-    expect(kinds('Le Rocher')).toEqual(new Set(['barrier', 'tyres']));
-    expect(kinds('La Terrasse des quais')).toEqual(new Set(['barrier', 'cargo', 'tyres']));
+    expect(kinds('Autour des Invalides')).toEqual(new Set(['sign', 'barrier']));
+    expect(kinds('Le Rocher')).toEqual(new Set(['sign', 'barrier', 'tyres']));
+    expect(kinds('La Terrasse des quais')).toEqual(new Set(['sign', 'barrier', 'cargo', 'tyres']));
     expect(kinds('Les Trois replis')).toEqual(new Set(['sign', 'tyres']));
-    expect(kinds('Le Petit guidon')).toEqual(new Set(['tyres']));
-    expect(kinds('La Grande ellipse')).toEqual(new Set());
-    expect(kinds('Bambou Express')).toEqual(new Set());
+    expect(kinds('Le Petit guidon')).toEqual(new Set(['sign', 'tyres']));
+    expect(kinds('La Grande ellipse')).toEqual(new Set(['sign']));
+    expect(kinds('Bambou Express')).toEqual(new Set(['sign']));
 });
 
 test('Z47 the view follows the angle between the camera ray and the object', () => {

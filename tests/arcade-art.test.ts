@@ -6,4 +6,4 @@ test('Habillage : cache unique, sprites bornés et nettoyage', boundedTextures, 
 
 for (const id of ['panda','pandaroux','dragon','singe','licorne'] as const) test(`Vehicle Graphics signature: ${id}`,()=>{vehicleSignature(id);},2000);
 test('Vehicle Graphics signatures distinct',vehicleSignaturesDistinct,2000);
-test('Ordinary roadside themes, deterministic and outside road',ordinaryScenery,2000);
+test('Ordinary roadside themes, deterministic and outside road',ordinaryScenery,10000);

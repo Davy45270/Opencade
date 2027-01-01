@@ -36,7 +36,7 @@ async function renderBudget() {
             const playerArt=h.images.find(i=>i.placements.setVisible?.[0] && i.texture.key.includes('-kart-'));
             assert(playerArt,'top vehicle atlas is used');
             assert(vehicleLengthAt('dragon',playerArt.placements.setDisplaySize[0])>=20,'vehicle silhouette at least twenty screen pixels long');
-            if(roadside(h.engine.track).length) {
+            if(roadside(h.engine.track).some(item=>item.kind!=='sign')) {
                 assert(h.baked.some(c=>c[0]==='fillPoints'),'procedural roadside rasterized');
                 assert(h.baked.some(c=>c[0]==='fillStyle' && c[2]===.12),'light ground texture baked');
             }
@@ -462,7 +462,9 @@ async function decorPlacement() {
             barriers += of('barrier').length;
         } else assert.equal(of('barrier').length, 0, `circuit ${level + 1}: barriers only in the city`);
         if (QUAYS.includes(level)) assert(of('cargo').length >= 10, `circuit ${level + 1}: the quays keep their crates`);
-        if (!technical) { assert.equal(of('sign').length, 0, `circuit ${level + 1}: direction signs only in the technical cup`); continue; }
+        assert.equal(of('sign').length, [2,4,5,5,6,2,2,2,6,5,6,6,2,2,2,3,5,3,5,4,7,5,5,4,7,5,2,7,6,6][level],
+            `circuit ${level + 1}: one top view sign per bend`);
+        if (!technical) continue;
         assert.equal(of('turn').length + of('arrow').length, 0, `circuit ${level + 1}: no yellow chevron at a fixed interval any more`);
         assert(of('sign').length >= 4, `circuit ${level + 1}: a direction sign before each bend (${of('sign').length})`);
         for (const s of of('sign')) {

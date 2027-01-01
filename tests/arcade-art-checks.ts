@@ -136,7 +136,10 @@ export function ordinaryScenery(): void {
     for(let level=0;level<30;level++) {
         const a=new Engine(level,28).track,b=new Engine(level,29).track;
         const items=roadside(a);
-        if(a.circuit.theme.kart) {assert.equal(items.length,0);continue;}
+        if(a.circuit.theme.kart) {
+            assert(items.length>0 && items.every(item=>item.kind==='sign'),'painted circuits add direction signs only');
+            continue;
+        }
         ordinary++;
         const physical=a.circuit.theme.urban ? [] : a.trees;
         const obstacle=level>=12 && level<=15 ? 'crystal' : 'tree';
@@ -150,11 +153,12 @@ export function ordinaryScenery(): void {
             const n=nearest(a,item);
             assert(n.distance>=(a.widths[n.index] ?? 28)/2+item.radius+4,'whole decoration outside road with clearance');
         }
-        // Three props per theme; the city adds David's works barrier, the technical cup has his direction signs in place
-        // of its two yellow chevrons (Z47); the tight bends add his tyre walls (Z48), counted apart.
+        // Three props per theme; the city adds David's works barrier; the tight bends add his tyre walls (Z48), counted
+        // apart. Every circuit has direction signs in the top view: they stand in for two props of the technical cup (Z47).
         const kinds=new Set(items.map(item=>item.kind).filter(kind=>kind!=='tyres'));
         if(a.circuit.family==='bmx') assert(kinds.delete('hay'),'BMX roadside includes hay bales');
-        assert.equal(kinds.size,a.circuit.theme.urban ? 4 : sceneryTheme(a)===2 ? 2 : 3);
+        assert(kinds.delete('sign'),'direction signs on every circuit');
+        assert.equal(kinds.size,a.circuit.theme.urban ? 4 : sceneryTheme(a)===2 ? 1 : 3);
         themes.set(sceneryTheme(a),kinds);
     }
     assert.equal(ordinary,27);assert.equal(themes.size,8);

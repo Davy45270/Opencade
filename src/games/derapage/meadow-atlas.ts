@@ -35,6 +35,7 @@ type Anchors = Record<string,Record<string,Anchor>>;
 interface FrameRect { x:number; y:number; w:number; h:number }
 /** Share of its painted size at which a page of scenery stays in memory. */
 export function residentScale(tour:Tour,page:string):number {
+    if(tour.sand==='lavender') return page==='lieu1' ? 1 : .754;
     if(tour.sand==='alpine') return page==='lieu1' ? 1 : .755;
     if(tour.sand==='rain') return page==='lieu1' || page==='lieu5' ? 1 : page==='lieu2' ? .92 : .675;
     const atlas=tour.facadeAtlas;
@@ -144,10 +145,11 @@ export class MeadowAtlas {
         else if(name==='obstacles') names=resident ? [resident.obstacle,resident.bonus] : tour?.painted ?? ['borne','futs','casiers'];
         else if(place) {
             names=frames(place);
-            if(tour?.sand==='alpine' || tour?.sand==='canyon' || tour?.sand==='gorges') names.push('boutG','boutD','socle'+String(tour.places.indexOf(place)));
+            if(tour?.sand==='lavender' || tour?.sand==='alpine' || tour?.sand==='canyon' || tour?.sand==='gorges') names.push('boutG','boutD','socle'+String(tour.places.indexOf(place)));
             if(tour?.passage?.posts) for(const [,name] of place.crossings) if(name!=='porte' && name!=='portes' && name!=='portail' && name!=='arrivee') names.push('pilier'+name,name+'Haut');
             for(const name of frames(place)) if(tour?.gables?.[name]) names.push(tour.gables[name][0]);
         }
+        else if(tour?.sand==='lavender' && name==='piste') names='bitume herbe vibreur ligne acceleration panorama galets grille eau ouvert rang ble pavot cep'.split(' ');
         else if((tour?.sand==='alpine' || tour?.sand==='rain') && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel galets grille eau ouvert'.split(' ');
         else if(tour?.sand && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel craie bois ouvert'.split(' ');
         else if(tour?.hazards && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel craie lave tremplin faille detour ouvert'.split(' ');

@@ -1,3 +1,5 @@
+import { lavenderFragment } from './lavender-ground';
+import type { Tour } from './places';
 import type { Track, Vec } from '../../engines/derapage/track';
 
 // Continue the stripe under the fence across the largest half-width step.
@@ -20,7 +22,8 @@ export function riverView([x=0,y=0,dx=0,dy=0]:number[],camera:Vec):number[] {
 
 // Only the six-place renderer uses this field layout. The panorama covers
 // the sky and all depths beyond 99 units, including the old haze transition.
-export function tourFragment(pads:string[],padFunction:string,projection:string,range:number,relief:number,coast=false,frost=false,canals=false,zones:{kind:string}[]=[],park:boolean|'park'|'beach'|'fair'|'canyon'|'gorges'|'rain'|'alpine'=false):string {
+export function tourFragment(pads:string[],padFunction:string,projection:string,range:number,relief:number,coast=false,frost=false,canals=false,zones:{kind:string}[]=[],park:boolean|Tour['sand']=false):string {
+    const lavender=park==='lavender';
     const alpine=park==='alpine';
     const wet=park==='rain';
     const red=park==='gorges';
@@ -213,10 +216,11 @@ float cover(float edge,float d,float aa) { return clamp((edge-d)/aa+.5,0.,1.); }
 vec3 atlas(vec4 rect,vec2 p) {
     return texture2D(uRoad,rect.xy+fract(p)*rect.zw).rgb;
 }
-${alpine ? '' : `vec3 mirrored(vec4 rect,vec2 p) {
+${lavender || alpine ? '' : `vec3 mirrored(vec4 rect,vec2 p) {
     return texture2D(uRoad,rect.xy+abs(2.*fract(.5*p)-1.)*rect.zw).rgb;
 }
 `}${pads.map(name=>'uniform vec4 '+name+';').join('\n')}`;
+    if(lavender) return header+lavenderFragment(projectedField,range);
     if(alpine) return header+`
 uniform vec3 uDrift;
 vec3 verge(vec2 w,vec4 mark,float aa) {
@@ -290,6 +294,11 @@ ${canyon ? '    color*=mix(vec3(1.),vec3(.62,.75,1.08),mark.a);\n' : ''}    ${bo
     gl_FragColor=vec4(color*opacity,opacity);` : 'gl_FragColor=vec4(color,1.);'}
 }`;
 }
+export function currentDrift(frame=0) {
+    const phase=frame%360/360;
+    return [.16*(phase-.5),.16*((phase+.5)%1-.5),Math.abs(2*phase-1)];
+}
+
 // All pixels share the camera rotation, pixel scale factors, and
 // the pad fade (which depends on the camera, never on the fragment).
 export function alpineView(t:Track,camera:Vec & {angle:number},view:{
@@ -300,14 +309,23 @@ export function alpineView(t:Track,camera:Vec & {angle:number},view:{
         const x=pad.x-camera.x,y=pad.y-camera.y;
         return smooth(0,.4,(Math.hypot(x,y)-1.2)/pad.radius-1)*smooth(1,3,-x*c-y*s);
     });
-    const phase=((view.frame ?? 0)%360)/360;
+
     return {
         uRotation:[c,s,-s,c],
         uPixel:[1/(view.focal*view.zoom),1/(view.heightFocal*view.zoom),8/period,6.172/period],
         uFadeA:fade.slice(0,4),uFadeB:fade.slice(4),
-        uDrift:[.16*(phase-.5),.16*((phase+.5)%1-.5),Math.abs(2*phase-1)],
+        uDrift:currentDrift(view.frame),
     };
 }
+
+const projectedField=`    vec2 screen=vec2(outTexCoord.x,1.-outTexCoord.y)*vec2(uView.y,640.-uTop)+vec2(uView.x,uTop);
+    float y=screen.y;
+    float depth=uView.w/(y-uView.z);
+    vec2 w=uCamera.xy+mat2(uRotation)*vec2(depth-uLens.y,(screen.x-180.)*depth/uLens.x);
+    float aa=depth*max(uPixel.x,depth*uPixel.y);
+    vec2 uv=(w-uBox.xy)*uBox.z;
+    vec4 field=texture2D(uField,uv),mark=texture2D(uMark,uv);
+`;
 
 // The stream, meadows, road and pads share a single opaque atlas. Select
 // the pad and its frame-wide fade together, then sample only inside it.
@@ -315,14 +333,7 @@ const alpineMain=`
 uniform vec4 uFadeA, uRotation, uPixel;
 uniform vec3 uFadeB;
 void main() {
-    vec2 screen=vec2(outTexCoord.x,1.-outTexCoord.y)*vec2(uView.y,640.-uTop)+vec2(uView.x,uTop);
-    float y=screen.y;
-    float depth=uView.w/(y-uView.z);
-    vec2 w=uCamera.xy+mat2(uRotation)*vec2(depth-uLens.y,(screen.x-180.)*depth/uLens.x);
-    float aa=depth*max(uPixel.x,depth*uPixel.y);
-    vec2 uv=(w-uBox.xy)*uBox.z;
-    vec4 field=texture2D(uField,uv),mark=texture2D(uMark,uv);
-    float d=8.*field.g-5.5;
+${projectedField}    float d=8.*field.g-5.5;
     float road=cover(0.,d,aa*1.5),kerb=cover(1.4,d,aa);
     vec3 color=vec3(0.);
     if(kerb<1. && road<1.) color=verge(w,mark,aa);

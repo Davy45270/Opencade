@@ -81,7 +81,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
                 if((wet && house.site[1]==='eventail') || tour.panels || tour.landmarks?.includes(house.site[1])) continue;
                 l=project(house.corner);
                 r=project(house.end);
-                if(wet || tour.sand==='alpine') {
+                if(wet || (tour.sand==='lavender' || tour.sand==='alpine')) {
                     // On the way out the other end of the block faces us.
                     // Translate both ends of the return along the frontage.
                     if((l.x*r.z>r.x*l.z)===(wet ? house.reverse : !rear)) {
@@ -145,7 +145,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
             const z=l.z+(r.z-l.z)*u;
             return {x:180+(l.x+(r.x-l.x)*u)/z,z};
         }
-        const bands=wet || tour.sand==='alpine' || wall || (!tour.panels && f.w<.7*f.h) ? undefined : contour(required(atlas.frames[name]));
+        const bands=wet || (tour.sand==='lavender' || tour.sand==='alpine') || wall || (!tour.panels && f.w<.7*f.h) ? undefined : contour(required(atlas.frames[name]));
         function quad(a:number,b:number,top=0,bottom=1) {
             if(a>b) [a,b]=[b,a];
             if(!bands) {

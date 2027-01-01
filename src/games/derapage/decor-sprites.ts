@@ -1,6 +1,6 @@
 import type { Track, Vec } from '../../engines/derapage/track';
 import { wrap } from '../../engines/derapage/track';
-import { scenerySprites, type Scenery } from './scenery';
+import { roadside, type Scenery } from './scenery';
 // David's drawn roadside props (decisions of 06/11): the works barrier of the city circuits, the crate without "?"
 // of the quays, the direction sign of the technical cup. Generated with the textures: size in px. Side views are
 // anchored at the foot of the drawing; the `_g` sprites are mirrors (¾ and profile of the barrier, the left sign).
@@ -84,7 +84,7 @@ const cache = new WeakMap<Track, readonly Scenery[]>();
 /** The props of a circuit that David drew, in the order of the roadside. */
 export function drawnDecor(t: Track): readonly Scenery[] {
     const old = cache.get(t); if (old) return old;
-    const items = scenerySprites(t).filter(item => isDecor(item.kind));
+    const items = roadside(t).filter(item => isDecor(item.kind));
     cache.set(t, items); return items;
 }
 /** David's boost ramp (06/11 evening), drawn in place of the green boost strips: the same zones, the same effect.

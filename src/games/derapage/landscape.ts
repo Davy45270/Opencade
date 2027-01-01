@@ -79,7 +79,7 @@ const fallbackCache=new WeakMap<Track, readonly Scenery[]>();
 export function fallbackScenery(t: Track): readonly Scenery[] {
     const cached=fallbackCache.get(t);
     if(cached) return cached;
-    const items=scenerySprites(t).filter(p=>{
+    const items=scenerySprites(t,true).filter(p=>{
         if(p.kind!=='building') return true;
         const {width,height,rotation}=parisTop(p);
         return roofScale(t,p,rotation,width/2,height/2,false)===1;

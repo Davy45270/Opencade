@@ -28,12 +28,16 @@ export interface Scenery extends Vec { kind: SceneryKind; radius: number; angle?
     obstacle?: { segment:number; frame:ReturnType<typeof paintedTree>|'foin'|'buisson'; compact:boolean; opacity?:number; width:number; foot:number; origin:number; scale:number; mirror:boolean; tint:number };
     paint?: { name:string; design:Design; unit:number; mirror:boolean; tint:number; poses?:string[] };
 }
-const cache = new WeakMap<Track, readonly Scenery[]>();
+const overheadCache = new WeakMap<Track, readonly Scenery[]>();
+const perspectiveCache = new WeakMap<Track, readonly Scenery[]>();
 /** Theme colours identify the existing eight palettes without changing engine data. */
 export function sceneryTheme(t: Pick<Track,"circuit">): number {
     return [0x686b70,0x597b49,0x826b54,0x675a80,0x244d3d,0x756b61,0x4e6574,0x88734e].indexOf(t.circuit.theme.ground);
 }
-export function roadside(t: Track): readonly Scenery[] {
+// Only the overhead map adds the missing arrows. Keep the perspective
+// fallback's original placements, including the space reserved for tyres.
+export function roadside(t: Track,overhead=true): readonly Scenery[] {
+    const cache=overhead ? overheadCache : perspectiveCache;
     const old=cache.get(t); if(old) return old;
     const items: Scenery[]=[], theme=sceneryTheme(t);
     if (!t.circuit.theme.kart && theme>=0) for(let i=0;i<t.points.length;i+=4) {
@@ -67,7 +71,7 @@ export function roadside(t: Track): readonly Scenery[] {
             if(kind && kind!=='turn' && kind!=='arrow') items.push({...q,kind,radius,angle:Math.atan2(-n.nx,n.ny)});
         }
     }
-    if (!t.circuit.theme.kart && theme===2) items.push(...signs(t));
+    if(overhead || (!t.circuit.theme.kart && theme===2)) items.push(...signs(t,overhead));
     // From above a barrier never lies over another prop (tight bends bring the other side's props close): the
     // prop's drawing (70 % of its box) stays clear of the bar; otherwise the slot stays empty.
     const half=decorTop({x:0,y:0,kind:'barrier',radius:0,angle:0}).width/2;
@@ -128,20 +132,32 @@ export function bends(t: Track): { along: number; right: boolean }[] {
     }
     return found;
 }
-/** David's direction signs (7-2421): one before each bend of the technical cup, on its outside, arrows towards it
- *  (mirrored for a left bend). Not at a fixed interval: the first lead (15 units upstream, then 10 to 30) that clears the road. */
-function signs(t: Track): Scenery[] {
-    const items: Scenery[]=[];
-    for(const bend of bends(t)) for(const lead of [15,20,10,25,30]) {
-        const item=beside(t,bend.along-lead,bend.right ? -1 : 1,'sign',2,!bend.right);
-        if(!clear(t,item) || items.some(o=>Math.hypot(o.x-item.x,o.y-item.y)<12)) continue;
-        // A driver at the sign must meet this bend first, not the end of the previous one.
+/** Reserve the original positions first. A fallback in a linked bend
+ * must never displace a later sign or change its colour. */
+function signs(t: Track,overhead:boolean): Scenery[] {
+    const items:Scenery[]=[],missing:ReturnType<typeof bends>=[];
+    function place(bend:ReturnType<typeof bends>[number],lead:number,slack=1) {
+        const item=beside(t,bend.along-lead,bend.right ? -1 : 1,'sign',2,!bend.right,slack);
+        if(items.length%2) item.alt=true;
+        if(!clear(t,item) || items.some(o=>Math.hypot(o.x-item.x,o.y-item.y)<12)) return false;
         const from=nearest(t,item).along;
         let first=0;
         for(let d=5;d<=55 && Math.abs(first)<25*Math.PI/180;d++) first=turnAhead(t,from+d);
-        if(Math.abs(first)<25*Math.PI/180 || first>0!==bend.right) continue;
-        // David's blue and yellow sign every other one (06/11 evening), to vary the bends.
-        items.push(items.length%2 ? {...item,alt:true} : item); break;
+        if(Math.abs(first)<25*Math.PI/180 || first>0!==bend.right) return false;
+        items.push({...item,bend:bend.along});
+        return true;
+    }
+    for(const bend of bends(t)) {
+        if(![15,20,10,25,30].some(lead=>place(bend,lead))) missing.push(bend);
+    }
+    if(!overhead) return items;
+    for(const bend of missing) {
+        // Search the gaps between the five anchors, then the outer verge.
+        for(const slack of [1,3,6,9,12]) {
+            let placed=false;
+            for(let lead=14;lead>=-5 && !placed;lead--) placed=place(bend,lead,slack);
+            if(placed) break;
+        }
     }
     return items;
 }
@@ -184,12 +200,13 @@ function tyreWalls(t: Track): Scenery[] {
 }
 const spriteCache = new WeakMap<Track, readonly Scenery[]>();
 /** Existing trees remain visible because they already have engine collisions. */
-export function scenerySprites(t: Track): readonly Scenery[] {
-    const old=spriteCache.get(t);if(old) return old;
-    const items=[...roadside(t)];
+export function scenerySprites(t: Track,overhead=false): readonly Scenery[] {
+    const old=!overhead && spriteCache.get(t);if(old) return old;
+    const items=[...roadside(t,overhead)];
     if(!t.circuit.theme.kart && !t.circuit.theme.urban)
         for(const tree of t.trees) items.push({...tree,kind:sceneryTheme(t)===3 ? 'crystal' : 'tree'});
-    spriteCache.set(t,items);return items;
+    if(!overhead) spriteCache.set(t,items);
+    return items;
 }
 /** Shared silhouettes: top-view raster and perspective sprite use the same code art. */
 export function sceneryDrawing(kind: SceneryKind): Primitive[] {
@@ -389,7 +406,7 @@ export function meadowScenery(t:Track):readonly Scenery[] {
         (c.gates.length && i>=6 && i<=50) || (level===16 && Math.abs(i-summit)<=3) || (c.gap && i>=44 && i<=54) ||
         (c.shortcut && i>=c.shortcut.from-2 && i<=c.shortcut.to+2) ||
         [...c.jumps,...c.berms,...c.leaves ?? [],...c.lava ?? []].some(j=>Math.abs(i-j)<=2);
-    const wideSigns=c.name==='Les Sept lacets' || c.name==='La Terrasse des quais' || c.theme.kart==='bamboo' || c.name==='La Combe des échos' || c.name==='Le Petit guidon';
+    const wideSigns=c.name==='Les Trois replis' || c.name==='Les Sept lacets' || c.name==='La Terrasse des quais' || c.theme.kart==='bamboo' || c.name==='La Combe des échos' || c.name==='Le Petit guidon';
     const signMargin=wideSigns || c.theme.kart==='volcano' ? 8 : ['La Cour des arches','L’Anneau des vents'].includes(c.name) ? 7.3 :
         ['La Descente en ruban','Les Balcons de pierre','Les Docks clairs'].includes(c.name) ? 6 : 1;
     const turns=bends(t);
