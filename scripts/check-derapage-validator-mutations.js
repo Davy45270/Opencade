@@ -33,6 +33,7 @@ if (!probe) {
     if(probe==='clock') {
         let t=0;
         globalThis.performance={now:()=>{t+=2001;return t;}};
+        process.cpuUsage=previous=>({user:previous ? 2001000 : 0,system:0});
         changed=true;
     }
     await import(probe==='penalty'?'./validate-derapage.js':'./validate-derapage-historical.js');

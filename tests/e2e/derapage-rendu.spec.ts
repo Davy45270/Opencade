@@ -15,9 +15,9 @@ async function open3d(page: Page): Promise<void> {
 }
 
 // Beyond the bridge and the third capsule, the gardens start at 63.
-// Course 7 has the same asphalt, with a straight before the pad at 61.
+// Le Grand détour retains the shared asphalt, clear of the pad at 42.
 const gardens = { level: 0, index: 65, sky: 'pres' };
-const ordinary = { level: 6, index: 51, sky: 'lot1' };
+const ordinary = { level: 5, index: 52, sky: 'lot1' };
 async function measure(page: Page, sample = gardens): Promise<Measures> {
     await page.evaluate(({ level, index }) => {
         const hook = window.requireDerapage();

@@ -20,7 +20,7 @@ function axis(track:Track,index:number) {
 // Project each occupied rectangle on the same transverse plane. The two
 // posts and the hanging rope share a fade, even on an oblique approach.
 export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
-    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false) {
+    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false,ribbon=false,frame=0) {
     const point=axis(track,index);
     const a=point(0),b=point(1);
     const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
@@ -32,33 +32,46 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         const {frame:f,boxes}=required(atlas.frames[key]);
         // Extend the middle festoon in complete repeats. Do not scale
         // the timbers or move the ends of the painted feet independently.
-        const unit=vertical ? size/f.h : size/f.w;
-        const period=wet || alpine ? 0 : key==='portail' ? 48 : key==='arrivee' ? 72 : 0;
-        const repeats=key==='arrivee' ? (red ? 11 : 6) : period ? Math.ceil(((index===54 ? 37 : 33)/unit-.30*f.w)/period) : 0;
+        const unit=vertical ? size/f.h : size/(ribbon ? f.w+2*Math.floor(f.w*.45) : f.w);
+        const period=ribbon ? Math.floor(f.w*.45) : wet || alpine ? 0 : key==='portail' ? 48 : key==='arrivee' ? 72 : 0;
+        const repeats=ribbon ? 2 : key==='arrivee' ? (red ? 11 : 6) : period ? Math.ceil(((index===54 ? 37 : 33)/unit-.30*f.w)/period) : 0;
         const extra=repeats*period,full=f.w+extra;
         const width=unit*full,height=unit*f.h;
         const l=column(centre-width/2),r=column(centre+width/2);
         if(!l || !r || l.x>=r.x) { fade=0; return; }
-        const high=base+height;
-        const top=Math.min(l.y-high*l.scale,r.y-high*r.scale);
+        // In portrait the driver looks down from much higher. Insert
+        // complete shaft sections below the flags to put the cable in the sky.
+        const shafts=ribbon && portrait ? Math.round((36-height)/(24*unit)) : 0;
+        const high=base+height+shafts*24*unit;
+        const peak=high+(ribbon ? .016*height : 0);
+        const top=Math.min(l.y-peak*l.scale,r.y-peak*r.scale);
         const ratio=Math.max(l.depth/r.depth,r.depth/l.depth);
-        const stretch=pixels*Math.max(height*Math.max(l.scale,r.scale)/(f.h-1),(r.x-l.x)*ratio/full*f.w/(f.w-1));
+        const stretch=pixels*Math.max((ribbon ? 1.016 : 1)*height*Math.max(l.scale,r.scale)/(f.h-1),(r.x-l.x)*ratio/full*f.w/(f.w-1));
         fade=Math.min(fade,(2-stretch)*3,(top-reserve)/15,(l.x-left)/12,(right-r.x)/12);
         if(fade<=0) return;
         for(const [x,y,X,Y] of boxes ?? [[0,0,f.w,f.h] as const]) {
-            if(!period) emit(x,X,0);
-            else {
-                const mid=(f.w-period)/2;
-                emit(x,Math.min(mid,X),0);
-                for(let j=0;j<=repeats;j++) emit(Math.max(x,mid),Math.min(X,mid+period),j*period);
-                emit(Math.max(x,mid+period),X,extra);
+            for(let row=y>96 ? shafts : 0;row<=(y>=96 ? shafts : 0);row++) {
+                if(!period) emit(x,X,0,row);
+                else {
+                    const mid=(f.w-period)/2;
+                    emit(x,Math.min(mid,X),0,row);
+                    for(let j=0;j<=repeats;j++) emit(Math.max(x,mid),Math.min(X,mid+period),j*period,row);
+                    emit(Math.max(x,mid+period),X,extra,row);
+                }
             }
-            function emit(a:number,b:number,shift:number) {
+            function emit(a:number,b:number,shift:number,row:number) {
                 if(b<=a) return;
+                if(ribbon && b-a>16) {
+                    const mid=(a+b)/2;
+                    emit(a,mid,shift,row);
+                    emit(mid,b,shift,row);
+                    return;
+                }
                 const i=batch.vertices.length/4;
                 for(const texel of [a,b]) {
                     const p=required(column(centre+(texel+shift-full/2)*unit) ?? undefined);
-                    for(const v of [y/f.h,Y/f.h]) batch.vertices.push(p.x,p.y-(high-height*v)*p.scale,
+                    const gust=ribbon ? .016*Math.sin(Math.PI*(texel+shift)/full)*Math.sin(frame*.12+(texel+shift)*.04) : 0;
+                    for(const v of [y/f.h,Y/f.h]) batch.vertices.push(p.x,p.y-(high-row*24*unit-height*(v+gust*(1-v)))*p.scale,
                         (f.x+.5+texel/f.w*(f.w-1))/w,(f.y+.5+v*(f.h-1))/h);
                     (batch.edgeDepths ??= []).push(p.depth);
                 }
@@ -69,10 +82,14 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
     const portrait=right-left<640;
     // The full festoon has almost three times the resolution of the
     // separate lintel. Its transparent centre is removed by the atlas cuts.
-    if(lavender && name!=='arrivee') {
+    if((ribbon && name!=='arrivee') || (cliff && name==='pavillons')) {
+        // Keep the entire painted cable between its own posts. In the
+        // harbour a detached sliver used to run across the waterline.
+        panel(name,0,0,ribbon ? 47 : 45,false);
+    } else if(lavender && name!=='arrivee') {
         // The quay carries flags on cables. At the hairpin the inner
         // bank folds behind the preceding wall, leaving no room for posts.
-        if(!cliff || (name!=='pavillons' && name!=='nacre' && name!=='poissons')) {
+        if(!cliff || (name!=='nacre' && name!=='poissons')) {
             for(const d of [-20,20]) panel('pilier'+name,d,0,8.2,true);
         }
         for(const x of [-16,-8,0,8,16]) panel(name+'Haut',x,7.6,8,false);
@@ -80,8 +97,8 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         // Keep the posts fixed clear of both shoulders. Extend only the
         // checked bunting and the straight wood below the two brackets.
         const {frame:f}=required(atlas.frames[name]);
-        const span=museum ? 38.15 : lavender ? 38.8 : 37.6,period=cliff ? 28 : museum ? 56 : lavender ? 62 : 150,repeats=cliff ? 52 : museum ? 16 : lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
-        const beam=lavender ? 88 : 106,shaft=cliff ? 8 : 14,sections=cliff ? 54 : museum ? 20 : lavender ? 14 : 18,extension=sections*shaft;
+        const span=museum ? 38.15 : lavender ? 38.8 : 37.6,period=cliff ? 28 : museum ? 56 : lavender ? 62 : 150,repeats=ribbon ? 36 : cliff ? 52 : museum ? 16 : lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
+        const beam=ribbon ? 68 : lavender ? 88 : 106,shaft=cliff ? 8 : 14,sections=ribbon ? 39 : cliff ? 54 : museum ? 20 : lavender ? 14 : 18,extension=sections*shaft;
         const l=column(-span/2),r=column(span/2);
         if(!l || !r || l.x>=r.x) { batch.indices.length=0; return; }
         const high=(f.h+extension)*unit;
@@ -122,8 +139,9 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
             const mid=(f.w-period)/2;
             piece(0,mid,0,beam,0,0);
             for(let j=0;j<=repeats;j++) {
-                piece(mid,mid+period,0,lavender ? 88 : 82,j*period,0);
-                if(cliff) piece(mid,mid+period,32,58,j*period,26);
+                piece(mid,mid+period,0,ribbon ? 68 : lavender ? 88 : 82,j*period,0);
+                if(ribbon) piece(mid,mid+period,25,45,j*period,20);
+                else if(cliff) piece(mid,mid+period,32,58,j*period,26);
             }
             piece(mid+period,f.w,0,beam,extra,0);
             for(const x of [0,f.w-76]) {
@@ -140,7 +158,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         for(const d of [-20,20]) panel('pilier'+name,d,0,red ? 11.6 : 16.25,true);
         for(const x of [-15,-5,5,15]) panel(name+'Haut',x,red ? 10.6 : 14.7,10,false);
     }
-    if(fade<=0) batch.indices.length=0;
+    if(fade<=0 || (ribbon && fade<1 && batch.depth<5)) batch.indices.length=0;
     else batch.alpha=fade;
 }
 

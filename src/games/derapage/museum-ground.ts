@@ -19,12 +19,12 @@ export function planting(point:number,d:number) {
     return 128;
 }
 
-export function museumFragment(projectedField:string,range:number,cliff=false) {
+export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false) {
     return `
 uniform vec4 uRotation,uPixel;
 uniform vec3 uDrift;
 
-${cliff ? shorePaint : `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+${cliff ? shorePaint : ribbon ? pasture : `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     vec2 axis=mark.ba*2.-1.;
     float along=atan(axis.y,axis.x)/PI2;
     vec2 uv=vec2(d/16.,along);
@@ -75,11 +75,14 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     ${cliff ? `color*=mix(vec3(.61,.62,.78),vec3(1.),max(smoothstep(.0,.48,mark.r),smoothstep(3.,7.,coarse)));
     vec2 local=mat2(-uPad0.w,-uPad0.z,uPad0.z,-uPad0.w)*(w-uPad0.xy);
     if(dot(local,local)<1.) color=atlas(uBoost,.5+local*.5);` : ''}
+    ${ribbon ? `vec4 pad=distance(w,uPad0.xy)<distance(w,uPad1.xy) ? uPad0 : uPad1;
+    vec2 local=mat2(-pad.w,-pad.z,pad.z,-pad.w)*(w-pad.xy);
+    if(dot(local,local)<1.) color=atlas(uBoost,.5+local*.5);` : ''}
     vec2 axis=normalize(uFinish.zw),offset=w-uFinish.xy;
     float along=dot(offset,axis),across=dot(offset,vec2(-axis.y,axis.x));
-    float edge=max(abs(across)-1.,max(-along,along-length(uFinish.zw)));
+    float edge=max(abs(across)-${ribbon ? '2.9' : '1.'},max(-along,along-length(uFinish.zw)));
     if(edge<aa*.5) {
-        vec3 checks=atlas(uChalk,vec2(along,across)/6.);
+        vec3 checks=atlas(uChalk,vec2(along,across)/${ribbon ? '5.8' : '6.'});
         color=mix(color,checks,cover(0.,edge,aa)*min(1.,2./aa));
     }
     // The highest visible feet sit just in front of the skyline. Keep
@@ -88,3 +91,30 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     gl_FragColor=vec4(color*opacity,opacity);
 }`;
 }
+
+// Long brush strokes follow the verge. Two world-space paintings cross
+// the normals so the grass stays continuous even in the tightest folds.
+const pasture=`
+vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+    vec2 axis=mark.ba*2.-1.;
+    float along=atan(axis.y,axis.x)/PI2;
+    vec3 grain=atlas(uGrass,w/3.7);
+    vec3 lime=atlas(uSquare,w/32.);
+    vec3 grass=atlas(uGrass,mat2(.024,.012,-.012,.024)*w+.012*lime.gb);
+    vec3 field=mix(grass,lime,.55*smoothstep(.27,.65,grain.g));
+    vec3 hay=atlas(uRails,vec2(d/18.,along)+.14*lime.gb);
+    field=mix(field,hay,.34*smoothstep(.27,.58,lime.r));
+    vec3 path=atlas(uWood,vec2(d/6.,along*3.));
+    float off=d+.8*grass.r+lime.b;
+    field=mix(field,path,cover(1.1,abs(off-5.),aa));
+    // Retain the petals in the broad strokes, including the pale daisies.
+    float petals=smoothstep(.27,.55,max(grass.b,grass.r-.35*grass.g));
+    field=mix(mix(field,grain,.13),grass,petals);
+    field=mix(field,vec3(.54,.74,.19),.46*smoothstep(.04,.44,aa));
+    float stream=mark.g*cover(3.,abs(off-25.5),aa);
+    if(stream<=0.) return field;
+    vec2 uv=vec2(d/8.,along);
+    vec3 water=mix(atlas(uWater,uv-vec2(0.,uDrift.x)),
+                   atlas(uWater,uv-vec2(0.,uDrift.y)),uDrift.z);
+    return mix(field,water,stream);
+}`;

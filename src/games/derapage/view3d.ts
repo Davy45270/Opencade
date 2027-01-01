@@ -29,17 +29,17 @@ export function setCameraHeight(height:number,focal=220,behind=6,horizon=212):vo
 }
 // Keep the wheel contact at 78%. On a straight, 15.512 units from the
 // centre project to 40.3% of the portrait width on either side.
-export function tourCamera(width:number,lens?:{focal:number;portrait:number;behind:number;landscapeBehind?:number;portraitHorizon?:number}):number {
+export function tourCamera(width:number,lens?:{focal:number;portrait:number;behind:number;landscapeBehind?:number;portraitHorizon?:number},lookUp?:number):number {
     const behind=width<640 && lens ? lens.behind : lens?.landscapeBehind ?? 10;
     const focal=Math.min(lens?.focal ?? 238,width*(lens?.portrait ?? .26));
-    const horizon=width<640 ? lens?.portraitHorizon ?? 212 : 212;
+    const horizon=lookUp ?? (width<640 ? lens?.portraitHorizon ?? 212 : 212);
     const height=(640*.78-horizon)*behind/focal;
     setCameraHeight(height,focal,behind,horizon);
     return height;
 }
 /** The camera stands this far behind the player's kart. */
 export let BEHIND = 6;
-export interface Camera extends Vec { angle: number }
+export interface Camera extends Vec { angle: number; shift?:number }
 /** One painted place of the starting grid, open to the front: four points on the road. */
 export function gridMark(t:Track,place:number):Vec[] {
     const q=gridSlot(t,place), dx=Math.sin(q.angle)*3.3, dy=Math.cos(q.angle)*3.3;
@@ -65,11 +65,11 @@ export function projectPoint(point: Vec, camera: Camera): { x: number; y: number
     const dx=point.x-camera.x, dy=point.y-camera.y;
     const depth=dx*Math.cos(camera.angle)+dy*Math.sin(camera.angle)+BEHIND;
     if (depth<2 || depth>FAR) return null;
-    return projectAtDepth(dx,dy,camera.angle,depth);
+    return projectAtDepth(dx,dy,camera.angle,depth,camera.shift);
 }
-function projectAtDepth(dx:number,dy:number,angle:number,depth:number) {
+function projectAtDepth(dx:number,dy:number,angle:number,depth:number,shift=0) {
     const scale=FOCAL/depth;
-    return { x:180+(-dx*Math.sin(angle)+dy*Math.cos(angle))*scale, y:HORIZON+HEIGHT*scale, scale, depth };
+    return { x:180+shift+(-dx*Math.sin(angle)+dy*Math.cos(angle))*scale, y:HORIZON+HEIGHT*scale, scale, depth };
 }
 // Fraction of each atlas rectangle below full opacity, rounded up.
 // Budget in 640-high view coordinates (1170 physical rows on a phone).
@@ -217,12 +217,12 @@ export function groundPolygon(points: Vec[], camera: Camera): Vec[] | null {
     if(clipped.length<3) return null;
     return clipped.map(p=>{
         const dx=p.x-camera.x, dy=p.y-camera.y, scale=FOCAL/Math.max(2,depth(p));
-        return { x:180+(-dx*s+dy*c)*scale, y:HORIZON+HEIGHT*scale };
+        return { x:180+(camera.shift ?? 0)+(-dx*s+dy*c)*scale, y:HORIZON+HEIGHT*scale };
     });
 }
 /** Inverse of projectPoint on the ground plane, using the same capped depth. */
 export function groundPoint(x: number, y: number, camera: Camera): Vec {
-    const depth=groundDistance(y), forward=depth-BEHIND, side=(x-180)*depth/FOCAL;
+    const depth=groundDistance(y), forward=depth-BEHIND, side=(x-180-(camera.shift ?? 0))*depth/FOCAL;
     return {x:camera.x+Math.cos(camera.angle)*forward-Math.sin(camera.angle)*side,
         y:camera.y+Math.sin(camera.angle)*forward+Math.cos(camera.angle)*side};
 }
@@ -283,12 +283,12 @@ export function chaseAngle(t: Track, p:Camera & {vx:number;vy:number}, previous:
 interface Run { x:number; y:number; width:number; height:number; color:number; next?:Run; linked?:boolean }
 const runs:Run[]=[], colors:number[]=[];
 let above:Run[]=[], row:Run[]=[];
-export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engine['snapshot']>, kart: (id: number, x: number, y: number, size: number, rotation: number, depth: number) => void, layer?: (depth: number) => Phaser.GameObjects.Graphics, scenery?: (item: Scenery, screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => void, pickup?: (kind: 'crate' | 'puddle', x: number, y: number, size: number, depth: number) => boolean, tree?: (item: Vec & Pick<Scenery,'radius'|'obstacle'|'paint'>, kind: 'engine' | 'tree' | 'fir', screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => boolean, skyDrawn = false, boostGround = 0x64edbd, width = 360, heading = e.karts[0]?.angle, top = 96, groundDrawn = false, meadow = false, palette?:Palette,tour=false,paintedHazards=false,paintedTrail=false,paintedRails=false,paintedBerms=paintedRails): RenderCost {
+export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engine['snapshot']>, kart: (id: number, x: number, y: number, size: number, rotation: number, depth: number) => void, layer?: (depth: number) => Phaser.GameObjects.Graphics, scenery?: (item: Scenery, screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => void, pickup?: (kind: 'crate' | 'puddle', x: number, y: number, size: number, depth: number) => boolean, tree?: (item: Vec & Pick<Scenery,'radius'|'obstacle'|'paint'>, kind: 'engine' | 'tree' | 'fir', screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => boolean, skyDrawn = false, boostGround = 0x64edbd, width = 360, heading = e.karts[0]?.angle, top = 96, groundDrawn = false, meadow = false, palette?:Palette,tour=false,paintedHazards=false,paintedTrail=false,paintedRails=false,paintedBerms=paintedRails,shift=0): RenderCost {
     const g=graphics;
     const p=e.karts[0];
     const cost={lines:0,samples:0,segmentChecks:0,boostChecks:0,sprites:0,sites:0};
     if (!p) return cost;
-    const camera={x:p.x,y:p.y,angle:heading ?? p.angle};
+    const camera={x:p.x,y:p.y,angle:heading ?? p.angle,shift};
     const t=e.track, theme=t.circuit.theme, c=Math.cos(camera.angle), s=Math.sin(camera.angle);
     const left=180-width/2, right=left+width, columns=Math.max(30,Math.min(72,Math.ceil(width/COLUMN))), step=width/columns;
     // Spend the same sample budget on wider, shorter frames.
@@ -498,8 +498,8 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
             const dx=o.x-camera.x,dy=o.y-camera.y,d=dx*c+dy*s+BEHIND;
             if(d<2 || d>FAR) continue;
             const radius=o.obstacle ? Math.max(pictureReach*o.radius,o.obstacle.width*Math.max(o.obstacle.origin,1-o.obstacle.origin)) : o.kind==='tree' || o.kind==='fir' ? 7.5 : o.radius;
-            if(Math.abs(dy*c-dx*s)>extent*d/(2*FOCAL)+radius) continue;
-            const screen=projectAtDepth(dx,dy,camera.angle,d);
+            if(Math.abs(dy*c-dx*s+shift*d/FOCAL)>extent*d/(2*FOCAL)+radius) continue;
+            const screen=projectAtDepth(dx,dy,camera.angle,d,shift);
             if(o.obstacle) {
                 const opacity=obstacleOpacity(o.obstacle,screen,ahead,rivals,signs);
                 if(opacity<1) o={...o,obstacle:{...o.obstacle,opacity}};
@@ -665,7 +665,7 @@ function groundMarks(g: Phaser.GameObjects.Graphics, t: Track, camera: Camera, l
             const end=(p:Vec,q:Vec,d:number,other:number)=>{
                 const z=Math.max(2,Math.min(FAR,d));
                 const u=z===d ? 0 : (z-d)/(other-d);
-                return projectAtDepth(p.x-camera.x+u*(q.x-p.x),p.y-camera.y+u*(q.y-p.y),camera.angle,z);
+                return projectAtDepth(p.x-camera.x+u*(q.x-p.x),p.y-camera.y+u*(q.y-p.y),camera.angle,z,camera.shift);
             };
             return [end(a,b,da,db),end(b,a,db,da)];
         };
