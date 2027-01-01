@@ -11,6 +11,13 @@ export type Batch={page:string;vertices:number[];indices:number[];depth:number;a
     floorDepths?:number[];
     rail?:boolean;
     curtain?:boolean;
+    /** Depth of each corner along the sculpted edge of the gorge. */
+    rockDepths?:number[];
+    /** Conservative texel footprint times depth for devices without derivatives. */
+    rockFootprint?:number;
+    /** Atlas UV to bank metres, then bank interval and resident dimensions. */
+    rockLimits?:[number,number,number,number];
+    rockMap?:[number,number,number,number];
     arch?:boolean;
     light?:number;
     plane?:{z:number[];wall:boolean;site:Site}};
@@ -88,16 +95,18 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
         const {site,height}=house,name=site[1],plan=required(streetPlan(tour,house.page,name));
         const gable=wall && tour.gables?.[name],solid=wall && !gable;
         const f=required(atlas.frames[gable ? gable[0] : name]).frame,{w,h}=atlas.meta.size;
+        // A short return uses the first columns of the shared gable.
+        const columns=gable && tour.sand==='gorges' ? gable[1] : f.w;
         const high=FOCAL*(HEIGHT-(solid ? height*.77 : height)),low=FOCAL*HEIGHT;
         const plane={z:[] as number[],wall,site};
         const batch:Batch={page,vertices:[],indices:[],depth:3+100/(1+Math.max(2,depth)),plane};
-        if(tour.sand==='beach' || tour.sand==='canyon') {
+        if(tour.sand==='beach' || tour.sand==='canyon' || tour.sand==='gorges') {
             // The nearer end bounds magnification across the clipped wall.
             const z=Math.min(l.z+(r.z-l.z)*first,l.z+(r.z-l.z)*lastU);
             const kept=atlas.resident ?? 1;
             const resolution=Math.min(Math.floor(h*kept)/h,Math.floor(w*kept)/w);
             const vertical=height*FOCAL/(f.h-1);
-            const horizontal=Math.abs(r.x*l.z-l.x*r.z)/((f.w-1)*z);
+            const horizontal=Math.abs(r.x*l.z-l.x*r.z)/((columns-1)*z);
             const pixels=Math.max(vertical,horizontal)*zoom/(resolution*z);
             if(pixels>=2) continue;
             batch.alpha=alpha*Math.min(1,(2-pixels)*3);
@@ -125,7 +134,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
             const i=batch.vertices.length/4;
             for(const u of [a,b]) {
                 const {x,z}=point(u);
-                const tx=(f.x+.5+(solid ? plan[2] : u*(f.w-1)))/w;
+                const tx=(f.x+.5+(solid ? plan[2] : u*(columns-1)))/w;
                 const y=f.y+.5+(solid ? plan[3] : 0);
                 for(const v of [top,bottom]) {
                     batch.vertices.push(x,HORIZON+(high+(low-high)*v)/z,tx,(y+(solid ? 0 : v*(f.h-1)))/h);

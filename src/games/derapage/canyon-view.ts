@@ -13,14 +13,14 @@ import { HORIZON, projectPoint, type Camera } from './view3d';
 function axis(track:Track,index:number) {
     const s=station(track,index),origin=at(track,s);
     const end=index ? offset(track,s,1) : track.finishLine.a;
-    const angle=Math.atan2(end.y-origin.y,end.x-origin.x)-(index===54 ? .38 : 0);
+    const angle=Math.atan2(end.y-origin.y,end.x-origin.x)-(index===54 && track.circuit.name==='La Combe des échos' ? .38 : index===45 ? -.33 : 0);
     return (d:number)=>({x:origin.x+d*Math.cos(angle),y:origin.y+d*Math.sin(angle)});
 }
 
 // Project each occupied rectangle on the same transverse plane. The two
 // posts and the hanging rope share a fade, even on an oblique approach.
 export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
-    batch:Batch,left:number,right:number,reserve:number,zoom:number) {
+    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false) {
     const point=axis(track,index);
     const a=point(0),b=point(1);
     const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
@@ -34,7 +34,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         // the timbers or move the ends of the painted feet independently.
         const unit=vertical ? size/f.h : size/f.w;
         const period=key==='portail' ? 48 : key==='arrivee' ? 72 : 0;
-        const repeats=period ? Math.ceil(((index===54 ? 37 : 33)/unit-.30*f.w)/period) : 0;
+        const repeats=key==='arrivee' ? (red ? 11 : 6) : period ? Math.ceil(((index===54 ? 37 : 33)/unit-.30*f.w)/period) : 0;
         const extra=repeats*period,full=f.w+extra;
         const width=unit*full,height=unit*f.h;
         const l=column(centre-width/2),r=column(centre+width/2);
@@ -68,10 +68,10 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
     }
     const portrait=right-left<640;
     if(name==='portail') panel(name,0,0,portrait ? 29 : 18,false);
-    else if(name==='arrivee') panel(name,0,0,portrait ? 29 : 21,false);
+    else if(name==='arrivee') panel(name,0,0,red ? 13 : portrait ? 20 : 18,false);
     else {
-        for(const d of [-20,20]) panel('pilier'+name,d,0,16.25,true);
-        for(const x of [-15,-5,5,15]) panel(name+'Haut',x,14.7,10,false);
+        for(const d of [-20,20]) panel('pilier'+name,d,0,red ? 11.6 : 16.25,true);
+        for(const x of [-15,-5,5,15]) panel(name+'Haut',x,red ? 10.6 : 14.7,10,false);
     }
     if(fade<=0) batch.indices.length=0;
     else batch.alpha=fade;
@@ -117,11 +117,13 @@ export function shelves(track:Track,tour:Tour,sheets:Map<string,Atlas>,camera:Ca
 
 // Reserve the rightmost strip for a dissolve over the next copy. The
 // source is the same 2044 by 724 painting in both orientations.
-export const overlap=.04;
-export function canyonSky(width:number,zoom:number) {
+
+export function canyonSky(width:number,zoom:number,red=false) {
+    const overlap=red ? .073 : .04;
     const span=Math.min(width<640 ? 1020 : 1920,1.99*2043*(1-overlap)/zoom);
     const tall=span*723/(2043*(1-overlap));
-    return {span,tall,top:HORIZON-.26*tall,bottom:HORIZON+.74*tall};
+    if(red) return {span,tall,overlap,top:HORIZON-.74*tall,bottom:HORIZON+.26*tall};
+    return {span,tall,overlap,top:HORIZON-.26*tall,bottom:HORIZON+.74*tall};
 }
 
 export function canyonAir(air:Phaser.GameObjects.Graphics,left:number,width:number,zoom:number) {

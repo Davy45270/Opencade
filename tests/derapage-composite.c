@@ -7,6 +7,7 @@ static void linkProgram(const char *vertex,const char *fragment) {
     attach(GL_VERTEX_SHADER,vertex);
     attach(GL_FRAGMENT_SHADER,fragment);
     glBindAttribLocation(program,0,"p");
+    glBindAttribLocation(program,1,"z");
     glLinkProgram(program);
     GLint ok;
     glGetProgramiv(program,GL_LINK_STATUS,&ok);
@@ -26,48 +27,97 @@ static void texture(int unit,int size) {
     free(data);
 }
 int main(int argc,char **argv) {
-    if(argc!=4) return 1;
+    int sharp=argc==5;
+    if(!sharp && argc!=4) return 1;
     int w=atoi(argv[1]),h=atoi(argv[2]),status=start(w,h);
     if(status) return status;
     char fragment[65536]={0};
     FILE *source=fopen(argv[3],"r");
     if(!source || !fread(fragment,1,sizeof fragment-1,source)) return 6;
     fclose(source);
-    linkProgram("attribute vec2 p; void main(){gl_Position=vec4(p,0.,1.);}",
-        "precision mediump float; uniform vec4 ink; void main(){gl_FragColor=ink;}");
+    char walls[32768]={0};
+    if(sharp) {
+        source=fopen(argv[4],"r");
+        if(!source || !fread(walls,1,sizeof walls-1,source)) return 14;
+        fclose(source);
+    }
+    linkProgram("attribute vec4 p;attribute float z;varying vec2 uv;"
+        "void main(){uv=p.zw;gl_Position=z==0.?vec4(p.xy,0.,1.):vec4(p.xy*z,z-4.,z);}",
+        sharp ? walls : "precision highp float; varying vec2 uv; uniform vec4 ink; uniform sampler2D mask;"
+        "void main(){if(texture2D(mask,uv).a<.5)discard;gl_FragColor=ink;}");
     GLuint mesh=program;
     linkProgram("attribute vec2 p; uniform float uTop; varying vec2 outTexCoord;"
         "void main(){outTexCoord=p;gl_Position=vec4(2.*p.x-1.,p.y*(2.-uTop/320.)-1.,0.,1.);}",fragment);
     texture(0,1024);
     texture(5,256);
     texture(1,16);
+    int pages=getchar();
+    glActiveTexture(GL_TEXTURE2);
+    for(int id=0;id<=pages;id++) {
+        unsigned char header[4]={1,0,1,0};
+        if(id && fread(header,1,4,stdin)!=4) return 12;
+        int x=header[0]+256*header[1],y=header[2]+256*header[3];
+        unsigned char *mask=malloc(x*y);
+        mask[0]=255;
+        if(id && fread(mask,1,x*y,stdin)!=(size_t)x*y) return 13;
+        glBindTexture(GL_TEXTURE_2D,20+id);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+        glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_ALPHA,x,y,0,GL_ALPHA,GL_UNSIGNED_BYTE,mask);
+        free(mask);
+    }
     glEnableVertexAttribArray(0);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
     // Render whole frames. Read only the band from ahead of the driver
     // to just behind the wheel contact (GLES counts rows from the bottom).
     int first=h*17/100,rows=h*42/100-first;
+    if(sharp) {first=0;rows=h;glDisable(GL_DITHER);}
     unsigned char *pixels=malloc(w*rows*4);
     char name[64];
     int n;
     while(scanf("%63s%d",name,&n)==2) {
         if(!strcmp(name,"frame")) {
-            glClear(GL_COLOR_BUFFER_BIT);
+            glDepthMask(GL_TRUE);
+            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+            glDepthFunc(GL_LEQUAL);
             for(int i=0;i<n;i++) {
                 int count;
                 float alpha;
-                if(scanf("%d%f",&count,&alpha)!=2) return 9;
+                int id;
+                if(scanf("%d%f%d",&count,&alpha,&id)!=3 || getchar()!=(sharp && count ? ' ' : '\n')) return 9;
                 if(!count) {
+                    glDisable(GL_DEPTH_TEST);
+                    glDisableVertexAttribArray(1);
                     const GLfloat quad[]={0,0,1,0,0,1,1,1};
                     glUseProgram(program);
                     glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,quad);
                     glDrawArrays(GL_TRIANGLE_STRIP,0,4);
                 } else {
-                    GLfloat *points=malloc(2*count*sizeof(float));
-                    for(int j=0;j<count*2;j++) if(scanf("%f",points+j)!=1) return 10;
+                    if(sharp) {
+                        float x,y,z,a,b,c,d,left,right,width,height;
+                        if(scanf("%f%f%f%f%f%f%f%f%f%f%f",&x,&y,&z,&a,&b,&c,&d,
+                                 &left,&right,&width,&height)!=11 || getchar()!='\n') return 15;
+                        glUseProgram(mesh);
+                        glUniform2f(glGetUniformLocation(mesh,"pixels"),x,y);
+                        glUniform2f(glGetUniformLocation(mesh,"paint"),1,z>0 ? -z : 1);
+                        glUniform4f(glGetUniformLocation(mesh,"rockMap"),a,b,c,d);
+                        glUniform4f(glGetUniformLocation(mesh,"rockLimits"),left,right,width/3,height/3);
+                        glUniform1i(glGetUniformLocation(mesh,"sheet"),2);
+                    }
+                    glBindTexture(GL_TEXTURE_2D,20+id);
+                    GLfloat *points=malloc(5*count*sizeof(float));
+                    if(fread(points,sizeof(float),count*5,stdin)!=(size_t)count*5) return 10;
+                    if(sharp) for(int j=3;j<count*5;j+=5) points[j]=1-points[j];
                     glUseProgram(mesh);
                     glUniform4f(glGetUniformLocation(mesh,"ink"),0,0,1,alpha);
-                    glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,points);
+                    if(points[4]>0) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+                    glDepthMask(alpha>=1);
+                    glUniform1i(glGetUniformLocation(mesh,"mask"),2);
+                    glEnableVertexAttribArray(1);
+                    glVertexAttribPointer(1,1,GL_FLOAT,GL_FALSE,20,points+4);
+                    glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,20,points);
                     glDrawArrays(GL_TRIANGLES,0,count);
                     free(points);
                 }

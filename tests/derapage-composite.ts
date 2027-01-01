@@ -1,3 +1,5 @@
+import { streetFragment } from '../src/games/derapage/street-gl';
+import { alphaMask } from './derapage-alpha';
 import { spawnSync } from 'node:child_process';
 import { openSync, closeSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,21 +11,31 @@ import { MeadowAtlas, residentScale, type Atlas } from '../src/games/derapage/me
 import { playerScale } from '../src/games/derapage/meadow';
 import { tours } from '../src/games/derapage/places';
 import { tourBatches } from '../src/games/derapage/tour-view';
-import { BEHIND, FOCAL, HORIZON, tourCamera } from '../src/games/derapage/view3d';
+import { BEHIND, FOCAL, HORIZON, projectPoint, tourCamera } from '../src/games/derapage/view3d';
 
 // Distinct material IDs survive the shader's shadow and distance filters.
 // Asphalt red, planks yellow, kerb green, rock magenta, distant scenery blue.
-export function composite(dir:string,level:number,w:number,stations:number[]) {
+type WallReport={peak:number;over:number;count:number;stone:number;detail:number};
+export function composite(dir:string,level:number,w:number,stations:number[],sharp:true):WallReport;
+export function composite(dir:string,level:number,w:number,stations:number[]):string[];
+export function composite(dir:string,level:number,w:number,stations:number[],sharp=false) {
     const race=new Engine(level,28),track=race.track,course=required(tours[level]);
-    const pages=new Map(['piste',...course.places.map(p=>p.page)].map(key=>{
+    const full=sharp || level===29 || level===24;
+    const keys=['piste',...course.places.map(p=>p.page),...(full ? ['obstacles'] : [])];
+    const pages=new Map(keys.map(key=>{
         const atlas=JSON.parse(readFileSync('public/derapage/'+course.folder+'/'+key+'.json','utf8')) as Atlas;
         atlas.resident=key==='piste' ? 1 : residentScale(course,key);
         return [key,atlas];
     }));
+    const masks:Buffer[]=[];
+    for(const key of full ? keys : []) {
+        const {w,h}=required(pages.get(key)).meta.size;
+        masks.push(Buffer.from([w&255,w>>8,h&255,h>>8]),alphaMask('public/derapage/'+course.folder+'/'+key+'.webp'));
+    }
     const h=1234-w,width=640*w/h,zoom=3*h/640,height=tourCamera(width,course.camera);
     const kartHalf=220*playerScale(w*3,h*3,3)*BEHIND/(FOCAL*zoom);
     const uploads:Uint8Array[]=[],atlas=Buffer.alloc(16*16*4);
-    const colors:Record<string,number[]>={bitume:[255,0,0],tablier:[255,255,0],vibreur:[0,255,0],bois:[255,0,255],herbe:[255,0,255]};
+    const colors:Record<string,number[]>={bitume:[255,0,0],tablier:[255,255,0],vibreur:[0,255,0],rouge:[255,0,255],gravier:[255,0,255],braise:[255,0,255],bois:[255,0,255],herbe:[255,0,255]};
     let tile=0;
     const textures={
         exists:()=>false,addUint8Array:(_:string,data:Uint8Array)=>{uploads.push(data);},
@@ -42,6 +54,7 @@ export function composite(dir:string,level:number,w:number,stations:number[]) {
     }};
     const ground=new Ground3d({textures,add} as never);
     ground.ready(track,new MeadowAtlas({} as never,'panda').palette,course);
+    const stream:Buffer[]=[];
     const commands:string[]=[];
     const views=stations.map(i=>{
         const p=required(track.points[i]),q=required(track.points[(i+1)%96]);
@@ -63,29 +76,95 @@ export function composite(dir:string,level:number,w:number,stations:number[]) {
             const v=Array.isArray(value) ? value : [value];
             commands.push(name,String(v.length),...v.map(String));
         });
-        const layers=tourBatches(track,course,pages,camera,along,width,0,false,zoom,kartHalf)
-            .filter(b=>b.depth<1.9 && b.indices.length).map(b=>{
-                const xy:number[]=[];
-                for(const [j,k] of b.indices.entries()) if(j%4!==3) {
-                    xy.push(2*(required(b.vertices[k*4])-180)/width,1-required(b.vertices[k*4+1])/320);
+        const scene=tourBatches(track,course,pages,camera,along,width,0,false,zoom,kartHalf);
+        if(full) {
+            const sheet=required(pages.get('obstacles')),{w,h}=sheet.meta.size;
+            const [name,base,centre]=level===23 ? ['pot',147/.91,226] as const :
+                level===26 ? ['roche',67,79] as const : level===29 ? ['gresRouge',81,81] as const : ['bloc',80,81] as const;
+            const f=required(sheet.frames[name]).frame;
+            for(const tree of track.trees) {
+                const p=projectPoint(tree,camera);
+                if(!p) continue;
+                const scale=Math.min(tree.radius*p.scale/base,2/zoom);
+                const vertices=[];
+                for(const u of [0,1]) for(const v of [0,1]) {
+                    vertices.push(p.x+(u*f.w-centre)*scale,p.y+(v-1)*f.h*scale,(f.x+u*f.w)/w,(f.y+v*f.h)/h);
                 }
-                return {depth:b.depth,data:[xy.length/2,b.alpha ?? 1,...xy]};
-            });
-        layers.push({depth,data:[0,1]});
+                scene.push({page:'obstacles',vertices,depth:3+100/(1+p.depth),indices:[0,1,2,0,1,2,3,0]});
+            }
+        }
+        // Perspective-correct UV and depth per corner. Use the actual
+        // silhouettes so openings in arches and ledges remain transparent.
+        const layers=scene.filter(b=>(full || b.depth<1.9) && b.indices.length).map(b=>{
+            const xy:number[]=[];
+            for(let j=0;j<b.indices.length;j+=4) {
+                const tri=b.indices.slice(j,j+3);
+                const ys=tri.map(k=>required(b.vertices[k*4+1]));
+                if(!sharp && (Math.min(...ys)>534 || Math.max(...ys)<369)) continue;
+                for(const k of tri) {
+                    const z=b.rockDepths?.[k] ?? b.floorDepths?.[k] ?? b.edgeDepths?.[k>>1] ?? b.plane?.z[k>>1] ??
+                        (b.depth>3 ? 100/(b.depth-3)-1 : 0);
+                    xy.push(2*(required(b.vertices[k*4])-180)/width,1-required(b.vertices[k*4+1])/320,
+                        required(b.vertices[k*4+2]),required(b.vertices[k*4+3]),z);
+                }
+            }
+            const mask=full ? keys.indexOf(b.page)+1 : 0;
+            const alpha=b.alpha ?? 1;
+            const sheet=required(pages.get(b.page)),ratio=sheet.resident ?? 1;
+            // A constant-colour return has no painted texture axes.
+            const face=level===29 ? b.rockDepths : b.plane && b.vertices[2]!==b.vertices[10];
+            const size=sheet.meta.size;
+            const info=sharp && face ? [Math.floor(size.w*ratio),Math.floor(size.h*ratio),b.rockFootprint ?? 0,
+                ...(b.rockMap ?? [0,0,0,0]),...(b.rockLimits ?? [0,0,0,0])] : [];
+            return {info,depth:b.depth,fade:b.depth>3 && alpha<1,alpha,mask,xy};
+        }).filter(layer=>layer.xy.length);
+        layers.push({info:[],depth,fade:false,alpha:1,mask:0,xy:[]});
         commands.push('frame',String(layers.length));
-        for(const layer of layers.sort((a,b)=>a.depth-b.depth)) commands.push(layer.data.join(' '));
+        stream.push(Buffer.from(commands.join(' ')+'\n'));
+        commands.length=0;
+        // Transfer the same float precision as the vertex buffer.
+        for(const {alpha,mask,xy,info} of layers.sort((a,b)=>Number(a.fade)-Number(b.fade) || a.depth-b.depth)) {
+            stream.push(Buffer.from([xy.length/5,alpha,mask,...(sharp && xy.length ? info.length ? info : [0,0,0,0,0,0,0,0,0,0,0] : [])].join(' ')+'\n'));
+            if(xy.length) stream.push(Buffer.from(Float32Array.from(xy).buffer));
+        }
     }
     const source=join(dir,'ground.frag');
-    writeFileSync(source,required(shader).fragmentSource);
+    const groundSource=required(shader).fragmentSource;
+    writeFileSync(source,sharp ? groundSource.replace('void main','void surface')+
+        '\nvoid main(){surface();gl_FragColor=vec4(0.,0.,0.,1.);}' : groundSource);
+    const probe=join(dir,'walls.frag');
+    if(sharp) writeFileSync(probe,wallProbe());
     const input=join(dir,'frames');
-    writeFileSync(input,Buffer.concat([...uploads,atlas,Buffer.from(commands.join(' '))]));
+    writeFileSync(input,Buffer.concat([...uploads,atlas,Buffer.from([masks.length/2]),...masks,...stream]));
     const fd=openSync(input,'r');
-    const result=spawnSync(join(dir,'composite'),[String(w),String(h),source],{
-        stdio:[fd,'pipe','pipe'],maxBuffer:36_000_000,
+    const result=spawnSync(join(dir,'composite'),[String(w),String(h),source,...(sharp ? [probe] : [])],{
+        stdio:[fd,'pipe','pipe'],maxBuffer:sharp ? views.length*w*h*4 : 36_000_000,
         env:{...process.env,EGL_PLATFORM:'surfaceless',LIBGL_ALWAYS_SOFTWARE:'1'}});
     closeSync(fd);
     if(result.error) throw result.error;
     if(result.status!==0) throw new Error('GLES '+String(result.status)+' '+result.stderr.toString());
+    if(sharp) {
+        if(result.stdout.length!==views.length*w*h*4) throw new Error('incomplete wall frames');
+        // Blue 254 carries the red intensity of the procedural surface.
+        // Count horizontal contrasts of at least 12 levels within that surface.
+        let peak=0,over=0,count=0,stone=0,edges=0;
+        for(let i=0;i<result.stdout.length;i+=4) {
+            if(required(result.stdout[i+2])===254) {
+                stone++;
+                if(i%(4*w) && result.stdout[i-2]===254 &&
+                    Math.abs(required(result.stdout[i])-required(result.stdout[i-4]))>=12) edges++;
+                continue;
+            }
+            if(required(result.stdout[i+2])!==255) continue;
+            const size=(256*required(result.stdout[i])+required(result.stdout[i+1]))/100;
+            count++;
+            peak=Math.max(peak,size);
+            if(size>2) over++;
+        }
+        const detail=edges/stone;
+        console.log({level,w,peak,over,count,stone,detail});
+        return {peak,over,count,stone,detail};
+    }
     const errors:string[]=[];
     const first=Math.floor(h*.17),rows=Math.floor(h*.42)-first;
     if(result.stdout.length!==views.length*rows*w*4) throw new Error('incomplete GLES frames');
@@ -94,19 +173,29 @@ export function composite(dir:string,level:number,w:number,stations:number[]) {
         const bridge=level===24 && i!==undefined && i>=54 && i<=61;
         let front=0,under=0,contact=0;
         const kerb=[0,0],rock=[0,0],voids=[0,0];
-        for(let row=0;row<rows;row++) for(let x=0;x<w;x++) {
-            const k=4*((frame*rows+row)*w+x);
-            const r=required(result.stdout[k]),g=required(result.stdout[k+1]),b=required(result.stdout[k+2]);
-            const side=x<w/2 ? 0 : 1;
-            if(r>140 && b<40 && (bridge ? g>150 : g<40) && Math.abs(x-w/2)<.15*w) {
-                if(row+first<h*.26) under++;
-                else front++;
+        let clear=0;
+        for(let row=0;row<rows;row++) {
+            let streak=0,widest=0;
+            for(let x=0;x<w;x++) {
+                const k=4*((frame*rows+row)*w+x);
+                const r=required(result.stdout[k]),g=required(result.stdout[k+1]),b=required(result.stdout[k+2]);
+                const side=x<w/2 ? 0 : 1;
+                // Red asphalt, yellow timber and white paint or boost
+                // all belong to the same connected driveable interval.
+                streak=r>140 && (b<60 || g>120) && Math.abs(x-w/2)<.32*w ? streak+1 : 0;
+                widest=Math.max(widest,streak);
+                if(r>140 && b<40 && (bridge ? g>150 : g<40) && Math.abs(x-w/2)<.15*w) {
+                    if(row+first<h*.26) under++;
+                    else front++;
+                }
+                if(b>200 && r>140 && g<40 && Math.abs(x-w/2)<20 && Math.abs(row+first-h*.22)<5) contact++;
+                if(g>140 && r<40 && b<40) kerb[side]=required(kerb[side])+1;
+                if(b>200 && r>140 && g<40) rock[side]=required(rock[side])+1;
+                if(b>200 && r<40 && g<40 && Math.abs(x-w/2)>.3*w) voids[side]=required(voids[side])+1;
             }
-            if(b>200 && r>140 && g<40 && Math.abs(x-w/2)<20 && Math.abs(row+first-h*.22)<5) contact++;
-            if(g>140 && r<40 && b<40) kerb[side]=required(kerb[side])+1;
-            if(b>200 && r>140 && g<40) rock[side]=required(rock[side])+1;
-            if(b>200 && r<40 && g<40 && Math.abs(x-w/2)>.3*w) voids[side]=required(voids[side])+1;
+            if(widest>=Math.min(.22*w,.32*h)) clear++;
         }
+        if(full && i!==undefined && clear<.65*rows) errors.push(JSON.stringify({i,clear,rows}));
         if(i===undefined) {
             if(contact<300) errors.push(JSON.stringify({frame,contact}));
             continue;
@@ -114,9 +203,35 @@ export function composite(dir:string,level:number,w:number,stations:number[]) {
         // In the hairpin the next length of roadway fills the right side.
         const cliff=i<18 || (i>=28 && i<49) ? 1 : 0;
         const canyon=bridge ? Math.min(...voids) : Math.min(...rock,required(voids[cliff]));
-        if(Math.min(front,under,...kerb)<100 || (level===24 && canyon<100)) {
+        if(Math.min(front,under,...kerb)<100 || (level===24 && canyon<100) || (level===29 && Math.min(...rock)<100)) {
             errors.push(JSON.stringify({i,front,under,kerb,rock,voids}));
         }
     }
     return errors;
+}
+
+// Give the base coat a colour outside the output gamut. Any contribution
+// from it survives the real fragment shader, including an added detail layer.
+// Invert the perspective UV Jacobian at each visible sample. The buffer is
+// CSS-sized, the physical display has three pixels per sample along each axis.
+function wallProbe() {
+    return `#extension GL_OES_standard_derivatives : enable
+#define ROCK_DERIVATIVES
+`+streetFragment.replace('varying vec2 paint;',`uniform vec2 paint;
+uniform vec2 pixels;`).replace('void main()', 'void surface()')
+        .replace('texture2D(sheet,uv)', 'vec4(vec3(4096.),texture2D(sheet,vec2(uv.x,1.-uv.y)).a)')+`
+void main(){
+    float w=gl_FragCoord.w;
+    vec2 p=uv*pixels*w;
+    vec2 x=dFdx(p)-uv*pixels*dFdx(w),y=dFdy(p)-uv*pixels*dFdy(w);
+    float det=abs(x.x*y.y-x.y*y.x);
+    float size=3.*w*max(length(vec2(x.x,y.x)),length(vec2(x.y,y.y)))/max(det,1.e-16);
+    surface();
+    float code=min(65535.,ceil(size*100.));
+    if(pixels.x>0. && gl_FragColor.r<=1.5){
+        gl_FragColor=vec4(gl_FragColor.r,0.,254./255.,1.);
+        return;
+    }
+    gl_FragColor=pixels.x>0. && det>0. ? vec4(floor(code/256.),mod(code,256.),255.,255.)/255. : vec4(0.,0.,0.,1.);
+}`;
 }

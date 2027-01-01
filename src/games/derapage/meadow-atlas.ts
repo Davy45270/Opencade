@@ -36,6 +36,7 @@ interface FrameRect { x:number; y:number; w:number; h:number }
 /** Share of its painted size at which a page of scenery stays in memory. */
 export function residentScale(tour:Tour,page:string):number {
     const atlas=tour.facadeAtlas;
+    if(tour.sand==='gorges' && page==='lieu5') return .74;
     if(atlas) return page===atlas.page ? 1 : atlas.otherScale;
     if(tour.sand==='beach') {
         // Keep the taller palms and the timber gateway sharp on dense screens.
@@ -141,7 +142,7 @@ export class MeadowAtlas {
         else if(name==='obstacles') names=resident ? [resident.obstacle,resident.bonus] : tour?.painted ?? ['borne','futs','casiers'];
         else if(place) {
             names=frames(place);
-            if(tour?.sand==='canyon') names.push('boutG','boutD','socle'+String(tour.places.indexOf(place)));
+            if(tour?.sand==='canyon' || tour?.sand==='gorges') names.push('boutG','boutD','socle'+String(tour.places.indexOf(place)));
             if(tour?.passage?.posts) for(const [,name] of place.crossings) if(name!=='porte' && name!=='portes' && name!=='portail' && name!=='arrivee') names.push('pilier'+name,name+'Haut');
             for(const name of frames(place)) if(tour?.gables?.[name]) names.push(tour.gables[name][0]);
         }
@@ -157,6 +158,7 @@ export class MeadowAtlas {
         else if(name==='arbres') names=[...new Set(paintedTrees[this.kit])];
         else names=(shared[name] ?? poses+(name.endsWith('-rival') ? turned : '')).split(' ');
         if(name==='piste' && tour?.sand==='canyon') names.push('tablier');
+        if(name==='piste' && tour?.sand==='gorges') names.push('rouge','gravier','braise');
         if(name==='piste' && tour?.flags) names.push(...tour.flags);
         if(name==='piste' && tour?.sand==='beach') names.push('jardin','cieljardin','large','ciellarge');
         const [data,blob]=await Promise.all([

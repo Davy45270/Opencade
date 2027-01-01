@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Engine } from '../src/engines/derapage/engine';
 import { kartFootprint, nearest } from '../src/engines/derapage/track';
 import { hazardZones, clipNear, decodeDistance, encodeDistance, GROUND_FRAGMENT, tourShader, groundField, meadowMaterials, SDF_RANGE } from '../src/games/derapage/ground3d';
-import { BEHIND, groundPolygon, projectPoint, setCameraHeight, CAMERA_HEIGHT } from '../src/games/derapage/view3d';
+import { BEHIND, tourCamera, FOCAL, HORIZON, groundPolygon, projectPoint, setCameraHeight, CAMERA_HEIGHT } from '../src/games/derapage/view3d';
 
 vi.setConfig({testTimeout:20000});
 
@@ -224,6 +224,13 @@ it('painted hazards, bridges, slalom, berms and quays keep world coordinates',as
             if(key==='lineBetween') vertices.push({x:Number(args[0]),y:Number(args[1])});
         }});
         draw3d(graphics as never,snapshot,()=>{},undefined,undefined,undefined,undefined,true,undefined,360,0,0,true,true);
+        if(ink===0xffe6a1) {
+            expect(vertices.some(v=>Math.hypot(v.x-expected.x,v.y-expected.y)<1e-5)).toBe(true);
+            vertices.length=0;
+            draw3d(graphics as never,snapshot,()=>{},undefined,undefined,undefined,undefined,true,undefined,360,0,0,true,true,undefined,true,false,false,true);
+            expect(vertices).toHaveLength(0);
+            return;
+        }
         if(ink===0xd0a267) {
             expect(vertices.length).toBeGreaterThan(0);
             vertices.length=0;
@@ -603,7 +610,7 @@ it('course 17 uses the park sand, chalk and four acceleration pads',async()=>{
     expect(names).toEqual(['bitume','herbe','vibreur','ligne','acceleration','bois','craie']);
 });
 
-describe.each([3,14,17,24])('course %i painted ground',level=>{
+describe.each([3,14,17,24,29])('course %i painted ground',level=>{
     const track=new Engine(level,28).track;
     // Bilinear sampling at texel centres, as on the phone.
     function sample(bytes:Uint8Array,size:number,channel:number,x:number,y:number) {
@@ -651,7 +658,7 @@ describe.each([3,14,17,24])('course %i painted ground',level=>{
         const {tours}=await import('../src/games/derapage/places');
         const f=groundField(track,1024,true,tours[level]);
         const town=level===3;
-        expect(tourShader(town ? 1 : 4,false,false,false,[],town ? 'beach' : level===24 ? 'canyon' : level===14 ? 'fair' : true)).toContain(town ? 'd=10.*field.g-7.;' : 'd=8.*field.g-5.5;');
+        expect(tourShader(town ? 1 : 4,false,false,false,[],town ? 'beach' : level===29 ? 'gorges' : level===24 ? 'canyon' : level===14 ? 'fair' : true)).toContain(town ? 'd=10.*field.g-7.;' : 'd=8.*field.g-5.5;');
         const k=f.size/f.extent;
         let worst=0;
         for(const [i,p] of track.points.entries()) {
@@ -659,11 +666,11 @@ describe.each([3,14,17,24])('course %i painted ground',level=>{
             if(!a || !b) throw new Error('Missing join');
             const length=Math.hypot(b.x-a.x,b.y-a.y);
             const dx=(b.x-a.x)/length,dy=(b.y-a.y)/length;
-            for(const radius of town ? [3.43,7.05,8.25] : level===24 ? [3.43,4.25,5.45] : level===14 ? [3.43,5.53,6.73] : [3.43,5.15,6.35]) for(const sign of [-1,1]) {
+            for(const radius of town ? [3.43,7.05,8.25] : level===29 ? [3.43,3.65,4.85] : level===24 ? [3.43,4.25,5.45] : level===14 ? [3.43,5.53,6.73] : [3.43,5.15,6.35]) for(const sign of [-1,1]) {
                 const x=p.x-sign*dy*radius,y=p.y+sign*dx*radius;
                 const d=(s:number)=>(town ? 10 : 8)*sample(f.data,f.size,1,(x+s*dx-f.x)*k-.5,(y+s*dy-f.y)*k-.5)-(town ? 7 : 5.5);
                 worst=Math.max(worst,Math.abs(d(-.25)-d(.25)));
-                expect(d(0)).toBeCloseTo(radius-(town ? 9.85 : level===24 ? 7.05 : level===14 ? 8.33 : 7.95),0);
+                expect(d(0)).toBeCloseTo(radius-(town ? 9.85 : level===29 ? 6.46 : level===24 ? 7.05 : level===14 ? 8.33 : 7.95),0);
             }
         }
         expect(worst).toBeLessThan(.09);
@@ -707,13 +714,26 @@ it('course 24 spans the gorge on planks with two open flanks and a continuous pe
     }
     expect(shade).toBe(255);
     const shader=tourShader(6,false,false,false,[],'canyon');
-    expect(shader).toContain('mirrored(uStone,w.yx/6.)');
+    const tile=Number(/planks=mirrored\(uStone,w.yx\/([0-9.]+)\)/.exec(shader)?.[1]);
+    // At the nearest visible corner the norm of the projection
+    // Jacobian bounds the size of either plank axis at any heading.
+    for(const [w,h] of [[390,844],[844,390],[430,932],[932,430]] as const) {
+        const width=w*640/h;
+        const height=tourCamera(width,tours[24]?.camera);
+        const near=height*FOCAL/(640-HORIZON);
+        const pixels=Math.hypot(FOCAL,width/2,640-HORIZON)*h*3/640/near;
+        expect(tile).toBeGreaterThan(0);
+        expect(tile*pixels/201).toBeLessThanOrEqual(2);
+    }
     expect(shader).toContain('discard');
     expect(shader).toContain('asphalt=mix(asphalt,planks,mark.b)');
 },20000);
 
 describe('offscreen GLES composite',()=>{
-    it.for([390,844])('keeps both kerbs and the driving surface over the scenery at width %i',{timeout:20000},async(w,ctx)=>{
+    it.for([
+        [24,390,'kerbs'],[24,844,'kerbs'],[29,390,'kerbs'],[29,844,'kerbs'],
+        [29,390,'wall sharpness'],[29,844,'wall sharpness'],
+    ] as const)('course %i at width %i checks %s',{timeout:20000},async([course,w,checkName],ctx)=>{
         const {composite}=await import('./derapage-composite');
         const dir=mkdtempSync(join(tmpdir(),'derapage-gl-'));
         try {
@@ -723,8 +743,17 @@ describe('offscreen GLES composite',()=>{
             const check=spawnSync('cc',[checkFile,...flags]);
             if(check.status!==0) return ctx.skip('EGL/GLES indisponible');
             execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
-            expect(composite(dir,24,w,Array.from({length:96},(_,i)=>i))).toEqual([]);
-            for(const level of [3,14,17]) expect(composite(dir,level,w,[5,32,78]),String(level)).toEqual([]);
+            if(checkName==='wall sharpness') {
+                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>10+i),true);
+                expect(walls.peak).toBeLessThanOrEqual(2);
+                expect(walls.over).toBe(0);
+                expect(walls.count).toBeGreaterThan(100_000);
+                expect(walls.stone).toBeGreaterThan(w===390 ? 3_000_000 : 3_800_000);
+                expect(walls.detail).toBeGreaterThan(w===390 ? .14 : .065);
+                return;
+            }
+            expect(composite(dir,course,w,Array.from({length:96},(_,i)=>i))).toEqual([]);
+            if(course===24) for(const level of [3,14,17]) expect(composite(dir,level,w,[5,32,78]),String(level)).toEqual([]);
         } finally { rmSync(dir,{recursive:true}); }
     });
 });

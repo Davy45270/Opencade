@@ -706,7 +706,8 @@ function groundMarks(g: Phaser.GameObjects.Graphics, t: Track, camera: Camera, l
                 }
             }
         }
-        for(const {a,b} of t.bermEdges) {
+        // The painted shoulders already follow the banked turns.
+        if(!paintedRails) for(const {a,b} of t.bermEdges) {
             const len=Math.hypot(b.x-a.x,b.y-a.y), x=(b.y-a.y)/len,y=(a.x-b.x)/len;
             fill([{x:a.x+x,y:a.y+y},{x:b.x+x,y:b.y+y},{x:b.x-x,y:b.y-y},{x:a.x-x,y:a.y-y}],0xffe6a1);
         }

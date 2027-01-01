@@ -179,6 +179,12 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
         if(tour?.coast) continue; // Shore and rails occupy green and alpha instead.
         if(painted && segment>=0) {
             if(range>0) mark[index+1]=Math.round(255*(required(t.heights[segment])-low)/range);
+            if(tour?.sand==='gorges') {
+                const city=Math.min((segment-34)/4,(58-segment)/3);
+                const desert=Math.min((segment-55)/3,(96-segment)/4);
+                mark[index+1]=Math.round(255*Math.max(0,Math.min(1,city)));
+                mark[index+2]=Math.round(255*Math.max(0,Math.min(1,desert)));
+            }
             if(tour?.sand==='beach') mark[index+1]=segment>=76 ? 255 : 0;
         }
         // Bake large broken patches into the spare alpha channel once.
@@ -186,7 +192,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
         if(painted) {
             const x=(k+.5)*extent/markSize+x0,y=(j+.5)*extent/markSize+y0;
             const patch=Math.sin(.21*x+Math.sin(.36*y))+Math.cos(.17*y+Math.sin(.47*x))+.23*Math.sin(.84*x+.71*y);
-            mark[index+3]=tour && mark[index+2]===255 ? 0 : Math.round(128+115*Math.tanh(patch*1.5));
+            mark[index+3]=tour && tour.sand!=='gorges' && mark[index+2]===255 ? 0 : Math.round(128+115*Math.tanh(patch*1.5));
         } else mark[index+3]=255;
     }
     if(tour?.coast) paintCoast(t,tour,mark,markSize,x0,y0,extent,owner,best,size);
@@ -274,6 +280,8 @@ export function meadowMaterials(frame: (name: string) => AtlasCut,tour:boolean|T
     };
     const base={uAsphalt:rect('bitume'),uGrass:rect('herbe'),uStripe:rect('vibreur'),uChecks:rect('ligne'),uBoost:rect('acceleration')};
     if(!tour) return base;
+    if(typeof tour!=='boolean' && tour.sand==='gorges') return {...base,uWood:rect('bois'),uChalk:rect('craie'),
+        uStone:rect('rouge'),uSquare:rect('gravier'),uMeadow:rect('braise')};
     if(typeof tour!=='boolean' && tour.sand==='canyon') return {...base,uWood:rect('bois'),uChalk:rect('craie'),uStone:rect('tablier')};
     if(typeof tour!=='boolean' && tour.sand) return {...base,uWood:rect('bois'),uChalk:rect('craie')};
     if(typeof tour!=='boolean' && tour.hazards) return {...base,uChalk:rect('craie'),
@@ -642,7 +650,7 @@ export class Ground3d {
             const {lava,jumps,gap}=t.circuit;
             return 'derapage-hazards-'+[lava?.length ?? 0,jumps.length,gap?.length ?? 0,t.boosts.length].join('-');
         }
-        const prefix=tour.sand==='canyon' ? 'derapage-canyon-' : tour.sand==='fair' ? 'derapage-fair-' : tour.sand==='beach' ? 'derapage-arches-' : tour.sand ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
+        const prefix=tour.sand==='gorges' ? 'derapage-gorges-' : tour.sand==='canyon' ? 'derapage-canyon-' : tour.sand==='fair' ? 'derapage-fair-' : tour.sand==='beach' ? 'derapage-arches-' : tour.sand ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
         return prefix+String(t.boosts.length);
     }
     private track?: Track;
@@ -680,7 +688,7 @@ export class Ground3d {
                 const disk=tour && tour.folder!=='pres' && !tour.sand && !tour.hazards ? scene.textures.get(meadowKey('disque')) : texture;
                 const frames=meadowMaterials(name => (name==='acceleration' ? disk : texture).get(name),tour);
                 const tiles=tour?.hazards;
-                const means=tour?.sand==='canyon' ? {bitume:[65,54,69],vibreur:[221,113,80]} : tour?.sand==='fair' ? {bitume:[40,49,73],vibreur:[224,103,103]} : tour?.sand==='beach' ? {bitume:[54,53,71],vibreur:[226,113,77]} : tour?.sand ? {bitume:[91,71,80],vibreur:[229,121,94]} : materials;
+                const means=tour?.sand==='gorges' || tour?.sand==='canyon' ? {bitume:[65,54,69],vibreur:[221,113,80]} : tour?.sand==='fair' ? {bitume:[40,49,73],vibreur:[224,103,103]} : tour?.sand==='beach' ? {bitume:[54,53,71],vibreur:[226,113,77]} : tour?.sand ? {bitume:[91,71,80],vibreur:[229,121,94]} : materials;
                 Object.assign(this.uniforms,frames,padUniforms(t,tour ? t.boosts.length : undefined),{
                     ...(tiles ? {...hazardUniforms(t),uRockMean:tiles.rock.map(v=>v/255),uLavaMean:tiles.lava.map(v=>v/255)} : tour && !tour.coast ? {uBridge:bridgeAxis(t,tour)} : {}),
                     uLift:tiles || tour?.sand ? [0,0,0] : contrastLift(materials),uRoadMean:(tiles?.asphalt ?? means.bitume).map(v=>v/255),uStripeMean:(tiles?.stripe ?? means.vibreur).map(v=>v/255),

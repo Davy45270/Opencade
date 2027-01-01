@@ -20,15 +20,75 @@ precision highp float;
 uniform sampler2D sheet;
 varying vec2 uv;
 varying vec2 paint;
+uniform vec4 rockMap;
+uniform vec4 rockLimits;
+
+// Continuous along a bank and across the join with its overhang.
+float hash(vec2 p){
+    vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+}
+float stone(vec2 p){
+    vec2 i=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+               mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y)-.5;
+}
+vec3 sandstone(vec2 p,float detail){
+    // Wind-carved folds, with thinner beds pinching out in their hollows.
+    float fold=stone(p*vec2(.108,.143));
+    float ledge=stone(p*vec2(.26,.32)+fold);
+    float chip=stone(p*vec2(2.4,5.));
+    float grit=detail*stone(p*vec2(12.,20.));
+    float y=p.y+.22*p.x+6.*fold+1.6*ledge+.096*chip+.023*grit;
+    float bed=stone(vec2(p.x*.095,y*.52));
+    float lamina=stone(vec2(p.x*.42,y*2.7));
+    float edge=fract(y*.56+.41*bed+.13*lamina);
+    float cut=smoothstep(.04,.31,ledge+.3*chip+.1);
+    float crack=abs(fract(.28*p.x+.39*ledge+.09*bed+.024*chip)-.5);
+    float shade=.49+.46*fold+.62*bed+.34*ledge+.19*lamina+.09*chip+.075*grit;
+    shade+=detail*(.19*smoothstep(.62,1.,edge)-.17*(1.-smoothstep(.0,.16,edge)));
+    cut*=detail;
+    shade-=cut*.42*(1.-smoothstep(.002,.016,crack));
+    shade+=cut*.19*(1.-smoothstep(.0,.012,abs(crack-.022)));
+    shade+=detail*.11*stone(vec2(.8*p.x,8.*y));
+    vec3 red=mix(vec3(.32,.096,.24),vec3(.88,.365,.36),smoothstep(-.1,.68,shade));
+    return mix(red,vec3(1.,.79,.52),smoothstep(.58,1.12,shade));
+}
 void main(){
     vec4 c=texture2D(sheet,uv);
-    if(c.a<.5) discard;
-    gl_FragColor=vec4(c.rgb*paint.y/c.a,1.)*paint.x;
+    if(paint.y<0.){
+        vec2 p=vec2(uv.x,1.-uv.y)*rockMap.xy+rockMap.zw;
+        float size=-paint.y*gl_FragCoord.w;
+        float detail=smoothstep(.02,.08,gl_FragCoord.w);
+#ifdef ROCK_DERIVATIVES
+        // Differentiate the affine numerator before perspective division.
+        // The inverse Jacobian gives screen pixels per resident texel.
+        float z=gl_FragCoord.w;
+        vec2 t=uv*rockLimits.zw;
+        vec2 a=dFdx(t*z)-t*dFdx(z),b=dFdy(t*z)-t*dFdy(z);
+        detail=1.-smoothstep(.035,.22,max(length(dFdx(p)),length(dFdy(p))));
+        size=z*max(length(vec2(a.x,b.x)),length(vec2(a.y,b.y)))/max(1.e-16,abs(a.x*b.y-b.x*a.y));
+#endif
+        if(c.a<.5) discard;
+        // A shared strip of stone hides differences in painting resolution
+        // both at the cornice and where the bank changes direction.
+        float edge=min(p.x-rockLimits.x,rockLimits.y-p.x);
+        float inside=smoothstep(.0,2.4,edge)*(1.-smoothstep(10.,14.6,p.y));
+        float mural=inside*(1.-smoothstep(1.34,1.98,size));
+        gl_FragColor=vec4(mix(sandstone(p,detail),c.rgb/c.a,mural),1.)*paint.x;
+    }else{
+        if(c.a<.5) discard;
+        gl_FragColor=vec4(c.rgb*paint.y/c.a,1.)*paint.x;
+    }
 }`;
 
 function pipeline(gl:WebGLRenderingContext) {
+    const fragment=gl.getExtension('OES_standard_derivatives') ?
+        '#extension GL_OES_standard_derivatives : enable\n#define ROCK_DERIVATIVES\n'+streetFragment : streetFragment;
     const program=gl.createProgram();
-    for(const [type,source] of [[gl.VERTEX_SHADER,streetVertex],[gl.FRAGMENT_SHADER,streetFragment]] as const) {
+    for(const [type,source] of [[gl.VERTEX_SHADER,streetVertex],[gl.FRAGMENT_SHADER,fragment]] as const) {
         const shader=gl.createShader(type);
         if(!shader) {
             gl.deleteProgram(program);
@@ -48,7 +108,8 @@ function pipeline(gl:WebGLRenderingContext) {
         throw new Error(error ?? 'Street program');
     }
     const buffer=gl.createBuffer();
-    return {program,buffer,viewport:gl.getUniformLocation(program,'viewport'),gl};
+    return {program,buffer,rockMap:gl.getUniformLocation(program,'rockMap'),
+        rockLimits:gl.getUniformLocation(program,'rockLimits'),viewport:gl.getUniformLocation(program,'viewport'),gl};
 }
 
 // A single Extern shares Phaser's depth attachment and the resident pages.
@@ -73,7 +134,7 @@ export class StreetPass {
                 this.detach=()=>{ renderer.off('losewebgl',this.lost); };
             }
             this.resources ??= pipeline(gl);
-            const {program,buffer,viewport}=this.resources;
+            const {program,buffer,viewport,rockMap,rockLimits}=this.resources;
             // YieldContext selects normal premultiplied blending. Leave it
             // untouched for both the cutouts and the translucent pass.
             const groups=new Map<string,Batch[]>();
@@ -98,9 +159,14 @@ export class StreetPass {
                     n=0;
                 };
                 for(let k=start;k<end;k++) {
-                    const {vertices,plane,edgeDepths,floorDepths,depth,alpha,light:shade=1}=required(list[k]);
+                    const {vertices,plane,rockDepths:rock,rockFootprint,rockMap:map,rockLimits:limits,edgeDepths,floorDepths,depth,alpha,light:shade=1}=required(list[k]);
+                    if(map && limits) {
+                        if(n) flush();
+                        gl.uniform4f(rockMap,...map);
+                        gl.uniform4f(rockLimits,...limits);
+                    }
                     const z=100/(depth-3)-1,depths=plane?.z ?? edgeDepths;
-                    const opacity=alpha ?? 1,light=plane?.wall ? .72 : shade;
+                    const opacity=alpha ?? 1,light=rockFootprint ? -rockFootprint : plane?.wall ? .72 : shade;
                     const data=this.data;
                     for(let i=0;i<vertices.length;i+=16) {
                         if(n===data.length) flush();
@@ -113,7 +179,7 @@ export class StreetPass {
                             data[p+1]=matrix.getY(x,y);
                             data[p+2]=required(vertices[j+2]);
                             data[p+3]=required(vertices[j+3]);
-                            data[p+4]=floorDepths?.[j>>2] ?? depths?.[j>>3] ?? z;
+                            data[p+4]=rock?.[j>>2] ?? floorDepths?.[j>>2] ?? depths?.[j>>3] ?? z;
                             data[p+5]=opacity;
                             data[p+6]=light;
                         }

@@ -20,7 +20,8 @@ export function riverView([x=0,y=0,dx=0,dy=0]:number[],camera:Vec):number[] {
 
 // Only the six-place renderer uses this field layout. The panorama covers
 // the sky and all depths beyond 99 units, including the old haze transition.
-export function tourFragment(pads:string[],padFunction:string,projection:string,range:number,relief:number,coast=false,frost=false,canals=false,zones:{kind:string}[]=[],park:boolean|'park'|'beach'|'fair'|'canyon'=false):string {
+export function tourFragment(pads:string[],padFunction:string,projection:string,range:number,relief:number,coast=false,frost=false,canals=false,zones:{kind:string}[]=[],park:boolean|'park'|'beach'|'fair'|'canyon'|'gorges'=false):string {
+    const red=park==='gorges';
     const canyon=park==='canyon';
     const hazards=zones.length>0;
     const uniforms=hazards ? `uniform vec4 uLava, uGap, uRamp, uDeck;
@@ -76,9 +77,18 @@ ${launch}    }
         const b=pads[2*i+1];
         return b ? 'dot(w-'+a+'.xy,w-'+a+'.xy)<dot(w-'+b+'.xy,w-'+b+'.xy) ? '+a+' : '+b : a;
     });
-    const boosts=disk ? 'if(disk.a>0.) color=mix(color,disk.rgb,disk.a);' :
-        (canyon ? pairs : pads).map(name=>'color = padColor(color,w,'+name+');').join('\n    ');
-    const verge=canyon ? '    return mix(sand,mirrored(uGrass,w/8.),smoothstep(6.,9.,d));' : park==='fair' ? '    return mix(sand,mirrored(uGrass,w/9.),smoothstep(8.,10.,d));' : park==='beach' ? '    return mix(mirrored(uGrass,w/9.),sand,mark.g);' : park ? `    vec3 grove=mirrored(uGrass,w/9.)*(.92+.16*mark.a);
+    // The seven discs are disjoint in these world-space bands. Select a
+    // single pad before sampling, including the two on the return straight.
+    const boosts=red && pads.length===7 ? `vec4 pad=w.x < -60. ? (w.y>0. ? uPad5 : uPad6) :
+        w.y>20. ? (w.x>10. ? uPad3 : uPad4) :
+        w.x>20. ? uPad2 : w.x < -20. ? uPad0 : uPad1;
+    color=padColor(color,w,pad);` : disk ? 'if(disk.a>0.) color=mix(color,disk.rgb,disk.a);' :
+        (canyon || red ? pairs : pads).map(name=>'color = padColor(color,w,'+name+');').join('\n    ');
+    const verge=red ? `    vec3 base=mix(mirrored(uGrass,w/15.),sand,mark.g);
+    base=mix(base,mirrored(uStone,w/1.3),mark.b);
+    vec3 grain=mirrored(mark.b>mark.g ? uMeadow : uSquare,w/vec2(19.,9.));
+    base=mix(base,grain,mark.a*.76*mark.g*smoothstep(2.,6.,d)+(.38+.45*mark.a)*mark.b);
+    return mix(base,mirrored(mark.b>.5 ? uSquare : uGrass,w/1.3),(.55-.18*mark.b)*(1.-smoothstep(.025,.12,aa))*(1.-mark.g));` : canyon ? '    return mix(sand,mirrored(uGrass,w/8.),smoothstep(6.,9.,d));' : park==='fair' ? '    return mix(sand,mirrored(uGrass,w/9.),smoothstep(8.,10.,d));' : park==='beach' ? '    return mix(mirrored(uGrass,w/9.),sand,mark.g);' : park ? `    vec3 grove=mirrored(uGrass,w/9.)*(.92+.16*mark.a);
     return mix(sand,grove,smoothstep(5.,7.,d));` : hazards ? '    if(aa>=1.) return uRockMean;\n    return mix(mirrored(uGrass,w/9.),uRockMean,smoothstep(.12,1.,aa));' : frost ? `    vec3 snow=mix(mirrored(uGrass,w/6.),mirrored(uMeadow,w/17.),.55);
     return snow*(1.+(mark.g*2.-1.)*RELIEF+.09*(mark.a-.5));` : coast ? `    float water=(mark.g-.502)*8.22;
     float wet=smoothstep(-aa,aa,water);
@@ -126,7 +136,7 @@ ${launch}    }
         ground=mix(ground,paving,square);
     }
     return mix(ground,river,channel);`;
-    const marks=canyon || coast || hazards ? 'texture2D(uMark,uv)' : 'mix(texture2D(uMark,uv),vec4(0.,.5,0.,1.),smoothstep(20.,38.,d))';
+    const marks=red || canyon || coast || hazards ? 'texture2D(uMark,uv)' : 'mix(texture2D(uMark,uv),vec4(0.,.5,0.,1.),smoothstep(20.,38.,d))';
     const bank=park ? 'sand' : coast ? 'phase.x,phase.y' : 'special,bridge';
     const mixAmount=coast ? 'special*(.88-.53*smoothstep(.085,1.,aa))' : '.51*special*(1.-smoothstep(.12,1.,aa))';
     // Extend the paving to the urban rail while keeping lane markings
@@ -170,13 +180,13 @@ ${projection}
     vec4 field=texture2D(uField,uv);
     float coarse=(2.*field.r-1.)*${range.toFixed(1)};
     float d=coarse;
-${park==='beach' ? '    d=10.*field.g-7.; vec3 sand=mirrored(uWood,w/6.);' : park ? '    d=8.*field.g-5.5; vec3 sand=mirrored(uWood,w/6.);' : canals || hazards ? '    float original=18.*field.g-8.; d=original-(uKerbStyle.y-1.4);' : frost ? '    d=18.*field.g-8.-(uKerbStyle.y-1.4);' : coast ? '    if(coarse<1.75) d=13.*field.g-11.;\n    float original=d; d-=uKerbStyle.y-1.4;' : `    if(abs(coarse+1.)<2.6 || abs(coarse+11.)<2.6)
+${red ? '    d=8.*field.g-5.5; vec3 sand=mirrored(uWood,w/15.);' : park==='beach' ? '    d=10.*field.g-7.; vec3 sand=mirrored(uWood,w/6.);' : park ? '    d=8.*field.g-5.5; vec3 sand=mirrored(uWood,w/6.);' : canals || hazards ? '    float original=18.*field.g-8.; d=original-(uKerbStyle.y-1.4);' : frost ? '    d=18.*field.g-8.-(uKerbStyle.y-1.4);' : coast ? '    if(coarse<1.75) d=13.*field.g-11.;\n    float original=d; d-=uKerbStyle.y-1.4;' : `    if(abs(coarse+1.)<2.6 || abs(coarse+11.)<2.6)
         d=6.*field.g-(coarse < -7. ? 14. : 4.);`}
     vec2 phase=field.ba*2.-1.;
     vec4 mark=${marks};
 ${canyon ? `    float lip=uKerbStyle.y+.35+mark.g*24.;
     if(coarse>lip && coarse>uKerbStyle.w-.5*distance(w,uCamera.xy)) discard;
-    vec3 planks=mirrored(uStone,w.yx/6.);
+    vec3 planks=mirrored(uStone,w.yx/1.3);
     sand=mix(sand,planks,mark.b);
 ` : ''}${surfaces}${disk}    float special=smoothstep(.15,.38,mark.b), bridge=smoothstep(.63,.86,mark.b);
     float road=cover(0.,d,aa*1.5), kerb=cover(${frost ? (1.4+SNOW_KERB_OVERLAP).toFixed(2) : '1.4'},d,aa);
@@ -204,7 +214,7 @@ ${canyon ? '        asphalt=mix(asphalt,planks,mark.b);\n' : ''}        // cos(2
         float line=${canals || hazards ? 'cover(.12,abs(d+.82),aa);' : frost ? '0.;' : coast ? 'max(cover(.09,abs(d+.9),aa),dash*cover(.1,abs(d+1.6),aa));' : 'max(cover(.14,abs(d+1.6),aa),dash*cover(.17,abs(d+2.8),aa));'}
 ${lines}        color=mix(color,asphalt,road);
     }
-${!canyon && park && park!=='beach' && park!=='fair' ? `    if(mark.b>0.) {
+${!red && !canyon && park && park!=='beach' && park!=='fair' ? `    if(mark.b>0.) {
         float path=smoothstep(.04,.96,mark.b);
         float rut=abs(abs(mark.g*8.-4.)-1.08);
         vec3 earth=sand*vec3(.91,.83,.72)*mix(.79,1.,smoothstep(.06,.39,rut));
