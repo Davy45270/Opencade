@@ -27,7 +27,7 @@ const topCases: TreeCase[] = [
     [16, 'ardennes', ['sapin', 'feuillu']], [27, 'alpin', ['sapin']],
 ];
 const rearCases: TreeCase[] = [
-    [8, 'lavandes', ['soucheFleurie']], [12, 'anneaux', ['topiaire']], [5, 'pres', ['feuillu', 'cerisier', 'saule', 'cypres']],
+    [4, 'rocher', []], [8, 'lavandes', ['soucheFleurie']], [12, 'anneaux', ['topiaire']], [5, 'pres', ['feuillu', 'cerisier', 'saule', 'cypres']],
     [16, 'bambou', ['bambou', 'cerisier', 'bambous', 'pin']], [27, 'alpin', ['soucheAlpine']],
 ];
 test('Z44 arbres dessinés par David : essences selon l’ambiance, vue de dessus d’en haut, vue de côté en 3D', async ({ page }, info) => {
@@ -52,6 +52,11 @@ test('Z44 arbres dessinés par David : essences selon l’ambiance, vue de dessu
     await page.waitForFunction(() => window.requireDerapage().view().active === '3d');
     for (const [level, name, expected] of rearCases) {
         const keys = await nearTree(page, level);
+        if (name==='rocher') {
+            expect(keys).toEqual([]);
+            expect(await page.evaluate(()=>window.requireDerapage().read().decorViews)).toContain('bornePort');
+            continue;
+        }
         expect(keys.length).toBeGreaterThan(0);
         expect(keys.every(k => expected.includes(k))).toBe(true);
         await shot(page, `${name}-3d`, 0, 140, 360, 360);

@@ -733,6 +733,10 @@ it('course 24 spans the gorge on planks with two open flanks and a continuous pe
 
 describe('offscreen GLES composite',()=>{
     it.for([
+        [4,390,'kerbs'],[4,844,'kerbs'],[4,390,'wall sharpness',0],[4,844,'wall sharpness',0],
+        [4,390,'wall sharpness',1],[4,844,'wall sharpness',1],
+        [4,390,'wall sharpness',2],[4,844,'wall sharpness',2],
+        [4,390,'wall sharpness',3],[4,844,'wall sharpness',3],
         [1,390,'kerbs'],[1,844,'kerbs'],[1,390,'wall sharpness',0],[1,844,'wall sharpness',0],
         [1,390,'wall sharpness',1],[1,844,'wall sharpness',1],
         [1,390,'wall sharpness',2],[1,844,'wall sharpness',2],
@@ -762,9 +766,9 @@ describe('offscreen GLES composite',()=>{
             if(check.status!==0) return ctx.skip('EGL/GLES indisponible');
             execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
             if(checkName==='wall sharpness') {
-                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===8 || course===21 || course===27) ? i*4+phase : 10+i),true);
+                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===4 || course===8 || course===21 || course===27) ? i*4+phase : 10+i),true);
                 expect(walls.count).toBeGreaterThan(100_000);
-                if((course===1 || course===8 || course===21 || course===27)) {
+                if((course===1 || course===4 || course===8 || course===21 || course===27)) {
                     console.log({course,w,phase,peak:walls.peak});
                     expect(walls.peak).toBeLessThanOrEqual(w===390 ? 9.67 : 25.88);
                     return;

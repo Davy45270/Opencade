@@ -1447,8 +1447,8 @@ export class DerapageScene extends Phaser.Scene {
                 const height = treeHeight(tree) * a.scale;
                 this.drawnTree(treePanel(essence, height*this.zoom), a.x, a.y, treeShown(height,this.zoom), 0, depth, false);
                 return true;
-            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette,Boolean(tour),Boolean(tour?.hazards),tour?.sand==='park',tour?.sand==='museum' || tour?.sand==='lavender' || tour?.sand==='alpine' || tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon' || tour?.sand==='gorges',
-            tour?.sand==='museum' || tour?.sand==='lavender' || tour?.sand==='alpine' || tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon');
+            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette,Boolean(tour),Boolean(tour?.hazards),tour?.sand==='park',tour?.sand==='museum' || (tour?.sand==='lavender' || tour?.sand==='cliff') || tour?.sand==='alpine' || tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon' || tour?.sand==='gorges',
+            tour?.sand==='museum' || (tour?.sand==='lavender' || tour?.sand==='cliff') || tour?.sand==='alpine' || tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon');
             if(meadow && this.groundDrawn) for(const pad of t.boosts) {
                 const q=projectPoint(pad,camera);
                 if(q && pad===t.boosts[0]) this.rampCenter={x:q.x,y:q.y};

@@ -20,7 +20,7 @@ function axis(track:Track,index:number) {
 // Project each occupied rectangle on the same transverse plane. The two
 // posts and the hanging rope share a fade, even on an oblique approach.
 export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
-    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false) {
+    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false) {
     const point=axis(track,index);
     const a=point(0),b=point(1);
     const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
@@ -70,27 +70,50 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
     // The full festoon has almost three times the resolution of the
     // separate lintel. Its transparent centre is removed by the atlas cuts.
     if(lavender && name!=='arrivee') {
-        for(const d of [-20,20]) panel('pilier'+name,d,0,8.2,true);
+        // The quay carries flags on cables. At the hairpin the inner
+        // bank folds behind the preceding wall, leaving no room for posts.
+        if(!cliff || (name!=='pavillons' && name!=='nacre' && name!=='poissons')) {
+            for(const d of [-20,20]) panel('pilier'+name,d,0,8.2,true);
+        }
         for(const x of [-16,-8,0,8,16]) panel(name+'Haut',x,7.6,8,false);
     } else if(alpine && name==='arrivee') {
         // Keep the posts fixed clear of both shoulders. Extend only the
         // checked bunting and the straight wood below the two brackets.
         const {frame:f}=required(atlas.frames[name]);
-        const span=museum ? 38.15 : lavender ? 38.8 : 37.6,period=museum ? 56 : lavender ? 62 : 150,repeats=museum ? 16 : lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
-        const beam=lavender ? 88 : 106,shaft=14,sections=museum ? 20 : lavender ? 14 : 18,extension=sections*shaft;
+        const span=museum ? 38.15 : lavender ? 38.8 : 37.6,period=cliff ? 28 : museum ? 56 : lavender ? 62 : 150,repeats=cliff ? 52 : museum ? 16 : lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
+        const beam=lavender ? 88 : 106,shaft=cliff ? 8 : 14,sections=cliff ? 54 : museum ? 20 : lavender ? 14 : 18,extension=sections*shaft;
         const l=column(-span/2),r=column(span/2);
         if(!l || !r || l.x>=r.x) { batch.indices.length=0; return; }
         const high=(f.h+extension)*unit;
         const top=Math.min(l.y-high*l.scale,r.y-high*r.scale);
         const stretch=pixels*Math.max(unit*Math.max(l.scale,r.scale)*f.h/(f.h-1),
             (r.x-l.x)/full*Math.max(l.depth/r.depth,r.depth/l.depth)*f.w/(f.w-1));
-        fade=Math.min(fade,(2-stretch)*6,(top-reserve)/15,(l.x-left)/8,(right-r.x)/8);
+        // The last turn points past one jamb. Intersect the checked
+        // beam with the two edge rays before applying the pixel cap.
+        const cut=(x:number)=>{
+            const a=(x-l.x)*l.depth,b=(r.x-x)*r.depth;
+            return full*a/(a+b);
+        };
+        const first=cliff && l.x<left ? cut(left) : 0;
+        const last=cliff && r.x>right ? cut(right) : full;
+        fade=cliff ? Math.min(fade,(top-reserve)/15) :
+            Math.min(fade,(2-stretch)*6,(top-reserve)/15,(l.x-left)/8,(right-r.x)/8);
+        const gradient=(r.x-l.x)*l.depth*r.depth/full;
         function piece(x:number,X:number,y:number,Y:number,dx:number,dy:number) {
+            x=Math.max(x,first-dx);
+            X=Math.min(X,last-dx);
+            if(X-x<.001) return;
             const i=batch.vertices.length/4;
             for(const u of [x,X]) {
                 const p=required(column((u+dx-full/2)*unit) ?? undefined);
                 for(const v of [y,Y]) batch.vertices.push(p.x,p.y-(high-(v+dy)*unit)*p.scale,
                     (f.x+.5+u*(f.w-1)/f.w)/w,(f.y+.5+v*(f.h-1)/f.h)/h);
+                if(cliff) {
+                    const v=batch.vertices;
+                    v[v.length-4]=v[v.length-8]=Math.max(left,Math.min(right,p.x));
+                    const scale=Math.max(unit*p.scale*f.h/(f.h-1),gradient/(p.depth*p.depth)*f.w/(f.w-1));
+                    fade=Math.min(fade,(2-scale*pixels)*6);
+                }
                 (batch.edgeDepths ??= []).push(p.depth);
             }
             batch.indices.push(i,i+1,i+2,0,i+1,i+2,i+3,0);
@@ -98,7 +121,10 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         if(fade>0) {
             const mid=(f.w-period)/2;
             piece(0,mid,0,beam,0,0);
-            for(let j=0;j<=repeats;j++) piece(mid,mid+period,0,lavender ? 88 : 82,j*period,0);
+            for(let j=0;j<=repeats;j++) {
+                piece(mid,mid+period,0,lavender ? 88 : 82,j*period,0);
+                if(cliff) piece(mid,mid+period,32,58,j*period,26);
+            }
             piece(mid+period,f.w,0,beam,extra,0);
             for(const x of [0,f.w-76]) {
                 const dx=x ? extra : 0;

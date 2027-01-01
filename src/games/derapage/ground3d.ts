@@ -1,3 +1,4 @@
+import { cliffMark } from './cliff-ground';
 import { planting } from './museum-ground';
 import { farmyards } from './lavender-ground';
 import { lavenderSky } from './lavender';
@@ -117,7 +118,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
                 const index = j * size + k;
                 if (d >= required(best[index])) continue;
                 let fraction=u;
-                if(turns && d<(tour?.sand==='museum' || tour?.sand==='lavender' ? 28 : tour?.coast || smoothWidth ? 14 : 3)) {
+                if(turns && d<(tour?.sand==='cliff' || tour?.sand==='museum' || tour?.sand==='lavender' ? 28 : tour?.coast || smoothWidth ? 14 : 3)) {
                     const side=(dx*ry-dy*rx)/length;
                     const first=side*required(turns[i]),last=length-side*required(turns[(i+1)%n]);
                     const projected=((x-a.x)*dx+(y-a.y)*dy)/length;
@@ -170,6 +171,8 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
     const low=Math.min(...t.heights), range=Math.max(...t.heights)-low;
     const bowls=tour?.sand==='museum' ? [...layout(t,tour)].flatMap(([[,name],foot])=>
         name==='cascade' || name==='jet' ? [{...foot,radius:name==='jet' ? 6 : 8}] : []) : [];
+    const headlands=tour?.sand==='cliff' ? [...layout(t,tour)].flatMap(([[,name],foot])=>
+        tour.landmarks?.includes(name) ? [foot] : []) : [];
     const materials=tour && t.points.map((_,i)=>tour.places.filter(p=>p.start<=i).pop()?.surface);
     for (let j = 0; j < markSize; j++) for (let k = 0; k < markSize; k++) {
         const segment = owner[Math.min(size - 1, j * 4 + 2) * size + Math.min(size - 1, k * 4 + 2)] ?? -1, index = (j * markSize + k) * 4;
@@ -178,6 +181,11 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
         if(tour) {
             const surface=materials?.[segment];
             mark[index+2]=surface==='stone' ? 128 : surface==='wood' ? 255 : 0;
+        }
+        if(tour?.sand==='cliff') {
+            cliffMark(t,headlands,segment,x0+(k+.5)*extent/markSize,y0+(j+.5)*extent/markSize,
+                required(along[(j*4+2)*size+k*4+2]),mark,index);
+            continue;
         }
         if(tour?.sand==='museum') {
             // One continuous phase for paving and water. Ease the final
@@ -259,7 +267,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
         plantBanks(t,tour,mark,markSize,x0,y0,extent/markSize);
     }
     if(tour?.coast) paintCoast(t,tour,mark,markSize,x0,y0,extent,owner,best,size);
-    else if(tour && tour.sand!=='museum' && tour.sand!=='alpine') {
+    else if(tour && tour.sand!=='cliff' && tour.sand!=='museum' && tour.sand!=='alpine') {
         // Preserve the actual obstacle positions on small planted banks.
         for(const tree of t.trees) {
             const x=(tree.x-x0)*markSize/extent-.5,y=(tree.y-y0)*markSize/extent-.5;
@@ -343,7 +351,8 @@ export function meadowMaterials(frame: (name: string) => AtlasCut,tour:boolean|T
     };
     const base={uAsphalt:rect('bitume'),uGrass:rect('herbe'),uStripe:rect('vibreur'),uChecks:rect('ligne'),uBoost:rect('acceleration')};
     if(!tour) return base;
-    if(typeof tour!=='boolean' && tour.sand==='museum') return {...base,uWood:rect('galets'),uWater:rect('eau'),
+    if(typeof tour!=='boolean' && (tour.sand==='museum' || tour.sand==='cliff')) return {...base,
+        ...(tour.sand==='cliff' ? {uRails:rect('calcaire')} : {}),uWood:rect('galets'),uWater:rect('eau'),
         uStone:rect('grille'),uSquare:rect('dalles'),uChalk:rect('ligne')};
     if(typeof tour!=='boolean' && tour.sand==='lavender') return {...base,uWood:rect('galets'),uWater:rect('eau'),
         uStone:rect('grille'),uChalk:rect('ligne'),uRows:rect('rang'),uWheat:rect('ble'),uPoppies:rect('pavot'),uVines:rect('cep')};
@@ -721,7 +730,7 @@ export class Ground3d {
             const {lava,jumps,gap}=t.circuit;
             return 'derapage-hazards-'+[lava?.length ?? 0,jumps.length,gap?.length ?? 0,t.boosts.length].join('-');
         }
-        const prefix=tour.sand==='museum' ? 'derapage-museum-' : tour.sand==='lavender' ? 'derapage-lavender-' : tour.sand==='alpine' ? 'derapage-alpine-' : tour.sand==='rain' ? 'derapage-rain-' : tour.sand==='gorges' ? 'derapage-gorges-' : tour.sand==='canyon' ? 'derapage-canyon-' : tour.sand==='fair' ? 'derapage-fair-' : tour.sand==='beach' ? 'derapage-arches-' : tour.sand ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
+        const prefix=tour.sand==='cliff' ? 'derapage-cliff-' : tour.sand==='museum' ? 'derapage-museum-' : tour.sand==='lavender' ? 'derapage-lavender-' : tour.sand==='alpine' ? 'derapage-alpine-' : tour.sand==='rain' ? 'derapage-rain-' : tour.sand==='gorges' ? 'derapage-gorges-' : tour.sand==='canyon' ? 'derapage-canyon-' : tour.sand==='fair' ? 'derapage-fair-' : tour.sand==='beach' ? 'derapage-arches-' : tour.sand ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
         return prefix+String(t.boosts.length);
     }
     private track?: Track;
@@ -759,7 +768,7 @@ export class Ground3d {
                 const disk=tour && tour.folder!=='pres' && !tour.sand && !tour.hazards ? scene.textures.get(meadowKey('disque')) : texture;
                 const frames=meadowMaterials(name => (name==='acceleration' ? disk : texture).get(name),tour);
                 const tiles=tour?.hazards;
-                const means=tour?.sand==='museum' ? {bitume:[52,57,73],vibreur:[133,139,159]} : tour?.sand==='lavender' ? {bitume:[43,48,62],vibreur:[217,132,90]} : tour?.sand==='rain' ? {bitume:[43,48,74],vibreur:[156,140,165]} : tour?.sand==='gorges' || tour?.sand==='canyon' ? {bitume:[65,54,69],vibreur:[221,113,80]} : tour?.sand==='fair' ? {bitume:[40,49,73],vibreur:[224,103,103]} : tour?.sand==='beach' ? {bitume:[54,53,71],vibreur:[226,113,77]} : tour?.sand ? {bitume:[91,71,80],vibreur:[229,121,94]} : materials;
+                const means=tour?.sand==='cliff' ? {bitume:[59,60,74],vibreur:[220,132,86]} : tour?.sand==='museum' ? {bitume:[52,57,73],vibreur:[133,139,159]} : tour?.sand==='lavender' ? {bitume:[43,48,62],vibreur:[217,132,90]} : tour?.sand==='rain' ? {bitume:[43,48,74],vibreur:[156,140,165]} : tour?.sand==='gorges' || tour?.sand==='canyon' ? {bitume:[65,54,69],vibreur:[221,113,80]} : tour?.sand==='fair' ? {bitume:[40,49,73],vibreur:[224,103,103]} : tour?.sand==='beach' ? {bitume:[54,53,71],vibreur:[226,113,77]} : tour?.sand ? {bitume:[91,71,80],vibreur:[229,121,94]} : materials;
                 Object.assign(this.uniforms,frames,padUniforms(t,tour ? t.boosts.length : undefined),{
                     ...(tiles ? {...hazardUniforms(t),uRockMean:tiles.rock.map(v=>v/255),uLavaMean:tiles.lava.map(v=>v/255)} : tour && !tour.coast ? {uBridge:bridgeAxis(t,tour)} : {}),
                     uLift:tiles || tour?.sand ? [0,0,0] : contrastLift(materials),uRoadMean:(tiles?.asphalt ?? means.bitume).map(v=>v/255),uStripeMean:(tiles?.stripe ?? means.vibreur).map(v=>v/255),
@@ -844,7 +853,7 @@ export class Ground3d {
         const top=this.tour ? view.horizon+PANORAMA_OVERLAP-1 : this.theme==='meadow' ? view.horizon-1 : 0;
         if(this.tour) {
             const bridge=this.uniforms.uBridge;
-            if(this.tour.sand==='museum') {
+            if(this.tour.sand==='museum' || this.tour.sand==='cliff') {
                 const {uDrift,uPixel,uRotation}=alpineView(t,camera,view,field.period);
                 Object.assign(this.uniforms,{uDrift,uPixel,uRotation});
             }

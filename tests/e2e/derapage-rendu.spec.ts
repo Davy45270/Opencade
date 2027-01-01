@@ -162,9 +162,8 @@ test('R04 sol du shader : chaussée sombre dans un tunnel, sol éclairci sur les
     // Four poses, each waiting for its materials, on the CI's software WebGL.
     test.setTimeout(180_000);
     await open3d(page);
-    // Circuit 5: its tunnel starts at the second control point and runs seven segments (tests/derapage-ground3d.test.ts).
-    const tunnel = await page.evaluate(() => { window.requireDerapage().loadLevel(4, 28); return Math.floor(96 / (window.requireDerapage().read().track.circuit.controls.length)); });
-    const inside = await groundTones(page, 4, tunnel + 1), outside = await groundTones(page, 4, (tunnel + 40) % 96);
+    // Sample the straight inside the first gallery and the open quay.
+    const inside = await groundTones(page, 4, 12), outside = await groundTones(page, 4, 4);
     // Circuit 17, in the forest: its highest and its lowest point.
     const [high, low] = await page.evaluate(() => {
         window.requireDerapage().loadLevel(16, 28);
@@ -174,7 +173,7 @@ test('R04 sol du shader : chaussée sombre dans un tunnel, sol éclairci sur les
     });
     const heights = await groundTones(page, 16, high), hollows = await groundTones(page, 16, low);
     await info.attach('tons-du-sol', { body: JSON.stringify({ inside, outside, heights, hollows }, null, 2), contentType: 'application/json' });
-    // The tunnel road is dark asphalt (TUNNEL_ROAD at 85 %), well under the open road of the same circuit.
+    // The tunnel road is dark asphalt, well under the open road of the same circuit.
     expect(inside.road).toBeLessThan(outside.road * .7);
     // Enough ground on screen for a median: grass on both sides of the road, under the trees.
     expect(Math.min(heights.samples, hollows.samples)).toBeGreaterThan(1000);

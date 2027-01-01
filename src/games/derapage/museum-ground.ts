@@ -1,3 +1,4 @@
+import { shorePaint } from './cliff-ground';
 // Station, half length, distance from the kerb, half width and lobes.
 // The lower half of red holds the planted beds. Shadows use the upper half.
 const beds=[
@@ -18,12 +19,12 @@ export function planting(point:number,d:number) {
     return 128;
 }
 
-export function museumFragment(projectedField:string,range:number) {
+export function museumFragment(projectedField:string,range:number,cliff=false) {
     return `
 uniform vec4 uRotation,uPixel;
 uniform vec3 uDrift;
 
-vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+${cliff ? shorePaint : `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     vec2 axis=mark.ba*2.-1.;
     float along=atan(axis.y,axis.x)/PI2;
     vec2 uv=vec2(d/16.,along);
@@ -53,7 +54,7 @@ vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
                    atlas(uWater,flow-vec2(0.,uDrift.y)),uDrift.z);
     water=mix(water,atlas(uWater,w*.76+.23*water.rg),.25);
     return mix(base,water,basin);
-}
+}`}
 
 void main() {
 ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field.g-5.5;
@@ -71,6 +72,9 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
         color=mix(color,asphalt,road);
     }
     color=mix(color,vec3(.09,.16,.38),max(0.,mark.r*255.-128.)*(.31/127.));
+    ${cliff ? `color*=mix(vec3(.61,.62,.78),vec3(1.),max(smoothstep(.0,.48,mark.r),smoothstep(3.,7.,coarse)));
+    vec2 local=mat2(-uPad0.w,-uPad0.z,uPad0.z,-uPad0.w)*(w-uPad0.xy);
+    if(dot(local,local)<1.) color=atlas(uBoost,.5+local*.5);` : ''}
     vec2 axis=normalize(uFinish.zw),offset=w-uFinish.xy;
     float along=dot(offset,axis),across=dot(offset,vec2(-axis.y,axis.x));
     float edge=max(abs(across)-1.,max(-along,along-length(uFinish.zw)));
