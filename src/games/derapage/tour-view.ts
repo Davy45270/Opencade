@@ -1,3 +1,4 @@
+import { calderaHills } from './caldera-hills';
 import { StreetPass } from './street-gl';
 import { projectStreet, type Batch } from './street-view';
 import { facadeCover } from './tour-cover';
@@ -46,7 +47,7 @@ type Strip={side:number;page:string;name:string;columns:Sample[]};
 
 // The nearest segment changes at different stations on opposite banks.
 // Split there once, when caching the mesh, sharing the exact same endpoint.
-function snowStrips(track:Track,strip:Strip,out:Strip[],margin:number,kartHalf:number) {
+function splitStrips(track:Track,strip:Strip,out:Strip[],margin:number,kartHalf:number,open='herbe') {
     const wallAt=(point:Sample)=>required(track.walls[nearest(track,point).index]);
     let first=required(strip.columns[0]),wall=wallAt(first),run=[first];
     function flush() {
@@ -54,7 +55,7 @@ function snowStrips(track:Track,strip:Strip,out:Strip[],margin:number,kartHalf:n
         if(span<1e-8) return;
         const start=first.u;
         for(const p of run) p.u=(p.u-start)/span;
-        out.push(wall ? {...strip,columns:run} : {side:strip.side,page:'piste',name:'herbe',columns:run});
+        out.push(wall ? {...strip,columns:run} : {side:strip.side,page:'piste',name:open,columns:run});
     }
     for(const next of strip.columns.slice(1)) {
         const state=wallAt(next);
@@ -137,7 +138,7 @@ export function ribbons(track:Track,tour:Tour,kartHalf=2) {
                     }
                 }
                 const strip={side,page:place.page,name:'bord'+String(order[k%order.length]),columns};
-                if(tour.frost && margin!==undefined) snowStrips(track,strip,strips,margin,kartHalf);
+                if((tour.frost || tour.border?.open) && margin!==undefined) splitStrips(track,strip,strips,margin,kartHalf,tour.border?.open);
                 else strips.push(strip);
             }
         }
@@ -165,7 +166,8 @@ function cuts(atlas:Atlas,name:string,small:boolean) {
         U:(f.x+.5+c*(f.w-1)/f.w)/w,V:(f.y+.5+d*(f.h-1)/f.h)/h,
     }));
 }
-function paintings(track:Track,tour:Tour,place:Place,atlas:Atlas) {
+function paintings(track:Track,tour:Tour,place:Place,atlas:Atlas,portrait:boolean) {
+    const swaps=portrait ? tour.portraitProps : undefined;
     const sites=layout(track,tour),boats=moorings(track);
     const list=[],masks=new Map<string,ReturnType<typeof cuts>>();
     function runs(name:string,width:number) {
@@ -174,18 +176,32 @@ function paintings(track:Track,tour:Tour,place:Place,atlas:Atlas) {
         if(!mask) masks.set(key,mask=cuts(atlas,name,small));
         return mask;
     }
-    for(const site of place.left.concat(place.right)) {
-        const [index,name]=site;
-        const boat=boats?.get(site),foot=sites.get(site),world=boat ?? foot;
+    // A replacement borrows paint from a resident sheet, keeping the
+    // original foot and swept disc. Group by the sheet actually drawn.
+    const props=place.left.concat(place.right).filter(site=>!swaps?.has(site));
+    if(swaps) for(const [site,[page]] of swaps) if(page===place.page) props.push(site);
+    const hills=!portrait && tour.folder==='caldeira' ? calderaHills(track,tour).get(place.page) : undefined;
+    if(hills) props.push(...hills.keys());
+    // Several old outcrops converge on the same foot in tight bends.
+    const rocks:{name:string;x:number;y:number}[]=[];
+    for(const site of props) {
+        const index=site[0],name=swaps?.get(site)?.[1] ?? site[1];
+        const boat=boats?.get(site),foot=sites.get(site),world=boat ?? foot ?? hills?.get(site);
         if(!world) continue;
+        if(hills && foot && tour.relief?.includes(name)) {
+            if(rocks.some(p=>p.name===name && Math.hypot(p.x-world.x,p.y-world.y)<4)) continue;
+            rocks.push({name,x:world.x,y:world.y});
+        }
         const people=place.crowd.includes(name),pose=people ? name+'1' : name;
         if(!atlas.frames[pose]) continue;
         const f=atlas.frames[pose].frame;
-        const stretch=tour.stretch?.[name] ?? (tour.facades && tour.landmarks?.includes(name) ? 1.65 :
+        const stretch=hills?.has(site) && !tour.relief?.includes(name) ? 1 : tour.stretch?.[name] ?? (tour.facades && tour.landmarks?.includes(name) ? 1.65 :
             tour.facades?.includes(name) ? 1.06 : 1);
-        const low=boat ? name!=='barge' && world.width<7 : lowPainting(tour,site);
+        const low=boat ? name!=='barge' && world.width<7 : !hills?.has(site) && lowPainting(tour,site);
+        // The small volcanic outcrops must pass below the bottom row at depth two.
+        const lowHeight=tour.relief?.includes(name) || swaps?.has(site) ? 15.8 : tour.hazards ? 11 : 6;
         const cap=people ? (tour.canals ? 4 : tour.facades ? 4.8 : 6) :
-            name==='lampe' ? 8 : low && tour.camera ? 6/stretch : Infinity;
+            name==='lampe' ? 8 : low && tour.camera ? lowHeight/stretch : Infinity;
         let width=Math.min(world.width*(name==='gondole' ? .92 : 1),cap*f.w/f.h);
         // Fit the painted resolution on both reference screens once,
         // along every straight section of the centre line.
@@ -197,7 +213,7 @@ function paintings(track:Track,tour:Tour,place:Place,atlas:Atlas) {
             const distance=((world.x-a.x)*dx+(world.y-a.y)*dy)/len;
             for(const portrait of [true,false]) {
                 const focal=portrait ? 390*(tour.camera?.portrait ?? .26) : (tour.camera?.focal ?? 238)*390/640;
-                const z=distance+(portrait ? tour.camera?.behind ?? 10 : 10);
+                const z=distance+(portrait ? tour.camera?.behind ?? 10 : tour.camera?.landscapeBehind ?? 10);
                 const depth=Math.max(2,z-len,(side-width/2)*2*focal/(portrait ? 390 : 844));
                 if(depth<=z) {
                     // A narrower billboard exits by the side earlier. Solve
@@ -209,17 +225,19 @@ function paintings(track:Track,tour:Tour,place:Place,atlas:Atlas) {
         }
 
         list.push({world,f,index,pose,boat,width,height:width*f.h/f.w*stretch,
-            lift:tour.coast?.birds.includes(name) ? 36 : 0,
+            lift:tour.coast?.birds.includes(name) ? 36 : tour.hazards && people ? tour.border?.height ?? 0 : 0,
             first:runs(pose,width),second:people ? runs(name+'2',width) : undefined});
     }
     return list;
 }
 const pages=new WeakMap<Track,WeakMap<Atlas,ReturnType<typeof paintings>>>();
-export function billboards(track:Track,tour:Tour,place:Place,atlas:Atlas) {
-    let cache=pages.get(track);
-    if(!cache) pages.set(track,cache=new WeakMap());
+const portraitPages=new WeakMap<Track,WeakMap<Atlas,ReturnType<typeof paintings>>>();
+export function billboards(track:Track,tour:Tour,place:Place,atlas:Atlas,portrait=false) {
+    const bank=portrait && (tour.portraitProps || tour.folder==='caldeira') ? portraitPages : pages;
+    let cache=bank.get(track);
+    if(!cache) bank.set(track,cache=new WeakMap());
     let list=cache.get(atlas);
-    if(!list) cache.set(atlas,list=paintings(track,tour,place,atlas));
+    if(!list) cache.set(atlas,list=paintings(track,tour,place,atlas,portrait));
     return list;
 }
 
@@ -385,7 +403,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
     for(const place of tour.places) {
         const page=place.page,atlas=sheets.get(page);
         if(!atlas) continue;
-        for(const item of billboards(track,tour,place,atlas)) {
+        for(const item of billboards(track,tour,place,atlas,portrait)) {
             const dx=item.world.x-camera.x,dy=item.world.y-camera.y;
             const distance=dx*dx+dy*dy;
             if(distance>=100**2) continue;
@@ -465,14 +483,51 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             const garland=tour.frost && (name==='houx' || name==='lampions');
             const clearance=height*rise*scale*(1+lift);
             // The mini-map ends at 106 CSS pixels, the counter row at 50.
-            const belowMap=tour.canals && portrait;
-            const reserve=belowMap ? hudBottom*111/50 : garland ? hudBottom : 0;
+            const belowMap=(tour.canals || passage?.posts) && portrait;
+            const reserve=passage?.posts ? Math.max(hudBottom,portrait ? 111 : 82) : belowMap ? hudBottom*111/50 : garland ? hudBottom : 0;
             // Fade the nearest span before it stacks up against the next.
             if(belowMap && center.depth<=16) continue;
             const b=batch(place.page,3+100/(1+center.depth));
             b.arch=true;
             if(alpha<1) b.alpha=alpha;
-            if(belowMap && center.depth<21) b.alpha=alpha*(center.depth-16)/5;
+            if(belowMap && center.depth<21) b.alpha=passage?.posts ? alpha*Math.min(1,(center.depth-16)/1.5) : alpha*(center.depth-16)/5;
+            if(passage?.posts) {
+                // Both supports and the beam use the same world cross-section.
+                // Tile the shaft from the ground up and crop the final repeat.
+                const beam=painter(b,name+'Haut'),radius=passage.posts;
+                const end=offset(track,s,radius);
+                const dx=end.x-origin.x,dy=end.y-origin.y;
+                // Project each half independently so that a post behind the
+                // camera cannot take the visible half of the garland with it.
+                const eyeX=origin.x-camera.x+BEHIND*Math.cos(camera.angle);
+                const eyeY=origin.y-camera.y+BEHIND*Math.sin(camera.angle);
+                const nearestDepth=center.depth-Math.abs(dx*Math.cos(camera.angle)+dy*Math.sin(camera.angle));
+                for(const side of [-1,1]) {
+                    const right=side*(eyeX*dy-eyeY*dx)>0;
+                    const column=(u:number)=>{
+                        const t=side*(right ? u : 1-u);
+                        const p=projectPoint({x:origin.x+t*dx,y:origin.y+t*dy},camera);
+                        if(!p) return null;
+                        const h=radius*p.scale*beam.f.h/beam.f.w;
+                        // Let the beam clear the top before its painted rows exceed double size.
+                        const riseOffscreen=portrait ? Math.max(0,10-p.depth)/6 : Math.max(0,11-nearestDepth)*.8;
+                        const top=Math.max(reserve,p.y-clearance*p.scale)-riseOffscreen*h;
+                        return {...p,y:top+h,h,base:p.y,top,z:p.depth};
+                    };
+                    beam.cut(column);
+                    const p=column(right ? 1 : 0);
+                    if(!p) continue;
+                    const shaft=batch(place.page,3+100/(1+p.depth));
+                    shaft.alpha=b.alpha;
+                    const post=painter(shaft,'pilier'+name);
+                    const r=.32*p.scale,pitch=2*r*post.f.h/post.f.w;
+                    for(let y=p.base;y>p.top;y-=pitch*.91) {
+                        const h=Math.min(pitch,y-p.top);
+                        post.quad({x:p.x-r,y,h},{x:p.x+r,y,h},0,1,0,1,1-h/pitch,1);
+                    }
+                }
+                continue;
+            }
             // From a neighbouring bend the eye can be behind the arch.
             // Read the rear painting from its left post, including its cutouts.
             const dx=origin.x-camera.x+BEHIND*Math.cos(camera.angle);
@@ -497,7 +552,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
     for(const layer of layers.reverse().sort((a,b)=>a.depth-b.depth)) layer.draw();
 
     if(tour.plans) batches.push(...projectStreet(track,tour,sheets,camera,width));
-    const borderHeight=(tour.border?.height ?? 4.35)*(tour.frost ? 1 : scale);
+    const borderHeight=(tour.border?.height ?? 4.35)*(tour.frost || tour.hazards ? 1 : scale);
     for(const strip of strips) {
         const page=strip.page;
         if(!sheets.has(page)) continue;
@@ -508,6 +563,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
         const b=batch(page,3+100/(1+(centre?.depth ?? 3)));
         if(distance>80) b.alpha=(100-distance)/20;
         const paint=painter(b,strip.name);
+        const slab=strip.name===tour.border?.open;
         const open=strip.name==='herbe';
         // Borrow just the striped shaft and snowy foot from the red pole.
         if(open && centre &&
@@ -523,7 +579,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
         let last:Column|undefined,prev=0;
         for(const point of strip.columns) {
             const p=projectPoint(point,camera);
-            const col=p ? {x:p.x,y:p.y,h:(open ? .34+.09*Math.sin(point.s*1.7) : borderHeight)*p.scale} : undefined;
+            const col=p ? {x:p.x,y:p.y,h:slab ? 8.5*p.scale : (open ? .34+.09*Math.sin(point.s*1.7) : borderHeight)*p.scale} : undefined;
             // Merge short, nearly affine spans in the distance. Never
             // skip a bend, tile boundary or the end of the visible strip.
             if(last && col && !point.joint && Math.abs(col.y-last.y)<1.2 &&

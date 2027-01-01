@@ -395,7 +395,7 @@ export function meadowScenery(t:Track):readonly Scenery[] {
         // driver. Keep the arrow in the narrow view for several positions.
         let best:Scenery|undefined,score=-1;
         for(const lead of [14,11,8,5,2,-1,-4,-7,-10,-13,-16,-19,-22,-25,17,20,23,26,-28,-31,-34,-37,-40,-46,-52]) {
-            const sign=beside(t,bend.along-lead,bend.right ? -1 : 1,'sign',3.5,!bend.right,level===28 || level===23 || level===2 ? 6 : 1);
+            const sign=beside(t,bend.along-lead,bend.right ? -1 : 1,'sign',3.5,!bend.right,level===26 ? 8 : level===28 || level===23 || level===2 ? 6 : 1);
             if(!room(sign)) continue;
             // The arrow always tells the next move: never where the road still turns the other way,
             // nor, past the start of its bend, where that bend is over (12 degrees over 20 units, as in bends()).

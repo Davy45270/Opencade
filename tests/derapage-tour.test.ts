@@ -1,3 +1,4 @@
+import { calderaHills } from '../src/games/derapage/caldera-hills';
 import { street } from '../src/games/derapage/street';
 import * as coverage from '../src/games/derapage/tour-cover';
 import { createRequire } from 'node:module';
@@ -13,7 +14,7 @@ import { nearest, at } from '../src/engines/derapage/track';
 import { SNOW_KERB_OVERLAP } from '../src/games/derapage/tour-ground';
 import { moorings } from '../src/games/derapage/coast';
 import { playerScale } from '../src/games/derapage/meadow';
-import { URBAN_MARGIN, streetPlan, layout, castShadows, crossingOffset, halfWidth, frames, offset, station, tours, placePair } from '../src/games/derapage/places';
+import { type Site, URBAN_MARGIN, streetPlan, layout, castShadows, crossingOffset, halfWidth, frames, offset, station, tours, placePair } from '../src/games/derapage/places';
 import { BEHIND, FOCAL, chaseAngle, groundPoint, projectPoint, setCameraHeight, tourCamera } from '../src/games/derapage/view3d';
 import { billboards, facingPost, ribbons, tourBatches } from '../src/games/derapage/tour-view';
 import { residentScale, type Atlas } from '../src/games/derapage/meadow-atlas';
@@ -24,17 +25,48 @@ function atlas(name:string,folder=tour.folder):Atlas {
 }
 afterEach(()=>{ vi.restoreAllMocks();setCameraHeight(7); });
 
+const screens=[[320,568],[360,800],[390,844],[412,932],[568,320],[640,360],
+    [720,360],[752,390],[800,360],[844,390],[896,414],[932,412]] as const;
+
+test('the whole dragon clears the frame at the launch in every phone format',()=>{
+    const track=new Engine(26,28).track,course=required(tours[26]);
+    const s=station(track,45),p=at(track,s),q=at(track,s+2);
+    const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x)};
+    const pages=new Map(['piste',...placePair(course,45).map(place=>place.page)].map(k=>[k,atlas(k,course.folder)]));
+    const sheet=required(pages.get('lieu4')),f=required(sheet.frames.dragon).frame;
+    const {w,h}=sheet.meta.size;
+    for(const [x,y] of screens) {
+        const width=640*x/y;
+        tourCamera(width,course.camera);
+        const half=220*playerScale(x*3,y*3,3)*BEHIND/(FOCAL*y*3/640);
+        const batches=tourBatches(track,course,pages,camera,s,width,0,true,y*3/640,half);
+        expect(batches.some(({page,vertices})=>{
+            const u=required(vertices[2])*w,t=required(vertices[3])*h;
+            return page==='lieu4' && u>=f.x && u<f.x+f.w && t>=f.y && t<f.y+f.h;
+        })).toBe(true);
+        const place=required(course.places[3]);
+        const dragon=required(billboards(track,course,place,sheet).find(item=>item.pose==='dragon'));
+        const foot=required(projectPoint(dragon.world,camera) ?? undefined);
+        const height=dragon.height*foot.scale;
+        expect(Math.abs(foot.x-180)+dragon.width*foot.scale/2).toBeLessThan(width/2);
+        expect(foot.y-height).toBeGreaterThan(0);
+        expect(foot.y).toBeLessThan(640);
+        expect(height).toBeGreaterThanOrEqual(160);
+    }
+});
+
 // Look straight down the tangent so the two bases have the same depth.
-// Read the submitted bottom edges, including the rebuilt canal supports.
-function canalFeet(track:typeof t,place:typeof tour.places[number],index:number,portrait:boolean,width=portrait ? 640*390/844 : 640*844/390,half=2) {
-    const canals=required(tours[23]),s=station(track,index);
+// Read the submitted bottom edges, including the tiled volcanic supports.
+function crossingFeet(track:typeof t,place:typeof tour.places[number],index:number,portrait:boolean,course=required(tours[23]),width=portrait ? 640*390/844 : 640*844/390,half=2) {
+    const s=station(track,index);
     const origin=at(track,s),a=at(track,s-.5),b=at(track,s+.5);
     const angle=Math.atan2(b.y-a.y,b.x-a.x);
-    const camera={x:origin.x-26*Math.cos(angle),y:origin.y-26*Math.sin(angle),angle};
-    tourCamera(width,canals.camera);
-    const sheets=new Map(['piste',place.page].map(k=>[k,atlas(k,canals.folder)]));
+    const distance=course.passage?.posts ? 18 : 26;
+    const camera={x:origin.x-distance*Math.cos(angle),y:origin.y-distance*Math.sin(angle),angle};
+    tourCamera(width,course.camera);
+    const sheets=new Map(['piste',place.page].map(k=>[k,atlas(k,course.folder)]));
     const base=required(projectPoint(origin,camera) ?? undefined);
-    const meshes=tourBatches(track,canals,sheets,camera,s-26,width,0,true,1,half);
+    const meshes=tourBatches(track,course,sheets,camera,s-distance,width,0,true,1,half);
     const feet=[],sides=new Set<number>();
     for(const {page,vertices:v,depth} of meshes) {
         if(page!==place.page || Math.abs(depth-(3+100/(1+base.depth)))>1e-6) continue;
@@ -53,7 +85,7 @@ function canalFeet(track:typeof t,place:typeof tour.places[number],index:number,
     return feet.flat();
 }
 
-describe.each([0,2,23,28])('course at index %i',level=>{
+describe.each([0,2,23,26,28])('course at index %i',level=>{
     const t=new Engine(level,28).track,tour=required(tours[level]);
     const path='public/derapage/'+tour.folder+'/';
     const portraitHalf=220*293/440*13.6/(390*3*.395);
@@ -102,8 +134,6 @@ describe.each([0,2,23,28])('course at index %i',level=>{
     });
 
     test('both feet of every crossing clear the drawn verge at phone widths',()=>{
-        const screens=[[320,568],[360,800],[390,844],[412,932],[568,320],[640,360],
-            [720,360],[752,390],[800,360],[844,390],[896,414],[932,412]] as const;
         const masks=tour.places.map(place=>alphaMask(path+place.page+'.webp'));
         for(const [w,h] of screens) {
             const width=640*w/h;
@@ -113,8 +143,8 @@ describe.each([0,2,23,28])('course at index %i',level=>{
             for(const [i,place] of tour.places.entries()) {
                 const data=atlas(place.page,tour.folder),alpha=required(masks[i]);
                 for(const [index,name,,span] of place.crossings) {
-                    const feet=tour.canals ? canalFeet(t,place,index,w<h,width,half) : [];
-                    if(!tour.canals) {
+                    const feet=tour.canals || tour.passage?.posts ? crossingFeet(t,place,index,w<h,tour,width,half) : [];
+                    if(!tour.canals && !tour.passage?.posts) {
                         const f=required(data.frames[name]).frame;
                         const sides=new Set<number>();
                         for(let x=0;x<f.w;x++) {
@@ -397,7 +427,7 @@ test.each([[2,28],[2,73],[23,28],[23,73]])('hulls stay afloat and obstacles have
         for(const [index,name,,span] of place.crossings) for(const portrait of [false,true]) {
             const f=required(data.frames[name]).frame;
             let peak=0;
-            const points=tour.canals ? canalFeet(t,place,index,portrait) : [];
+            const points=tour.canals ? crossingFeet(t,place,index,portrait) : [];
             if(alpha) for(let col=0;col<f.w;col++) {
                 if(required(alpha[(f.y+f.h-3)*data.meta.size.w+f.x+col])<90) continue;
                 const d=crossingOffset(tour,(col+.5)*2/f.w-1,portrait)*span*halfWidth(t,index);
@@ -623,10 +653,11 @@ test('both slalom poles stay on their physical feet above scenery on every appro
     expect(capped).toBe(true);
 });
 
-test.each([1,28,73,461,999])('snow ribbons match resolveRail at every joint on seed %i',seed=>{
-    const engine=new Engine(28,seed),track=engine.track;
+test.each([28,26].flatMap(level=>[1,28,73,461,999].map(seed=>[level,seed] as const)))('ribbons match resolveRail at every joint on course %i seed %i',(level,seed)=>{
+    const engine=new Engine(level,seed),track=engine.track;
     for(const half of [2.565,4.311]) {
-        const strips=ribbons(track,required(tours[28]),half);
+        const tour=required(tours[level]),open=tour.border?.open ?? 'herbe';
+        const strips=ribbons(track,tour,half);
         for(const side of [-1,1]) {
             const segments=new Set<number>();
             const bank=strips.filter(b=>b.side===side);
@@ -635,11 +666,11 @@ test.each([1,28,73,461,999])('snow ribbons match resolveRail at every joint on s
                 for(const [i,p] of strip.columns.entries()) {
                     const q=strip.columns[i+1];
                     if(!q) continue;
-                    const wall=strip.name!=='herbe';
+                    const wall=strip.name!==open;
                     const start=nearest(track,p);
                     expect(start.distance-half-halfWidth(track,start.index)).toBeCloseTo(3,2);
-                    const joint=(i===0 && (bank[(j+bank.length-1)%bank.length]?.name==='herbe')===wall) ||
-                        (i===strip.columns.length-2 && (bank[(j+1)%bank.length]?.name==='herbe')===wall);
+                    const joint=(i===0 && (bank[(j+bank.length-1)%bank.length]?.name===open)===wall) ||
+                        (i===strip.columns.length-2 && (bank[(j+1)%bank.length]?.name===open)===wall);
                     if(joint) joints++;
                     const fractions=joint ? [.001,...Array.from({length:99},(_,k)=>(k+1)/100),.999] : [.1,.5,.9];
                     for(const f of fractions) {
@@ -662,7 +693,7 @@ test.each([1,28,73,461,999])('snow ribbons match resolveRail at every joint on s
                     }
                 }
             }
-            expect(joints).toBe(16);
+            expect(joints).toBe(2*track.walls.filter((wall,i)=>wall!==track.walls[(i+1)%96]).length);
             expect(segments.size).toBe(track.points.length);
         }
     }
@@ -728,7 +759,144 @@ test('snow lane paint follows the axis through width steps and the kerb reaches 
     expect(edge).toBeLessThan(SNOW_KERB_OVERLAP);
 });
 
-test.each([0,2,23,28])('every swept disc clears the whole track on course %i',async level=>{
+test('caldera keeps the landscape foreground within the painting and screen budgets',()=>{
+    const track=new Engine(26,28).track,course=required(tours[26]);
+    const pages=new Map(['piste',...course.places.map(p=>p.page)].map(k=>[k,atlas(k,course.folder)]));
+    const width=640*844/390,zoom=390/640;
+    tourCamera(width,course.camera);
+    const half=220*playerScale(844*3,390*3,3)*BEHIND/(FOCAL*zoom*3);
+    const buildings=new Set(['boutique','pagode','dome','forge','four','moulin','coupe','tribune','loge','galerie']);
+    for(const place of course.places) for(const [,name] of place.left.concat(place.right)) {
+        expect(Boolean(streetPlan(course,place.page,name)),name).toBe(buildings.has(name));
+    }
+    let peak=0,magnification=0;
+    const samples=Array.from({length:track.points.length*8},(_,i)=>({index:i/8,turn:0}));
+    samples.push({index:39,turn:30},{index:60,turn:-40});
+    for(const {index,turn} of samples) {
+        const along=station(track,index),p=at(track,along),q=at(track,along+2);
+        const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x)+turn*Math.PI/180};
+        const batches=tourBatches(track,course,pages,camera,along,width,0,true,zoom*3,half);
+        const areas=new Map<Site,number>();
+        for(const batch of batches) {
+            if(batch.rail || batch.depth<=2) continue;
+            const key=batch.plane?.site,v=batch.vertices;
+            const area=(key ? areas.get(key) ?? 0 : 0)+submittedArea(v,width);
+            if(key) areas.set(key,area);
+            peak=Math.max(peak,area);
+            if(batch.plane?.wall) continue;
+            // Each vertical edge spans a known number of painted rows. The
+            // projected span varies linearly across a perspective quad.
+            const rows=required(pages.get(batch.page)).meta.size.h;
+            for(let j=0;j<v.length;j+=16) {
+                const x=required(v[j]),X=required(v[j+8]);
+                const l=Math.max(x,180-width/3),r=Math.min(X,180+width/3);
+                if(l>=r) continue;
+                const pixels=(required(v[j+7])-required(v[j+3]))*rows;
+                const h=required(v[j+5])-required(v[j+1]),H=required(v[j+13])-required(v[j+9]);
+                for(const u of [l,r]) magnification=Math.max(magnification,zoom*(h+(H-h)*(u-x)/(X-x))/pixels);
+            }
+        }
+    }
+    console.log({peak,magnification});
+    expect(peak).toBeLessThanOrEqual(.25);
+    expect(magnification).toBeLessThanOrEqual(2);
+},30000);
+
+// Integrate each submitted quad inside the viewport. The integral of
+// clamp(y,0,640) handles sloping rails and inverted reflections too.
+function submittedArea(v:number[],width:number) {
+    const integral=(y:number)=>y<=0 ? 0 : y<640 ? y*y/2 : 640*(y-320);
+    let area=0;
+    for(let i=0;i<v.length;i+=16) {
+        const x=required(v[i]),dx=required(v[i+8])-x;
+        if(!dx) continue;
+        const u=(180-width/2-x)/dx,w=(180+width/2-x)/dx;
+        const a=Math.max(0,Math.min(u,w)),b=Math.min(1,Math.max(u,w));
+        if(b<=a) continue;
+        const mean=(k:number)=>{
+            const y=required(v[i+k]),dy=required(v[i+k+8])-y;
+            if(Math.abs(dy)<1e-8) return Math.max(0,Math.min(640,y));
+            return (integral(y+b*dy)-integral(y+a*dy))/((b-a)*dy);
+        };
+        area+=Math.abs(dx*(b-a)*(mean(5)-mean(1)));
+    }
+    return area/(640*width);
+}
+
+test('each tour stays within its fragment and transparent geometry budgets',async()=>{
+    const {groundField,hazardZones,tourShader}=await import('../src/games/derapage/ground3d');
+    const costs=new Map<number,number[]>();
+    for(const level of Object.keys(tours).map(Number)) {
+        const track=new Engine(level,28).track,course=required(tours[level]);
+        const pages=new Map(['piste',...course.places.map(p=>p.page)].map(k=>[k,atlas(k,course.folder)]));
+        const zones=course.hazards ? hazardZones(track) : [];
+        const shader=tourShader(track.boosts.length,Boolean(course.coast),course.frost,course.canals,zones);
+        expect(shader).not.toMatch(/\b(?:for|while|do)\b\s*[({]/);
+        // Count texture sites including the calls through sampling helpers.
+        // Count arithmetic separately so unrolling a loop also trips the guard.
+        const code=shader.replace(/\/\/[^\n]*/g,'');
+        const reads=code.match(/\b(?:texture2D|atlas|mirrored|padColor)\s*\(/g)?.length ?? 0;
+        const math=code.match(/[+*/?-]|\b(?:dot|mix|smoothstep|length|abs|clamp|cover)\s*\(/g)?.length ?? 0;
+        if(course.hazards) {
+            expect(shader).not.toContain('uClip');
+            expect(tourShader(track.boosts.length,false,false,false,[...zones,...zones.filter(z=>z.kind==='lava')]).trim().replace(/\s+/g,' '))
+                .toBe(shader.trim().replace(/\s+/g,' '));
+        }
+        if(course.coast) groundField(track,1024,true,course);
+        const area=[390,844].map(height=>{
+            const width=640*(1234-height)/height,zoom=height*3/640;
+            tourCamera(width,course.camera);
+            const half=220*playerScale((1234-height)*3,height*3,3)*BEHIND/(FOCAL*zoom);
+            let sum=0;
+            for(const [i,p] of track.points.entries()) {
+                const along=required(track.distances[i]),q=at(track,along+2);
+                const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x)};
+                for(const batch of tourBatches(track,course,pages,camera,along,width,i*17,false,zoom,half)) {
+                    // The opaque panorama is background, like the ground shader.
+                    if(batch.depth===1.5) continue;
+                    sum+=submittedArea(batch.vertices,width);
+                }
+            }
+            return sum/track.points.length;
+        });
+        costs.set(level,[reads,math,...area]);
+        console.log(level,reads,math,area);
+    }
+    // Static limits stay deterministic on CI machines without GLES.
+    // Order: texture calls, arithmetic sites, landscape and portrait screens.
+    const limits:Record<number,number[]>={
+        0:[15,217,1.11,.70],2:[17,180,.91,.66],23:[22,172,1.4,.9],
+        26:[14,189,1.4,.9],28:[21,156,1.4,.9],
+    };
+    for(const [level,values] of costs) {
+        const budget=required(limits[level]);
+        for(const [i,value] of values.entries()) {
+            expect(value,String(level+1)+' budget '+String(i)).toBeLessThanOrEqual(required(budget[i]));
+            if(level===26 && i<2) expect(value).toBeLessThanOrEqual(required(required(costs.get(23))[i])*1.1);
+        }
+    }
+},60000);
+
+test('the facade cuts only use solid interiors of the current paintings',async()=>{
+    const {opaque}=await import('../src/games/derapage/tour-opaque');
+    const course=required(tours[26]);
+    for(const {page} of course.places) {
+        const sheet=atlas(page,course.folder),stride=sheet.meta.size.w;
+        const alpha=alphaMask('public/derapage/'+course.folder+'/'+page+'.webp');
+        for(const [name,{frame:f}] of Object.entries(sheet.frames)) {
+            const runs=opaque[course.folder+'/'+page+name];
+            if(!runs) continue;
+            for(let i=0;i<runs.length;i+=3) {
+                const x=required(runs[i]),top=required(runs[i+1]),end=required(runs[i+2]);
+                for(let y=top;y<=end;y++) for(let u=x;u<=x+5 && u<f.w;u++) {
+                    if(alpha[(f.y+y)*stride+f.x+u]!==255) throw new Error(page+' '+name+' '+String(i));
+                }
+            }
+        }
+    }
+});
+
+test.each([0,2,23,26,28])('every swept disc clears the whole track on course %i',async level=>{
     const {groundField}=await import('../src/games/derapage/ground3d');
     const track=new Engine(level,28).track,course=required(tours[level]);
     groundField(track,1024,true,course);
@@ -736,10 +904,11 @@ test.each([0,2,23,28])('every swept disc clears the whole track on course %i',as
     const edge=margin===undefined ? 14*.108 : margin+220*293/440*13.6/(320*3*.395);
     const signs=meadowScenery(track).filter(o=>o.kind==='sign').map(o=>({...o,width:o.radius*2}));
     const feet=[...layout(track,course).values(),...moorings(track)?.values() ?? [],...signs];
+    if(level===26) for(const bank of calderaHills(track,course).values()) feet.push(...bank.values());
     expect(Math.min(...feet.map(p=>roadClearance(track,p)-p.width/2))).toBeGreaterThan(edge);
 });
 
-test.each([0,2,23,28])('fixed scenery through a driven lap and one-degree turns on course %i',async level=>{
+test.each([0,2,23,26,28])('fixed scenery through a driven lap and one-degree turns on course %i',async level=>{
     const {groundField}=await import('../src/games/derapage/ground3d');
     // Inspect even the surfaces behind opaque walls. Density tests
     // rasterize the clipped batches with the real coverage enabled.
@@ -772,7 +941,7 @@ test.each([0,2,23,28])('fixed scenery through a driven lap and one-degree turns 
             const sheets=new Map(['piste',...pair.map(p=>p.page)].map(k=>[k,required(pages.get(k))]));
             const subjects=course.places.filter(p=>pair.includes(p)).flatMap(place=>{
                 const sheet=required(pages.get(place.page));
-                return billboards(track,course,place,sheet).map(item=>({item,sheet,place}));
+                return billboards(track,course,place,sheet,height===844).map(item=>({item,sheet,place}));
             });
             // At depth 2 the longitudinal component is known. Check both
             // possible headings analytically, including between degree samples.
@@ -829,9 +998,9 @@ test.each([0,2,23,28])('fixed scenery through a driven lap and one-degree turns 
     expect(error).toBeLessThan(.5);
 },120000);
 
-test.each([0,2,23,28])('walls keep the atlas aspect, miss each other and clear every lane on course %i',level=>{
+test.each([[0,false],[2,false],[23,false],[26,false],[26,true],[28,false]] as const)('walls keep the atlas aspect, miss each other and clear every lane on course %i (portrait %s)',(level,portrait)=>{
     const track=new Engine(level,28).track,course=required(tours[level]);
-    const houses=street(track,course);
+    const houses=street(track,course,portrait);
     const sites=course.places.flatMap(p=>p.left.concat(p.right).filter(site=>streetPlan(course,p.page,site[1])));
     expect(houses.map(o=>o.site)).toEqual(sites);
     expect(houses.length).toBe(Object.keys(required(course.lots)).length);
@@ -855,13 +1024,24 @@ test.each([0,2,23,28])('walls keep the atlas aspect, miss each other and clear e
     for(const {a,b,corner,end,height,site,page} of houses) {
         const frame=required(required(sheets.get(page)).frames[site[1]]).frame;
         expect(Math.hypot(a.x-b.x,a.y-b.y)/height).toBeCloseTo(frame.w/frame.h,9);
-        const yaw=required(course.lots?.[site[0]])[3];
-        if(!course.landmarks?.includes(site[1])) {
+        const override=portrait ? course.portraitLots?.[site[0]] : undefined;
+        const yaw=required(override ?? course.lots?.[site[0]])[3];
+        if(level===26) {
+            expect(yaw).toBeGreaterThanOrEqual(10);
+            expect(yaw).toBeLessThanOrEqual(25);
+            expect(corner).toEqual(end);
+            const s=station(track,site[0]),p=offset(track,s,0),n=offset(track,s,1);
+            const dx=b.x-a.x,dy=b.y-a.y;
+            const side=required(course.places.find(place=>place.page===page)).left.includes(site) ? -1 : 1;
+            const angle=Math.atan2(side*(dy*(n.x-p.x)-dx*(n.y-p.y)),dx*(n.x-p.x)+dy*(n.y-p.y));
+            expect(angle*180/Math.PI).toBeCloseTo(yaw,8);
+        } else if(!course.landmarks?.includes(site[1])) {
             expect(yaw).toBeGreaterThanOrEqual(40);
             expect(yaw).toBeLessThanOrEqual(55);
         }
         expect(height).toBeLessThanOrEqual(39);
-        const edges=[{a,b},{a:corner,b:end}];
+        const edges=[{a,b}];
+        if(level!==26) edges.push({a:corner,b:end});
         for(const {a,b} of edges) {
             for(const {a:c,b:d} of lines) {
                 if(turn(a,b,c)*turn(a,b,d)<=0 && turn(c,d,a)*turn(c,d,b)<=0) throw new Error('Intersecting walls '+String(site[0])+' '+String(lines.findIndex(e=>e.a===c)));
@@ -879,7 +1059,37 @@ test.each([0,2,23,28])('walls keep the atlas aspect, miss each other and clear e
     expect(margin).toBeGreaterThan(URBAN_MARGIN+5.3);
 });
 
-test.each([[0,360],[0,1212],[2,360],[2,1212],[23,360],[23,1212],[28,360],[28,1212]] as const)(
+test.each([false,true])('caldera buildings lie behind a rail even at the edge of a run-off (portrait %s)',portrait=>{
+    const track=new Engine(26,28).track,course=required(tours[26]);
+    const segments=track.points.map((a,i)=>{
+        const b=required(track.points[(i+1)%track.points.length]);
+        const dx=b.x-a.x,dy=b.y-a.y;
+        return {a,dx,dy,length2:dx*dx+dy*dy,wall:track.walls[i]};
+    });
+    const radius=1.2+.05; // kart plus half the sample spacing
+    const unsafe=new Set<number>();
+    for(const house of street(track,course,portrait)) {
+        const [index,name]=house.site;
+        if(course.relief?.includes(name) || course.landmarks?.includes(name)) continue;
+        const {a,b}=house;
+        const count=Math.ceil(10*Math.hypot(a.x-b.x,a.y-b.y));
+        for(let i=0;i<=count;i++) {
+            const x=a.x+(b.x-a.x)*i/count,y=a.y+(b.y-a.y)*i/count;
+            let rail=Infinity,open=Infinity;
+            for(const {a,dx,dy,length2,wall} of segments) {
+                const u=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/length2));
+                const d=Math.hypot(x-a.x-u*dx,y-a.y-u*dy);
+                if(wall) rail=Math.min(rail,d);
+                else open=Math.min(open,d);
+            }
+            // Each distance can change by at most radius anywhere in the disc.
+            if(open-rail<=2*radius) unsafe.add(index);
+        }
+    }
+    expect([...unsafe]).toEqual([]);
+});
+
+test.each([[0,360],[0,1212],[2,360],[2,1212],[23,360],[23,1212],[26,360],[26,1212],[28,360],[28,1212]] as const)(
     'the horizon of course %i scrolls against the steering through a full turn at %i units wide',(level,width)=>{
         const track=new Engine(level,28).track,course=required(tours[level]);
         const sheets=new Map([['piste',atlas('piste',course.folder)]]);
@@ -991,3 +1201,41 @@ test.each([0,2,23,28])('standing paintings stay within twice their pixels during
     expect(seen).toBeGreaterThan(100);
     expect(largest).toBeLessThanOrEqual(2.01);
 },30000);
+
+test.each([844,390])('caldera shows at most two springs per view at height %i',height=>{
+    const track=new Engine(26,28).track,course=required(tours[26]);
+    const pages=new Map(['piste',...course.places.map(p=>p.page)].map(k=>[k,atlas(k,course.folder)]));
+    const width=640*(1234-height)/height,zoom=height*3/640;
+    tourCamera(width,course.camera);
+    const half=220*playerScale((1234-height)*3,height*3,3)*BEHIND/(FOCAL*zoom);
+    let peak=0;
+    for(let i=0;i<track.points.length*4;i++) {
+        const along=station(track,i/4),p=at(track,along),q=at(track,along+2);
+        for(const turn of [-40,0,40]) {
+            const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x)+turn*Math.PI/180};
+            // Each painting submits one batch, even when sliced into several quads.
+            const springs=tourBatches(track,course,pages,camera,along,width,i,false,zoom,half).filter(batch=>{
+                const sheet=required(pages.get(batch.page)),f=sheet.frames.source?.frame;
+                if(!f || !batch.vertices.length) return false;
+                const x=required(batch.vertices[2])*sheet.meta.size.w,y=required(batch.vertices[3])*sheet.meta.size.h;
+                return x>=f.x && x<f.x+f.w && y>=f.y && y<f.y+f.h;
+            });
+            peak=Math.max(peak,springs.length);
+        }
+    }
+    console.log({height,peak});
+    expect(peak).toBeGreaterThan(0);
+    expect(peak).toBeLessThanOrEqual(2);
+},30000);
+
+test('caldera springs are separated even across the lap seam',()=>{
+    const track=new Engine(26,28).track,course=required(tours[26]);
+    const springs=[...layout(track,course)].filter(([site])=>site[1]==='source').map(([,p])=>p);
+    expect(springs.length).toBeGreaterThan(1);
+    for(const a of springs) for(const b of springs) {
+        if(a===b) continue;
+        const gap=Math.abs(a.along-b.along);
+        expect(Math.min(gap,track.length-gap)).toBeGreaterThan(a.width+b.width);
+        expect(Math.hypot(a.x-b.x,a.y-b.y)).toBeGreaterThan(a.width+b.width);
+    }
+});

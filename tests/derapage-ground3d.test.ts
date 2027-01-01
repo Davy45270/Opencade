@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, openSync, closeSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Engine } from '../src/engines/derapage/engine';
-import { nearest } from '../src/engines/derapage/track';
-import { clipNear, decodeDistance, encodeDistance, GROUND_FRAGMENT, tourShader, groundField, meadowMaterials, SDF_RANGE } from '../src/games/derapage/ground3d';
+import { kartFootprint, nearest } from '../src/engines/derapage/track';
+import { hazardZones, clipNear, decodeDistance, encodeDistance, GROUND_FRAGMENT, tourShader, groundField, meadowMaterials, SDF_RANGE } from '../src/games/derapage/ground3d';
 import { BEHIND, groundPolygon, projectPoint, setCameraHeight, CAMERA_HEIGHT } from '../src/games/derapage/view3d';
 
 describe('sol 3D par champ de distance', () => {
@@ -222,6 +222,15 @@ it('painted hazards, bridges, slalom, berms and quays keep world coordinates',as
             if(key==='lineBetween') vertices.push({x:Number(args[0]),y:Number(args[1])});
         }});
         draw3d(graphics as never,snapshot,()=>{},undefined,undefined,undefined,undefined,true,undefined,360,0,0,true,true);
+        if(e.track.circuit.gap && ink===0x845934) {
+            // The shader draws the hole and both detours. The fallback timber
+            // would cover all three with an opaque rectangle.
+            expect(vertices.length).toBeGreaterThan(0);
+            vertices.length=0;
+            draw3d(graphics as never,snapshot,()=>{},undefined,undefined,undefined,undefined,true,undefined,360,0,0,true,true,undefined,true,true);
+            expect(vertices).toHaveLength(0);
+            return;
+        }
         expect(vertices.some(v=>Math.hypot(v.x-expected.x,v.y-expected.y)<1e-5),e.track.circuit.name+' '+ink.toString(16)).toBe(true);
     }
     for(const level of [4,17,19,26,28,29]) {
@@ -378,9 +387,32 @@ it('timber and dirt jumps have grain and a bright lip at takeoff',async()=>{
     }
 });
 
+it('uses the physical lava edges, jump and hole at the five bends and the launch',()=>{
+    const track=new Engine(26,28).track;
+    expect(new Set(track.heights)).toEqual(new Set([0]));
+    expect(track.walls.filter(Boolean)).toHaveLength(60);
+    expect(track.boosts.map(b=>b.index)).toEqual([4,14,24,54,63,74,84]);
+    const zones=hazardZones(track);
+    expect(zones.map(z=>z.kind)).toEqual(['lava','lava','lava','lava','lava','ramp','gap']);
+    for(const [i,index] of [20,21,22,60,61,48,49].entries()) {
+        const zone=zones[i];
+        if(!zone) throw new Error('Missing ground tile');
+        const {kind,axis:[x=0,y=0,nx=0,ny=0],size:[half=0,length=0,road=0,shift=0],clip:[a=0,b=0]}=zone;
+        const f=kartFootprint(track,index,kind);
+        expect(half/road).toBeCloseTo(kind==='gap' ? .575 : kind==='ramp' ? 1 : .2);
+        for(const u of [-.01,.001,.04,.5,.96,.999,1.01]) for(const v of [-1.01,-.99,0,.99,1.01]) {
+            const across=v*half,along=u*length;
+            const p={x:x+ny*along+nx*across,y:y-nx*along+ny*across};
+            const active=kind!=='lava' || nearest(track,p).index===index;
+            const clipped=kind==='lava' && (along<(across+shift)*a || along>=length+(across+shift)*b);
+            expect(u>=0 && u<1 && Math.abs(v)<1 && !clipped).toBe(active && f.contains(p));
+        }
+    }
+});
+
 // Optional workstation probe. CI also checks the actual atlas in the canvas screenshot.
 describe('offscreen GLES pixels',()=>{
-    const samples:number[][]=[],bridge:number[][]=[];
+    const samples:number[][]=[],bridge:number[][]=[],hazards:number[][]=[];
     function probePixels() {
         const dir=mkdtempSync(join(tmpdir(),'derapage-gl-'));
         try {
@@ -394,7 +426,9 @@ describe('offscreen GLES pixels',()=>{
             if(check.status!==0) return 'compilation EGL/GLES impossible — '+check.stderr.toString();
             execFileSync('cc',['tests/derapage-ground.c',...flags],{stdio:['ignore','pipe','pipe']});
             const shader=join(dir,'ground.frag');
-            for(const [fragment,rows] of [[GROUND_FRAGMENT,samples],[tourShader(0),bridge]] as const) {
+            const track=new Engine(26,28).track;
+            const volcano=tourShader(track.boosts.length,false,false,false,hazardZones(track));
+            for(const [fragment,rows] of [[GROUND_FRAGMENT,samples],[tourShader(0),bridge],[volcano,hazards]] as const) {
                 writeFileSync(shader,fragment);
                 const fd=openSync(shader,'r');
                 const result=spawnSync(probe,{stdio:[fd,'pipe','pipe'],encoding:'utf8',
@@ -414,6 +448,9 @@ describe('offscreen GLES pixels',()=>{
             if(reason) process.stderr.write('Saut des tests GLES — '+reason+'\n');
         }
         if(reason) ctx.skip(reason);
+    });
+    it('samples lava, both decks, the hole and the ramp with separate atlas cuts',()=>{
+        expect(hazards).toEqual([[240,125,22],[32,48,96],[0,0,0],[32,48,96],[255,255,255]]);
     });
     it('keeps the stripe visible across both material transitions on the bridge',()=>{
         expect(bridge).toHaveLength(17*3);
@@ -506,4 +543,36 @@ it('reuses distance and patch textures across race seeds and invalidates them on
     expect(uploads).toEqual(['derapage-ground-field','derapage-ground-mark']);
     ground.ready(new Engine(6,28).track,palette);
     expect(uploads).toHaveLength(4);
+});
+
+it('filters the five lava masks and tile coordinates without bleeding into the road or pads',async()=>{
+    const {tours}=await import('../src/games/derapage/places');
+    const t=new Engine(26,28).track,field=groundField(t,1024,true,tours[26]);
+    function sample(x:number,y:number,channel:number) {
+        const size=channel ? field.markSize : field.size,data=channel ? field.mark : field.data;
+        const col=(x-field.x)*size/field.extent-.5,row=(y-field.y)*size/field.extent-.5;
+        let result=0;
+        for(let j=Math.floor(row);j<=row+1;j++) for(let i=Math.floor(col);i<=col+1;i++) {
+            result+=(data[4*(j*size+i)+channel] ?? NaN)*(1-Math.abs(i-col))*(1-Math.abs(j-row));
+        }
+        return result;
+    }
+    for(const {kind,axis:[x=0,y=0,nx=0,ny=0],size:[half=0,length=0]} of hazardZones(t)) {
+        for(const u of [-1.04,-.96,0,.96,1.04]) for(const v of [.1,.5,.9]) {
+            const px=x+ny*v*length+nx*u*half,py=y-nx*v*length+ny*u*half;
+            if(kind!=='lava') {
+                expect(sample(px,py,3)).toBeGreaterThan(192);
+                continue;
+            }
+            expect(sample(px,py,0)<32).toBe(Math.abs(u)<1);
+            expect(Math.abs(sample(px,py,1)/85-1-(u+1)/2)).toBeLessThan(.007);
+            expect(Math.abs(sample(px,py,2)/85-1-(1-v))).toBeLessThan(.007);
+        }
+    }
+    for(const [i,pad] of t.boosts.entries()) for(const side of [-1,1]) {
+        const x=pad.x+side*pad.radius;
+        expect(sample(x,pad.y,3)).toBeCloseTo(128);
+        expect(sample(x,pad.y,2)).toBeCloseTo(i*32);
+        expect(sample(x,pad.y,0)).toBeGreaterThan(32);
+    }
 });

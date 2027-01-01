@@ -330,7 +330,7 @@ export class Meadow extends MeadowAtlas {
         }
         const index=Math.floor(this.frame*8/60)%4;
         const h=Math.min(size,160/this.zoom);
-        const bonus=this.tour?.coast?.resident?.bonus;
+        const bonus=this.tour?.resident?.bonus;
         if(bonus) {
             this.sprite('obstacles',bonus,x,y-size/2,h,depth,.5,.5);
             return bonus;

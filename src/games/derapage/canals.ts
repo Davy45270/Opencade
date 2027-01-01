@@ -31,8 +31,8 @@ export function canals():Tour {
         passage:{portrait:14,landscape:8,span:1.04,approach:22,lintel:2},
         landmarks:['soleil','lessive','galerie','proue','halle','carnaval'],
         facades:['rose','brique','ocre','jardin','vigne','mauve','amarante','lierre','tourelle','cuivre','citron','pain'],
+        resident:{obstacle:'pot',bonus:'bonus'},
         coast:{
-            resident:{obstacle:'pot',bonus:'bonus'},
             afloat:['proue','halle'],boats:['barque','gondole','voile','fruits'],birds:[],bank:1.08,
             piers:['soleil','lessive','galerie','carnaval'],
             feet:{disques:[.83,1],etendoir:[.83,1],glycines:[.83,1],etoiles:[.83,1],citrons:[.83,1],lampions:[.83,1]},

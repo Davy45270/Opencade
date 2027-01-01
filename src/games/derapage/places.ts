@@ -1,3 +1,4 @@
+import { caldera } from './caldera';
 import { circuits } from '../../engines/derapage/circuits';
 import { presStreet } from './street-lots';
 import { roadClearance } from './scenery';
@@ -37,23 +38,35 @@ export interface Tour {
     folder:string;
     decor?:string;
     plans?:Record<string,[number,number,number,number]>;
+    relief?:string[];
+    panels?:boolean;
+    streetRange?:number;
+    portraitProps?:Map<Site,[page:string,pose:string]>;
+    portraitLots?:Record<number,Lot>;
     lots?:Record<number,Lot>;
     facadeAtlas?:{page:string;otherScale:number};
     facades?:string[];
     landmarks?:string[];
     stretch?:Record<string,number>;
     places:Place[];
-    camera?:{focal:number;portrait:number;behind:number};
-    passage?:{portrait:number;landscape:number;span:number;approach:number;lintel?:number};
+    camera?:{focal:number;portrait:number;behind:number;landscapeBehind?:number};
+    passage?:{portrait:number;landscape:number;span:number;approach:number;lintel?:number;posts?:number};
     frost?:boolean;
     canals?:boolean;
     flags?:[string,string];
-    border?:{margin?:number;offset?:number;height:number};
+    border?:{margin?:number;offset?:number;height:number;open?:string};
+    resident?:{obstacle:string;bonus:string};
+    hazards?:{rock:number[];lava:number[];asphalt:number[];stripe:number[]};
+    coast?:{afloat?:string[];boats:string[];piers:string[];birds:string[];bank:number;feet:Record<string,[number,number]>};
     /** Large obstacle paintings, separate from the roadside props. */
     painted?:string[];
-    coast?:{resident?:{obstacle:string;bonus:string};afloat?:string[];boats:string[];piers:string[];birds:string[];bank:number;feet:Record<string,[number,number]>};
 }
+// Only buildings with a fixed frontage belong in the street plans.
+// Creatures, statues, trees, crystals, waterfalls, geysers, rocks and other
+// rounded forms face the player. Keep their anchor and size fixed in world
+// units and reserve their entire swept disc outside the road in layout().
 export function streetPlan(tour:Tour,page:string,name:string) {
+    if(tour.relief && (tour.relief.includes(name) || tour.landmarks?.includes(name))) return undefined;
     return tour.plans?.[page+'/'+name] ?? tour.plans?.[name];
 }
 
@@ -114,7 +127,7 @@ function meadow():Tour {
 }
 
 // By circuit name: a tour follows its circuit through the catalogue.
-const factories={'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'La Descente en ruban':summit};
+const factories={'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
 export const tours:Partial<Record<number,Tour>>={};
 for(const [name,create] of Object.entries(factories)) {
     const level=circuits.findIndex(c=>c.name===name);
@@ -123,7 +136,7 @@ for(const [name,create] of Object.entries(factories)) {
 }
 
 export function obstaclePlace(tour:Tour,sheets:ReadonlyMap<string,unknown>,segment:number) {
-    if(tour.coast?.resident) return {page:'obstacles',obstacle:tour.coast.resident.obstacle};
+    if(tour.resident) return {page:'obstacles',obstacle:tour.resident.obstacle};
     let local:Place|undefined;
     for(const place of tour.places) {
         if(place.start>segment) break;
@@ -171,7 +184,7 @@ const layouts=new WeakMap<Track,Map<Site,Foot>>();
 // These groups fit entirely below the bottom row at the near plane.
 export function lowPainting(tour:Tour,[,name,,size]:Site):boolean {
     if(name==='poteau' || name==='lampe') return false;
-    return tour.frost ? size<=.78 : tour.canals ? size<=.95 : !tour.camera && size<=.36;
+    return tour.hazards ? size<2 : tour.frost ? size<=.78 : tour.canals ? size<=.95 : !tour.camera && size<=.36;
 }
 
 // At depth two the camera can still see a half-width of width/focal.
@@ -180,6 +193,12 @@ export function clearance(t:Track,tour:Tour,width:number,short=false) {
     const radius=width/2;
     const margin=t.circuit.theme.urban ? URBAN_MARGIN : 3;
     if(short) return verge(t,tour)+radius+.06;
+    if(tour.hazards && tour.camera) {
+        const {behind,landscapeBehind=10,focal}=tour.camera;
+        const reach=Math.max(behind,landscapeBehind)-2;
+        const halfView=640*844/390/focal;
+        return Math.max(verge(t,tour)+radius,margin+Math.hypot(reach,radius+halfView))+.08;
+    }
     return Math.max(verge(t,tour)+radius,margin+Math.hypot(8,radius+(tour.camera ? 4.4 : 6.4)),
         width>=15 ? margin+Math.hypot(tour.camera ? 11.6 : 8,radius+(tour.camera ? 2.54 : 3.85)) : 0)+.08;
 }
@@ -194,8 +213,9 @@ export function layout(t:Track,tour:Tour) {
         const half=halfWidth(t,index),s=station(t,index);
         const people=place.crowd.includes(name),landmark=tour.landmarks?.includes(name);
         const prop=tour.facades && !landmark && !people;
-        const span=size*half*(tour.facades?.includes(name) ? 1.36 : prop ? .75 : 1);
-        const width=people ? Math.min(span,place.crowdWidth ?? Infinity) : span;
+        const span=size*half*(tour.facades?.includes(name) || tour.relief?.includes(name) ? 1.36 : prop ? .75 : 1);
+        const width=people ? Math.min(span,place.crowdWidth ?? Infinity) :
+            tour.relief?.includes(name) && lowPainting(tour,site) ? Math.min(12,span) : span;
         const edge=clearance(t,tour,width,people || lowPainting(tour,site))+(tour.coast?.birds.includes(name) ? 2 : 0);
         // A rotating painting sweeps a disc. Advance by the missing
         // clearance, stopping on this bank if another bend blocks it.

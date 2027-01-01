@@ -181,9 +181,9 @@ function loader(fail='',level=0) {
         sizes.set(String(readFileSync(root+name+'.webp').length),meta.size);
     }
     const tour=tours[level];
-    if(tour?.coast && !tour.coast.resident) sizes.set(String(readFileSync('public/derapage/commun/obstacles.webp').length),{w:689,h:235});
+    if(tour?.coast && !tour.resident) sizes.set(String(readFileSync('public/derapage/commun/obstacles.webp').length),{w:689,h:235});
     if(tour) sizes.set(String(readFileSync('public/derapage/commun/disque.webp').length),{w:380,h:380});
-    if(tour) for(const name of [...(tour.coast?.resident || tour.painted ? ['obstacles'] : []),'piste','decor','lieu1','lieu2','lieu3','lieu4','lieu5','lieu6']) {
+    if(tour) for(const name of [...(tour.resident || tour.painted ? ['obstacles'] : []),'piste','decor','lieu1','lieu2','lieu3','lieu4','lieu5','lieu6']) {
         const path='public/derapage/'+(name==='decor' ? tour.decor ?? tour.folder : tour.folder)+'/'+name;
         const {meta}=JSON.parse(readFileSync(path+'.json','utf8')) as {meta:{size:{w:number;h:number}}};
         sizes.set(String(readFileSync(path+'.webp').length),meta.size);
@@ -2274,7 +2274,7 @@ test('a suspended renderer frees the batch once without retiring the next course
     expect(pool.live.size).toBe(0);
 });
 
-test.each([0,2,23,28])('resident lap %i fits with the ground and all textures awaiting postrender',async level=>{
+test.each([0,2,23,26,28])('resident lap %i fits with the ground and all textures awaiting postrender',async level=>{
     const pool=await deferredTextures(level);
     const art=pool.course(level);
     await art.load(0);
@@ -2367,7 +2367,7 @@ test.each(['replay','place','course'])('peak with deferred postrender on %s',asy
     expect(pool.live.size).toBe(0);
 },20000);
 
-describe.each([0,2,23,28])('streamed course at index %i',level=>{
+describe.each([0,2,23,26,28])('streamed course at index %i',level=>{
     const tour=required(tours[level]),second=required(tour.places[1]).start;
     const resident=['piste',...tour.places.map(p=>p.page)].sort();
     test('one lap keeps every place, including the wrap, within the texture budget',async()=>{
@@ -2386,7 +2386,7 @@ describe.each([0,2,23,28])('streamed course at index %i',level=>{
         expect(keys.size).toBe(0);
     });
 
-    test.each(['lieu1.webp','lieu2.json','lieu3.webp',...(tour.coast || tour.painted ? ['obstacles.webp','obstacles.json'] : [])])('missing %s restores the complete previous kit',async file=>{
+    test.each(['lieu1.webp','lieu2.json','lieu3.webp',...(tour.coast || tour.resident || tour.painted ? ['obstacles.webp','obstacles.json'] : [])])('missing %s restores the complete previous kit',async file=>{
         const {keys,art}=loader(file,level);
         await art.load(0);
         if(file==='lieu3.webp') art.follow(second);
@@ -2394,7 +2394,7 @@ describe.each([0,2,23,28])('streamed course at index %i',level=>{
             expect(art.ready).toBe(true);
             expect(art.tour).toBeUndefined();
             expect(art.sheets.size).toBe(0);
-            expect(keys).toEqual(new Set(pages('panda').map(meadowKey)));
+            expect(keys).toEqual(new Set(pages('panda').filter(key=>level!==26 || key!=='arbres').map(meadowKey)));
         });
         art.destroy();
     });
@@ -2584,7 +2584,7 @@ describe.each([0,2,23,28])('streamed course at index %i',level=>{
     });
 });
 
-test.each([0,2,23,28])('obstacles retain their exact page and frame across boundaries on course %i',async level=>{
+test.each([0,2,23,26,28])('obstacles retain their exact page and frame across boundaries on course %i',async level=>{
     const {art}=loader('',level);
     await art.load(0);
     const image={setFlipX(){return this;},setTint(){return this;}};
@@ -2603,7 +2603,7 @@ test.each([0,2,23,28])('obstacles retain their exact page and frame across bound
                 const index=nearest(track,item).index;
                 if(places.filter(p=>p.start<=index).pop()!==place) continue;
                 const style=required(item.obstacle);
-                const frame=level===23 ? 'pot' : place.obstacle ?? style.frame;
+                const frame=level===23 ? 'pot' : level===26 ? 'roche' : place.obstacle ?? style.frame;
                 const name=art.obstacle(item,point,162);
                 const [actual,...args]=required(sprite.mock.calls.at(-1));
                 expect([actual,args[0],name]).toEqual(['obstacles',frame,frame]);
@@ -2621,7 +2621,7 @@ test.each([0,2,23,28])('obstacles retain their exact page and frame across bound
 });
 
 // Bounds of the lowest tenth at alpha >= 90, measured on the shipped frames.
-test.each([28,0,2,23])('painted feet are centred and match collision diameters on course %i',async level=>{
+test.each([28,0,2,23,26])('painted feet are centred and match collision diameters on course %i',async level=>{
     const {art}=loader('',level);
     await art.load(0);
     const image={setFlipX(){return this;},setTint(){return this;}};
@@ -2636,7 +2636,7 @@ test.each([28,0,2,23])('painted feet are centred and match collision diameters o
             if(!item.obstacle || placePair(tour,item.obstacle.segment)[0]!==place) continue;
             const name=art.obstacle(item,{x:123,y:367,scale:7,depth:20},162);
             const [page,,,,width,,pivot]=required(sprite.mock.calls.at(-1));
-            const folder=page==='arbres' ? 'lot1' : page==='obstacles' && !tour.coast?.resident && !tour.painted ? 'commun' : tour.folder;
+            const folder=page==='arbres' ? 'lot1' : page==='obstacles' && !tour.resident && !tour.painted ? 'commun' : tour.folder;
             const path='public/derapage/'+folder+'/'+page;
             const sheet=JSON.parse(readFileSync(path+'.json','utf8')) as import('../src/games/derapage/meadow-atlas').Atlas;
             const mask=masks.get(path) ?? alphaMask(path+'.webp');
@@ -2755,7 +2755,7 @@ test('a late place response cannot repaint a closed scene or replace the new cou
 
 // Compare both endpoints even when the renderer has nothing to submit.
 // A change of atlas membership must not hide an object from the oracle.
-test.each([0,2,23,28])('roadside transitions every 0.4 units across seven lanes on course %i',async level=>{
+test.each([0,2,23,26,28])('roadside transitions every 0.4 units across seven lanes on course %i',async level=>{
     const {groundField}=await import('../src/games/derapage/ground3d');
     const {billboards}=await import('../src/games/derapage/tour-view');
     const {halfWidth,offset}=await import('../src/games/derapage/places');
@@ -2764,12 +2764,12 @@ test.each([0,2,23,28])('roadside transitions every 0.4 units across seven lanes 
     await art.load(0);
     const course=required(tours[level]),track=new Engine(level,28).track;
     groundField(track,1024,true,course);
-    const subjects=course.places.flatMap(place=>{
+    const subjectsFor=(portrait:boolean)=>course.places.flatMap(place=>{
         const atlas=JSON.parse(readFileSync('public/derapage/'+course.folder+'/'+place.page+'.json','utf8')) as import('../src/games/derapage/meadow-atlas').Atlas;
-        return billboards(track,course,place,atlas).map(item=>({item,page:place.page}));
+        return billboards(track,course,place,atlas,portrait).map(item=>({item,page:place.page}));
     });
     const planned=course.places.reduce((sum,p)=>sum+p.left.length+p.right.length,0);
-    const rejected=planned-subjects.length;
+    const rejected=planned-subjectsFor(false).length;
     const steps=Math.ceil(track.length/.4);
     let absent=0,cuts=0,unloaded=0;
     const headings=Array.from({length:101},(_,i)=>(i-50)*Math.PI/180);
@@ -2792,6 +2792,7 @@ test.each([0,2,23,28])('roadside transitions every 0.4 units across seven lanes 
     for(const height of [844,390]) {
         const width=640*(1234-height)/height;
         const eye=lens.tourCamera(width,course.camera);
+        const subjects=subjectsFor(height===844);
         const left=180-width/2,right=left+width;
         for(const {item,page} of subjects) {
             // The whole near-plane section of the viewing cone is inside

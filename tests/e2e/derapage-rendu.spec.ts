@@ -85,8 +85,8 @@ async function skyBand(page: Page, level: number): Promise<{ text: number; top: 
 test('R03 ciel 3D : le dessin d\'horizon occupe la bande sous le HUD, à ses proportions, sans bande étirée', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile-chromium');
     await open3d(page);
-    // Circuits 2 (Paris), 17 (forest) and 27 (volcano), portrait.
-    for (const level of [1, 16, 26]) {
+    // Circuits 2 (Paris), 17 (forest) and 19 (autumn), portrait.
+    for (const level of [1, 16, 18]) {
         const band = await skyBand(page, level);
         await info.attach(`ciel-${String(level + 1)}`, { body: JSON.stringify(band), contentType: 'application/json' });
         // The HUD now sits over the panorama. Each copy is capped at native resolution.

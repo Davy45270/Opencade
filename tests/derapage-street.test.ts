@@ -22,7 +22,7 @@ function course(level:number) {
     for(const page of ['piste',...tour.places.map(p=>p.page)]) {
         const path='public/derapage/'+tour.folder+'/'+page;
         sheets.set(page,JSON.parse(readFileSync(path+'.json','utf8')) as Atlas);
-        if(page!=='piste' || tour.frost) masks.set(meadowKey(page),alphaMask(path+'.webp'));
+        if(page!=='piste' || tour.frost || tour.border?.open) masks.set(meadowKey(page),alphaMask(path+'.webp'));
     }
     function frame(s:number,degrees:number) {
         tourCamera(width,tour.camera);
@@ -124,7 +124,7 @@ function raster({sheets,masks}:ReturnType<typeof course>,cols:number,rows:number
     };
 }
 
-test.each([[2,68.5,-.197,40],[23,75.25,-.207,-40],[28,4.75,.308,0]] as const)(
+test.each([[2,68.5,-.197,40],[23,75.25,-.207,-40],[26,39.65,0,40],[28,4.75,.308,0]] as const)(
     'crossing fade on course %i at %f', (level,index,delta,angle)=>{
         const c=course(level),{draw,check}=raster(c,844,390);
         let s=station(c.track,index)+delta;
@@ -144,12 +144,14 @@ test.each([[2,68.5,-.197,40],[23,75.25,-.207,-40],[28,4.75,.308,0]] as const)(
         check();
     });
 
-test.each([[0,17,-6.392],[0,95,14.12]] as const)(
+test.each([[0,17,-6.392],[0,95,14.12],[26,45,-40]] as const)(
     'an oblique arch never swaps with its neighbours on course %i at %f', (level,index,angle)=>{
         const c=course(level),{draw,owners}=raster(c,844,390);
         let worst=0,a:ReturnType<typeof owners>|undefined;
         // Consecutive views, so that no depth crossing falls between two.
-        for(let d=-2;d<=2;d+=.04) {
+        // At full lock sample twice as often to resolve the fast pan through a bend.
+        const step=Math.abs(angle)>=40 ? .02 : .04;
+        for(let d=-2;d<=2;d+=step) {
             draw(c.frame(station(c.track,index)+d,angle));
             const b=owners();
             if(!a) { a=b; continue; }
@@ -163,7 +165,7 @@ test.each([[0,17,-6.392],[0,95,14.12]] as const)(
         expect(worst).toBeLessThanOrEqual(.03);
     },120000);
 
-test.each([0,2,23,28])('all spans fade continuously on course %i',level=>{
+test.each([0,2,23,26,28])('all spans fade continuously on course %i',level=>{
     const c=course(level);
     const {draw,check}=raster(c,211,98);
     let peak=0;
@@ -195,7 +197,7 @@ test.each([0,2,23,28])('all spans fade continuously on course %i',level=>{
     check();
 },120000);
 
-test.each([0,2,23,28])('paintings read left to right on course %i',level=>{
+test.each([0,2,23,26,28])('paintings read left to right on course %i',level=>{
     const c=course(level);
     for(const s of c.track.distances.slice(0,c.track.points.length)) for(let turn=-50;turn<=50;turn+=5) {
         for(const {plane,rail,vertices:v} of c.frame(s,turn)) {

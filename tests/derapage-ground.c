@@ -63,6 +63,38 @@ int main(void) {
     glUniform4f(U(uFinish),50,50,0,10);
     glUniform4f(U(uView),0,360,212,2160);
     glUniform4f(U(uLens),220,6,4,0);
+    if (U(uLava)>=0) {
+        // The centre pixel samples (14,0). Move one rectangle at a time
+        // across it, leaving the other zones at zero length.
+        glUniform4f(U(uLava),.375,.5,0,0);
+        glUniform4f(U(uRamp),.875,.5,0,0);
+        glUniform4f(U(uGap),.625,.5,0,0);
+        glUniform4f(U(uDeck),.125,.5,0,0);
+        glUniform1i(U(uField),1);
+        glUniform1i(U(uMark),2);
+        unsigned char field[]={0,0,0,0},mark[]={0,128,128,255};
+        for(int i=1;i<=2;i++) {
+            glActiveTexture(GL_TEXTURE0+i);
+            glBindTexture(GL_TEXTURE_2D,1+i);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+            glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,i==1?field:mark);
+        }
+        pixel();
+        field[0]=128;
+        glActiveTexture(GL_TEXTURE1);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,field);
+        glUniform4f(U(uAxis5),13,0,0,1);
+        glUniform4f(U(uSize5),5,2,5,0);
+        glUniform4f(U(uAxis6),13,0,0,1);
+        glUniform4f(U(uSize6),2.875,1.3,5,0);
+        for (int i=-1;i<=1;i++) {
+            glUniform4f(U(uAxis6),13,4*i,0,1);
+            pixel();
+        }
+        glUniform4f(U(uAxis6),12,0,0,1);
+        pixel();
+        return 0;
+    }
     if (U(uWood)>=0) {
         // Sweep from asphalt through stone to wood. Sample the inner,
         // middle and outer parts of the stripe with the river fully open.

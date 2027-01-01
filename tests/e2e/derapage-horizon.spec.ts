@@ -19,8 +19,8 @@ async function sky(page: Page, level: number, angle: number): Promise<Sky | null
         return hook.read().horizon ?? null;
     }, [level, angle] as const);
 }
-// Circuit index -> horizon of its cup: meadows, Ardennes forest, Volcan Turbo.
-const cases: [number, string][] = [[5, 'lot1'], [16, 'bambou'], [26, 'volcan']];
+// Circuit index -> horizon of its cup: meadows, Ardennes forest, autumn wood.
+const cases: [number, string][] = [[5, 'lot1'], [16, 'bambou'], [18, 'automne']];
 test('Z45 horizon dessiné par David dans le ciel 3D : celui de la coupe, raccordé, qui défile avec le cap', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop-chromium');
     await page.goto('/?test=1#/derapage');

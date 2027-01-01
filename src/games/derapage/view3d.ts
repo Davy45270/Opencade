@@ -28,8 +28,8 @@ export function setCameraHeight(height:number,focal=220,behind=6):void {
 }
 // Keep the wheel contact at 78%. On a straight, 15.512 units from the
 // centre project to 40.3% of the portrait width on either side.
-export function tourCamera(width:number,lens?:{focal:number;portrait:number;behind:number}):number {
-    const behind=width<640 && lens ? lens.behind : 10;
+export function tourCamera(width:number,lens?:{focal:number;portrait:number;behind:number;landscapeBehind?:number}):number {
+    const behind=width<640 && lens ? lens.behind : lens?.landscapeBehind ?? 10;
     const focal=Math.min(lens?.focal ?? 238,width*(lens?.portrait ?? .26));
     const height=(640*.78-HORIZON)*behind/focal;
     setCameraHeight(height,focal,behind);
@@ -281,7 +281,7 @@ export function chaseAngle(t: Track, p:Camera & {vx:number;vy:number}, previous:
 interface Run { x:number; y:number; width:number; height:number; color:number; next?:Run; linked?:boolean }
 const runs:Run[]=[], colors:number[]=[];
 let above:Run[]=[], row:Run[]=[];
-export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engine['snapshot']>, kart: (id: number, x: number, y: number, size: number, rotation: number, depth: number) => void, layer?: (depth: number) => Phaser.GameObjects.Graphics, scenery?: (item: Scenery, screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => void, pickup?: (kind: 'crate' | 'puddle', x: number, y: number, size: number, depth: number) => boolean, tree?: (item: Vec & Pick<Scenery,'radius'|'obstacle'|'paint'>, kind: 'engine' | 'tree' | 'fir', screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => boolean, skyDrawn = false, boostGround = 0x64edbd, width = 360, heading = e.karts[0]?.angle, top = 96, groundDrawn = false, meadow = false, palette?:Palette,tour=false): RenderCost {
+export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engine['snapshot']>, kart: (id: number, x: number, y: number, size: number, rotation: number, depth: number) => void, layer?: (depth: number) => Phaser.GameObjects.Graphics, scenery?: (item: Scenery, screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => void, pickup?: (kind: 'crate' | 'puddle', x: number, y: number, size: number, depth: number) => boolean, tree?: (item: Vec & Pick<Scenery,'radius'|'obstacle'|'paint'>, kind: 'engine' | 'tree' | 'fir', screen: NonNullable<ReturnType<typeof projectPoint>>, depth: number) => boolean, skyDrawn = false, boostGround = 0x64edbd, width = 360, heading = e.karts[0]?.angle, top = 96, groundDrawn = false, meadow = false, palette?:Palette,tour=false,paintedHazards=false): RenderCost {
     const g=graphics;
     const p=e.karts[0];
     const cost={lines:0,samples:0,segmentChecks:0,boostChecks:0,sprites:0,sites:0};
@@ -292,7 +292,7 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
     // Spend the same sample budget on wider, shorter frames.
     const band=Math.ceil((640-HORIZON)/Math.floor(3210/columns));
     const index=surfaceIndex(t);
-    if(groundDrawn) groundMarks(g,t,camera,left,right,boostGround,meadow,palette);
+    if(groundDrawn) groundMarks(g,t,camera,left,right,boostGround,meadow,palette,paintedHazards);
     // The flat sky is the fallback until the horizon of the cup covers it.
     // The drawn horizon fills the whole band from the view top (scene.drawSky), so no flat sky shows above it.
     else if(!skyDrawn) { g.fillStyle(0x8ac7dd); g.fillRect(left,top,width,HORIZON-top); }
@@ -393,7 +393,7 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
         }
     }
     if(meadow && !groundDrawn) groundMarks(g,t,camera,left,right,boostGround,true,palette);
-    for(const kind of ['ramp','leaves','lava','gap'] as const) {
+    if(!paintedHazards || !groundDrawn) for(const kind of ['ramp','leaves','lava','gap'] as const) {
         const indices=kind==='ramp' ? t.circuit.jumps : t.circuit[kind] ?? [];
         for(const index of indices) {
             const f=kartFootprint(t,index,kind);
@@ -638,7 +638,7 @@ export function draw3d(graphics: Phaser.GameObjects.Graphics, e: ReturnType<Engi
 }
 
 /** Boost strips, shortcut and finish checks as ground polygons, over the shader ground. */
-function groundMarks(g: Phaser.GameObjects.Graphics, t: Track, camera: Camera, left: number, right: number, boostGround: number, painted:boolean,palette?:Palette): void {
+function groundMarks(g: Phaser.GameObjects.Graphics, t: Track, camera: Camera, left: number, right: number, boostGround: number, painted:boolean,palette?:Palette,paintedHazards=false): void {
     const visible=(q: Vec[]): boolean => q.some(p=>p.x>=left && p.x<=right && p.y<=640) || (Math.min(...q.map(p=>p.x))<left && Math.max(...q.map(p=>p.x))>right);
     const fill=(points: Vec[], color: number,alpha=1): void => {
         const q=groundPolygon(points,camera);
@@ -688,7 +688,7 @@ function groundMarks(g: Phaser.GameObjects.Graphics, t: Track, camera: Camera, l
         }
         // The two timber bridges and the intact sides of the broken deck.
         const first=c.theme.kart==='bamboo' ? 27 : c.theme.kart==='autumn' ? 78 : undefined;
-        for(const i of first===undefined ? c.gap ?? [] : [first,first+1,first+2,first+3]) {
+        if(!paintedHazards) for(const i of first===undefined ? c.gap ?? [] : [first,first+1,first+2,first+3]) {
             const f=kartFootprint(t,i,'ramp');
             const point=(u:number,v:number)=>({x:f.a.x+(f.b.x-f.a.x)*u+v*f.nx,y:f.a.y+(f.b.y-f.a.y)*u+v*f.ny});
             // Leave the shader pad visible where it shares the timber approach.

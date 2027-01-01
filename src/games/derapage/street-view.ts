@@ -41,18 +41,30 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
     }
     const faces=[];
     const shared=tour.facadeAtlas?.page;
-    for(const house of street(track,tour)) {
+    for(const house of street(track,tour,width<640)) {
+        const range=tour.streetRange;
+        let alpha=1;
+        if(range) {
+            const x=(house.a.x+house.b.x)*.5-camera.x,y=(house.a.y+house.b.y)*.5-camera.y;
+            const distance=x*x+y*y;
+            if(distance>=range*range) continue;
+            if(distance>(range-12)**2) alpha=(range-Math.sqrt(distance))/12;
+        }
         const page=shared && tour.facades?.includes(house.site[1]) && sheets.has(shared) ? shared : house.page;
         const atlas=sheets.get(page);
         if(!atlas) continue;
-        const a=project(house.a),b=project(house.b),end=project(house.end);
+        const a=project(house.a),b=project(house.b);
+        // Signed projected width before division works even across the near
+        // plane. Only a solid building has a painted rear elevation.
+        const rear=a.x*b.z>b.x*a.z;
+        if(tour.panels && rear) continue;
         for(const wall of [false,true]) {
-            if(wall && tour.landmarks?.includes(house.site[1])) continue;
-            // The rear elevation carries the same painting, read from its
-            // own left corner. Choose it before clipping so the silhouette
-            // and opaque runs follow the UVs, even across the near plane.
-            const rear=a.x*b.z>b.x*a.z;
-            const l=wall ? project(house.corner) : rear ? b : a,r=wall ? end : rear ? a : b;
+            let l=rear ? b : a,r=rear ? a : b;
+            if(wall) {
+                if(tour.panels || tour.landmarks?.includes(house.site[1])) continue;
+                l=project(house.corner);
+                r=project(house.end);
+            }
             if(Math.max(l.z,r.z)<2 || Math.min(l.x-l.z*width/2,r.x-r.z*width/2)>0 ||
                 Math.max(l.x+l.z*width/2,r.x+r.z*width/2)<0) continue;
             let from=0,to=1;
@@ -62,25 +74,28 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
                 if(b<0) to=Math.min(to,a/(a-b));
             }
             const near=l.z+(r.z-l.z)*from,far=l.z+(r.z-l.z)*to;
-            if(from<to && Math.max(near,far)>=2) faces.push({l,r,wall,atlas,page,house,from,to,depth:(near+far)/2});
+            // Fade the last visible sliver before the depth clip at z=2.
+            if(tour.panels) alpha*=Math.min(1,(Math.max(near,far)-2)/3);
+            if(from<to && Math.max(near,far)>=2) faces.push({l,r,alpha,wall,atlas,page,house,from,to,depth:(near+far)/2});
         }
     }
     const batches:Batch[]=[];
     const upper=new Float32Array(Math.ceil(width)).fill(Infinity),lower=new Float32Array(upper.length);
     const far=new Float32Array(upper.length);
-    for(const {l,r,wall,atlas,page,house,from:first,to:lastU,depth} of faces.sort((a,b)=>a.depth-b.depth)) {
+    for(const {l,r,alpha,wall,atlas,page,house,from:first,to:lastU,depth} of faces.sort((a,b)=>a.depth-b.depth)) {
         const {site,height}=house,name=site[1],plan=required(streetPlan(tour,house.page,name));
         const f=required(atlas.frames[name]).frame,{w,h}=atlas.meta.size;
         const high=FOCAL*(HEIGHT-(wall ? height*.77 : height)),low=FOCAL*HEIGHT;
         const plane={z:[] as number[],wall,site};
         const batch:Batch={page,vertices:[],indices:[],depth:3+100/(1+Math.max(2,depth)),plane};
+        if(alpha<1) batch.alpha=alpha;
         // Coordinates along a vertical edge share one W. Keep both W's
         // through rasterisation, including edges behind the near plane.
         function point(u:number) {
             const z=l.z+(r.z-l.z)*u;
             return {x:180+(l.x+(r.x-l.x)*u)/z,z};
         }
-        const bands=wall || f.w<.7*f.h ? undefined : contour(required(atlas.frames[name]));
+        const bands=wall || (!tour.panels && f.w<.7*f.h) ? undefined : contour(required(atlas.frames[name]));
         function quad(a:number,b:number,top=0,bottom=1) {
             if(a>b) [a,b]=[b,a];
             if(!bands) {
@@ -147,7 +162,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
             submit(stop);
             // Opaque intervals are indexed by the original site, not the shared texture.
             const runs=opaque[tour.folder+'/'+house.page+name];
-            if(runs && !wall) {
+            if(runs && !wall && alpha===1) {
                 let last=-2,prevTop=Infinity,prevBottom=0,prevEnd=-Infinity;
                 for(let i=0;i<runs.length;i+=3) {
                     const col=required(runs[i]);

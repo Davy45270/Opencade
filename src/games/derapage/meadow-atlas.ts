@@ -37,7 +37,7 @@ interface FrameRect { x:number; y:number; w:number; h:number }
 export function residentScale(tour:Tour,page:string):number {
     const atlas=tour.facadeAtlas;
     if(atlas) return page===atlas.page ? 1 : atlas.otherScale;
-    return tour.folder==='pres' ? .57 : .56;
+    return tour.folder==='pres' ? .57 : tour.hazards ? .71 : .56;
 }
 export interface Atlas { /** Share of the painted size really in memory, 1 when absent. */ resident?:number; shadows?:Record<string,string>; frames:Record<string,{frame:FrameRect; top?:number[]; boxes?:[number,number,number,number][]}>; meta:{size:{w:number;h:number}} }
 export const meadowKey = (name:string):string => 'derapage-meadow-'+name;
@@ -129,12 +129,16 @@ export class MeadowAtlas {
     private async prepare(name:string,signal:AbortSignal,place?:Place,tour=this.tour) {
         const folder=tour && (place || name==='piste' || name==='decor') ? (name==='decor' ? tour.decor : undefined) ?? tour.folder : undefined;
         const kit=['decor','piste','horizon','variete'].includes(name) ? this.kit : 'lot1';
-        const resident=name==='obstacles' && tour?.coast?.resident;
+        const resident=name==='obstacles' && tour?.resident;
         const path=(name==='obstacles' && tour && (resident || tour.painted) ? tour.folder : name==='disque' || name==='obstacles' ? 'commun' : folder ?? kit)+'/'+name;
         let names:string[];
         if(name==='disque') names=['acceleration'];
         else if(name==='obstacles') names=resident ? [resident.obstacle,resident.bonus] : tour?.painted ?? ['borne','futs','casiers'];
-        else if(place) names=frames(place);
+        else if(place) {
+            names=frames(place);
+            if(tour?.passage?.posts) for(const [,name] of place.crossings) names.push('pilier'+name,name+'Haut');
+        }
+        else if(tour?.hazards && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel craie lave tremplin faille detour ouvert'.split(' ');
         else if(tour?.frost && name==='piste') names=['bitume','herbe','vibreur','ligne','acceleration','panorama','ciel','traces','givre','craie'];
         else if(folder && name==='piste') names=('bitume herbe vibreur ligne acceleration eau paves panorama ciel '+
             (tour?.coast ? 'rails craie' : 'bois dalles')+
@@ -317,8 +321,8 @@ export class MeadowAtlas {
         try {
             const pages=await Promise.race([Promise.all([
                 this.prepare('piste',signal,undefined,tour),this.prepare('decor',signal,undefined,tour),
-                ...(tour.folder==='pres' ? [] : [this.prepare('disque',signal,undefined,tour)]),
-                ...(tour.coast || tour.painted ? [this.prepare('obstacles',signal,undefined,tour)] : []),
+                ...(tour.folder==='pres' || tour.hazards ? [] : [this.prepare('disque',signal,undefined,tour)]),
+                ...(tour.coast || tour.resident || tour.painted ? [this.prepare('obstacles',signal,undefined,tour)] : []),
                 ...places.map(p=>this.prepare(p.page,signal,p,tour)),
             ]),aborted]);
             signal.throwIfAborted();
@@ -400,8 +404,8 @@ export class MeadowAtlas {
         const trees=[...new Set(paintedTrees[this.kit])];
         const sheets=pages(this.hero).filter(name=>(!this.tour || name!=='horizon') && name!=='variete' && (name!=='arbres' || trees.length>0))
             .map(name=>this.sheet(name,signal));
-        if(this.tour && this.tour.folder!=='pres') sheets.push(this.sheet('disque',signal));
-        if(this.tour?.coast || this.tour?.painted) sheets.push(this.sheet('obstacles',signal));
+        if(this.tour && this.tour.folder!=='pres' && !this.tour.hazards) sheets.push(this.sheet('disque',signal));
+        if(this.tour?.coast || this.tour?.resident || this.tour?.painted) sheets.push(this.sheet('obstacles',signal));
         // CacheStorage and image decoding can outlive the grid deadline.
         // Settle the common kit too, including a fallback started by surroundings().
         const aborted=new Promise<never>((_,reject)=>{

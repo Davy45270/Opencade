@@ -6,7 +6,7 @@ import { yieldToInput, meadowKey, type Palette } from './meadow-atlas';
 import type Phaser from 'phaser';
 import { circuits } from '../../engines/derapage/circuits';
 import { required } from '../../engines/derapage/access';
-import type { Track, Vec } from '../../engines/derapage/track';
+import { kartFootprint, type Track, type Vec } from '../../engines/derapage/track';
 import { CITY_KERB } from './landscape';
 import { groundOf } from './horizon-sprites';
 import { groundRelief, inTunnel, RELIEF_STRENGTH, TUNNEL_ROAD } from './surface';
@@ -69,7 +69,7 @@ export function groundField(t: Track, size = SDF_SIZE, painted=false,tour?:Tour)
 }
 
 function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<void,GroundField> {
-    const smoothWidth=tour?.frost || tour?.canals;
+    const smoothWidth=tour?.frost || tour?.canals || tour?.hazards;
     const meanHalf=t.widths.reduce((s,w)=>s+w,0)/t.widths.length/2;
     const xs = t.points.map(p => p.x), ys = t.points.map(p => p.y);
     const margin = SDF_RANGE + Math.max(...t.widths) / 2;
@@ -189,6 +189,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
             }
         }
     }
+    if(tour?.hazards) paintHazards(t,data,size,mark,markSize,x0,y0,extent);
     return { data, size, x: x0, y: y0, extent, period, half: meanHalf, mark, markSize };
 }
 
@@ -239,6 +240,8 @@ export function meadowMaterials(frame: (name: string) => AtlasCut,tour:boolean|T
     };
     const base={uAsphalt:rect('bitume'),uGrass:rect('herbe'),uStripe:rect('vibreur'),uChecks:rect('ligne'),uBoost:rect('acceleration')};
     if(!tour) return base;
+    if(typeof tour!=='boolean' && tour.hazards) return {...base,uChalk:rect('craie'),
+        uLava:rect('lave'),uGap:rect('faille'),uRamp:rect('tremplin'),uDeck:rect('detour')};
     if(typeof tour!=='boolean' && tour.frost) return {...base,uMeadow:rect('traces'),uStone:rect('givre'),uChalk:rect('craie')};
     const coast=typeof tour!=='boolean' && tour.coast;
     const wood=typeof tour==='boolean' || !coast || tour.places.some(p=>p.surface==='wood');
@@ -474,8 +477,83 @@ ${projection}${skyBranch}${plane}    float d = RANGE, wall = 0.;
 }
 export const GROUND_FRAGMENT=groundFragment(false);
 
-export function tourShader(boosts:number,coast=false,frost=false,canals=false):string {
-    return tourFragment(padNames.slice(0,boosts),padFunction(true),projection+plane,SDF_RANGE,RELIEF_STRENGTH,coast,frost,canals);
+// The first vector gives the entry centre and unit normal. The second
+// stores half width, length, road half width and signed lateral offset.
+// The two clip slopes describe the bisectors at the segment ends.
+// Lava is active only where the nearest section owns the sample.
+export function hazardZones(t:Track) {
+    return (['lava','ramp','gap'] as const).flatMap(kind=>{
+        const indices=kind==='ramp' ? t.circuit.jumps : t.circuit[kind] ?? [];
+        return indices.map(index=>{
+            const f=kartFootprint(t,index,kind);
+            const length=Math.hypot(f.b.x-f.a.x,f.b.y-f.a.y);
+            function slope(side:number) {
+                const b=kartFootprint(t,(index+side+t.points.length)%t.points.length,'ramp');
+                return (f.ny*b.nx-f.nx*b.ny)/(1+f.nx*b.nx+f.ny*b.ny);
+            }
+            const road=required(t.widths[index])/2;
+            const p=required(t.points[index]);
+            const shift=(f.a.x-p.x)*f.nx+(f.a.y-p.y)*f.ny;
+            return {kind,axis:[f.a.x,f.a.y,f.nx,f.ny],size:[f.half,length,road,shift],clip:[slope(-1),slope(1),0,0]};
+        });
+    });
+}
+
+// The fine green channel already supplies road distance on this course.
+// Red codes 0..64 are below any physical road distance. Store the lava
+// edge at code 32 (64 codes per unit) inside a half-unit halo. Use the spare
+// mark channels for affine tile coordinates and a broad launch/pad mask.
+// Extend coordinates beyond the edges so filtering never samples a neighbour.
+function paintHazards(t:Track,data:Uint8Array,size:number,mark:Uint8Array,n:number,x0:number,y0:number,extent:number) {
+    for(let i=3;i<mark.length;i+=4) mark[i]=0;
+    function visit(res:number,x:number,y:number,r:number,draw:(k:number,dx:number,dy:number)=>void) {
+        const step=extent/res;
+        const col=(x-x0)/step-.5,row=(y-y0)/step-.5;
+        for(let j=Math.max(0,Math.ceil(row-r/step));j<=Math.min(res-1,row+r/step);j++) {
+            for(let i=Math.max(0,Math.ceil(col-r/step));i<=Math.min(res-1,col+r/step);i++) {
+                draw(4*(j*res+i),(i-col)*step,(j-row)*step);
+            }
+        }
+    }
+    const byte=(u:number)=>Math.round(255*Math.max(0,Math.min(1,u)));
+    for(const {kind,axis:[x=0,y=0,nx=0,ny=0],size:[half=0,length=0,road=0,shift=0],clip:[a=0,b=0]} of hazardZones(t)) {
+        const margin=1.5*extent/n;
+        if(kind!=='lava') {
+            visit(n,x,y,road+length+margin,k=>{mark[k+3]=255;});
+            continue;
+        }
+        visit(size,x,y,half+length+1,(k,dx,dy)=>{
+            const u=dx*nx+dy*ny,v=dx*ny-dy*nx;
+            const d=Math.min(half-Math.abs(u),v,length-v,v-(u+shift)*a,length-v+(u+shift)*b);
+            if(d>-.5) data[k]=Math.min(required(data[k]),Math.round(32-64*Math.min(.5,d)));
+        });
+        visit(n,x,y,half+length+margin,(k,dx,dy)=>{
+            const u=dx*nx+dy*ny,v=dx*ny-dy*nx;
+            if(Math.abs(u)>half+margin || v < -margin || v>length+margin) return;
+            mark[k+1]=byte(.5+u/(6*half));
+            mark[k+2]=byte(.5+(.5-v/length)/3);
+        });
+    }
+    for(const [i,pad] of t.boosts.entries()) {
+        visit(n,pad.x,pad.y,pad.radius+2*extent/n,k=>{
+            mark[k+2]=i*32;
+            mark[k+3]=128;
+        });
+    }
+}
+
+export function hazardUniforms(t:Track) {
+    const uniforms:Record<string,number[]>={};
+    for(const [i,z] of hazardZones(t).entries()) {
+        if(z.kind==='lava') continue;
+        uniforms['uAxis'+String(i)]=z.axis;
+        uniforms['uSize'+String(i)]=z.size;
+    }
+    return uniforms;
+}
+
+export function tourShader(boosts:number,coast=false,frost=false,canals=false,zones:ReturnType<typeof hazardZones>=[]):string {
+    return tourFragment(padNames.slice(0,boosts),padFunction(true),projection+plane,SDF_RANGE,RELIEF_STRENGTH,coast,frost,canals,zones);
 }
 
 type Wrapper = { update(source: unknown, width: number, height: number, flipY: boolean, wrapS: number, wrapT: number, minFilter: number, magFilter: number, format: number): void; flipY: boolean; format: number; pma: boolean };
@@ -523,7 +601,13 @@ export class Ground3d {
     // Phaser keeps each quad's vertex buffer and VAO even after Shader.destroy().
     private readonly programs=new Map<string,Phaser.GameObjects.Shader>();
     private programKey(t:Track,tour?:Tour):string {
-        return tour ? (tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-')+String(t.boosts.length) : this.field && this.field.size<SDF_SIZE ? 'derapage-ground-compact' : 'derapage-ground';
+        if(!tour) return this.field && this.field.size<SDF_SIZE ? 'derapage-ground-compact' : 'derapage-ground';
+        if(tour.hazards) {
+            const {lava,jumps,gap}=t.circuit;
+            return 'derapage-hazards-'+[lava?.length ?? 0,jumps.length,gap?.length ?? 0,t.boosts.length].join('-');
+        }
+        const prefix=tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
+        return prefix+String(t.boosts.length);
     }
     private track?: Track;
     private field?: GroundField;
@@ -556,13 +640,13 @@ export class Ground3d {
             for (const name of ['road', 'ground', 'inner', 'kerb']) retireTexture(scene.textures,`derapage-ground-${name}`);
             if(painted) {
                 const texture=scene.textures.get(meadowKey('piste'));
-                // The shared sheet is a lossless extract of the original orange
-                // frame. Keep the original atlas itself on the first course.
-                const disk=tour && tour.folder!=='pres' ? scene.textures.get(meadowKey('disque')) : texture;
+                // Only tours without a dedicated acceleration tile use the shared disk.
+                const disk=tour && tour.folder!=='pres' && !tour.hazards ? scene.textures.get(meadowKey('disque')) : texture;
                 const frames=meadowMaterials(name => (name==='acceleration' ? disk : texture).get(name),tour);
+                const tiles=tour?.hazards;
                 Object.assign(this.uniforms,frames,padUniforms(t,tour ? t.boosts.length : undefined),{
-                    ...(tour && !tour.coast ? {uBridge:bridgeAxis(t,tour)} : {}),
-                    uLift:contrastLift(materials),uRoadMean:materials.bitume.map(v=>v/255),uStripeMean:materials.vibreur.map(v=>v/255),
+                    ...(tiles ? {...hazardUniforms(t),uRockMean:tiles.rock.map(v=>v/255),uLavaMean:tiles.lava.map(v=>v/255)} : tour && !tour.coast ? {uBridge:bridgeAxis(t,tour)} : {}),
+                    uLift:tiles ? [0,0,0] : contrastLift(materials),uRoadMean:(tiles?.asphalt ?? materials.bitume).map(v=>v/255),uStripeMean:(tiles?.stripe ?? materials.vibreur).map(v=>v/255),
                 });
             } else {
                 tile(scene, 'derapage-ground-road', materials.road, 512, 512, true);
@@ -625,11 +709,11 @@ export class Ground3d {
         if (!this.shader) {
             this.shader = this.scene.add.shader({
                 name: this.programKey(t,this.tour),
-                fragmentSource: this.tour ? tourShader(t.boosts.length,Boolean(this.tour.coast),this.tour.frost,this.tour.canals) : field.size<SDF_SIZE ? groundFragment(true) : GROUND_FRAGMENT,
+                fragmentSource: this.tour ? tourShader(t.boosts.length,Boolean(this.tour.coast),this.tour.frost,this.tour.canals,this.tour.hazards ? hazardZones(t) : undefined) : field.size<SDF_SIZE ? groundFragment(true) : GROUND_FRAGMENT,
                 setupUniforms: (set: (name: string, value: unknown) => void) => {
                     const atlas=this.theme==='meadow';
                     set('uField', 0); set('uRoad', 1); set('uMark', 5);
-                    if(this.tour && t.boosts.length) set('uDisk',this.tour.folder==='pres' ? 1 : 2);
+                    if(this.tour && !this.tour.hazards && t.boosts.length) set('uDisk',this.tour.folder==='pres' ? 1 : 2);
                     if(!this.tour) {
                         set('uGround', atlas ? 1 : 2); set('uInner', atlas ? 1 : 3); set('uKerb', atlas ? 1 : 4);
                     }
@@ -680,7 +764,7 @@ export class Ground3d {
             // and three redundant bindings of the same road atlas.
             gl.activeTexture(gl.TEXTURE1);
             gl.bindTexture(gl.TEXTURE_2D,this.scene.textures.get(meadowKey('piste')).source[0]?.glTexture?.webGLTexture ?? null);
-            if(this.tour && this.tour.folder!=='pres' && this.track?.boosts.length) {
+            if(this.tour && this.tour.folder!=='pres' && !this.tour.hazards && this.track?.boosts.length) {
                 gl.activeTexture(gl.TEXTURE2);
                 gl.bindTexture(gl.TEXTURE_2D,this.scene.textures.get(meadowKey('disque')).source[0]?.glTexture?.webGLTexture ?? null);
             }

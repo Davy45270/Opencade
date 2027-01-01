@@ -29,19 +29,43 @@ const summits=new Map<number,string[]>([
     [3,['horloge']],[11,['etoile']],[28,['bouquetin']],[48,['palais']],[49,['palais']],[60,['cabine']],[61,['cabine']],[91,['attelage']],
 ]);
 
+const caldera=new Map<number,string[]>([
+    [6,['orgue']],[26,['volcan']],[36,['samovar']],[43,['dragon']],[45,['dragon']],[53,['treuil']],[84,['baobab']],
+]);
+
 const canals=new Map<number,string[]>([
     [4,['soleil']],[20,['lessive']],[40,['galerie']],[48,['proue']],[51,['proue']],[63,['halle']],[75,['carnaval']],[65,['halle']],[84,['carnaval']],
 ]);
 
-test.each([2,23,28])('neighbouring places on course %i share no spectators, props or boats, including across the line',level=>{
+test('the caldera has a single dome and an opening in each place',()=>{
+    const tour=required(tours[26]);
+    const sites=tour.places.flatMap(p=>p.left.concat(p.right));
+    expect(sites.filter(([,name])=>name==='dome')).toHaveLength(1);
+    // A window extends for three complete segments without tall buildings.
+    const windows=tour.places.filter((place,i)=>{
+        const end=tour.places[i+1]?.start ?? 96;
+        return [place.left,place.right].some(bank=>{
+            const houses=bank.filter(([,name])=>tour.plans?.[place.page+'/'+name] && tour.facades?.includes(name) && !tour.relief?.includes(name));
+            for(let j=place.start;j<=end-3;j++) {
+                if(!houses.some(([x])=>x>=j && x<j+3)) return true;
+            }
+            return false;
+        });
+    });
+    expect(windows).toHaveLength(6);
+});
+
+test.each([2,23,26,28])('neighbouring places on course %i share no spectators, props or boats, including across the line',level=>{
     const tour=required(tours[level]);
-    const sets=tour.places.map(place=>new Set([
-        ...place.left.concat(place.right).map(site=>site[1]).filter(name=>!tour.facades?.includes(name) || level!==2),
-        ...place.crossings.map(c=>c[1]),...(tour.coast?.resident ? [] : [required(place.obstacle)]),
-    ]));
-    for(const [i,set] of sets.entries()) {
-        const next=required(sets[(i+1)%sets.length]);
-        expect([...set].filter(name=>next.has(name))).toEqual([]);
+    for(const swaps of tour.portraitProps ? [undefined,tour.portraitProps] : [undefined]) {
+        const sets=tour.places.map(place=>new Set([
+            ...place.left.concat(place.right).map(site=>swaps?.get(site)?.[1] ?? site[1]).filter(name=>!tour.facades?.includes(name) || level!==2),
+            ...place.crossings.map(c=>c[1]),...(tour.resident ? [] : [required(place.obstacle)]),
+        ]));
+        for(const [i,set] of sets.entries()) {
+            const next=required(sets[(i+1)%sets.length]);
+            expect([...set].filter(name=>next.has(name))).toEqual([]);
+        }
     }
 });
 
@@ -78,14 +102,14 @@ function measure(level:number) {
     const field=groundField(track,1024,true,tour);
     const axis=bridgeAxis(track,tour),[bx=0,by=0,dx=0,dy=0]=axis;
     const pages=new Map<string,Atlas>(),alpha=new Map<string,Buffer>();
-    for(const page of ['piste',...(tour.coast || tour.painted ? ['obstacles'] : []),...tour.places.map(p=>p.page)]) {
-        const path='public/derapage/'+(page==='obstacles' && !tour.coast?.resident && !tour.painted ? 'commun' : tour.folder)+'/'+page;
+    for(const page of ['piste',...(tour.coast || tour.resident || tour.painted ? ['obstacles'] : []),...tour.places.map(p=>p.page)]) {
+        const path='public/derapage/'+(page==='obstacles' && !tour.resident && !tour.painted ? 'commun' : tour.folder)+'/'+page;
         pages.set(page,JSON.parse(readFileSync(path+'.json','utf8')) as Atlas);
-        if(page!=='piste') alpha.set(page,alphaMask(path+'.webp'));
+        if(page!=='piste' || tour.border?.open) alpha.set(page,alphaMask(path+'.webp'));
     }
-    const houses=new Map((tour.plans ? street(track,tour) : []).map(o=>[o.site,o]));
     const aspects=new Map<string,number>();
     return [844,390].map(height=>{
+        const houses=new Map((tour.plans ? street(track,tour,height===844) : []).map(o=>[o.site,o]));
         const width=640*(1234-height)/height,cols=2*Math.round(width/8);
         const cameraHeight=tourCamera(width,tour.camera);
         const half=220*playerScale((1234-height)*3,height*3,3)*BEHIND/(FOCAL*height*3/640);
@@ -120,8 +144,8 @@ function measure(level:number) {
             // Clipped area of the two triangles of each vertical quad.
             // Ignore the opaque panorama and the tiny particle pass.
             const left=180-width/2,right=left+width;
-            for(const {page,vertices:v} of batches) {
-                if(page==='piste') continue;
+            for(const {page,vertices:v,rail} of batches) {
+                if(page==='piste' && (!tour.border?.open || !rail)) continue;
                 for(let j=0;j<v.length;j+=16) {
                     const x=required(v[j]),X=required(v[j+8]);
                     const span=Math.min(right,Math.max(x,X))-Math.max(left,Math.min(x,X));
@@ -136,7 +160,7 @@ function measure(level:number) {
             const lateral=new Set(batches);
             const current=required(placePair(tour,index)[0]);
             // Physical props use the same anchored foot as Meadow.obstacle.
-            if(current.obstacle || tour.coast?.resident) for(const item of obstacles) {
+            if(current.obstacle || tour.resident) for(const item of obstacles) {
                 const a=projectPoint(item,{...p,angle});
                 if(!a) continue;
                 const local=required(obstaclePlace(tour,sheets,required(item.obstacle).segment));
@@ -159,15 +183,15 @@ function measure(level:number) {
             const eye={x:p.x-BEHIND*Math.cos(angle),y:p.y-BEHIND*Math.sin(angle)};
             for(const batch of batches.sort((a,b)=>phase(a)-phase(b) || a.depth-b.depth)) {
                 const {page,vertices:v,depth}=batch;
-                if(page==='piste' || depth<=2) continue;
-                const place=page==='obstacles' ? current : required(places.find(l=>l.page===page));
+                if((page==='piste' && !tour.border?.open) || depth<=2) continue;
+                const place=page==='obstacles' || page==='piste' ? current : required(places.find(l=>l.page===page));
                 const sheet=required(pages.get(page)),mask=required(alpha.get(page));
                 const {w,h}=sheet.meta.size;
                 const [name,{frame:f}]=required(Object.entries(sheet.frames).find(([,item])=>{
                     const x=required(v[2])*w,y=required(v[3])*h,b=item.frame;
                     return x>=b.x-.001 && x<b.x+b.w && y>=b.y-.001 && y<b.y+b.h;
                 }));
-                const kind=place.crossings.some(c=>c[1]===name) ? 2 :
+                const kind=place.crossings.some(c=>c[1]===name || 'pilier'+c[1]===name || c[1]+'Haut'===name) ? 2 :
                     tour.landmarks?.includes(name) ? 3 : place.crowd.includes(name.slice(0,-1)) ? 4 : 1;
                 if(level===23 && kind===2 && height===844) {
                     expect(Math.min(...v.filter((_,k)=>k%4===1))*height/640).toBeGreaterThanOrEqual(106);
@@ -178,9 +202,11 @@ function measure(level:number) {
                 }
                 // Each endpoint has its own depth. Invert every surviving
                 // texture coordinate against the fixed, uncut original.
+                if(level===26 && batch.plane?.wall) throw new Error('Unexpected gable on '+name);
                 if(batch.plane && !batch.plane.wall) {
                     const house=required(houses.get(batch.plane.site));
                     const reverse=(house.a.y-eye.y)*(house.b.x-eye.x)>(house.a.x-eye.x)*(house.b.y-eye.y);
+                    if(level===26 && reverse) throw new Error('Back of '+name);
                     for(let j=0;j<v.length;j+=4) {
                         const z=required(batch.plane.z[j>>3]);
                         const u=(required(v[j+2])*w-f.x-.5)/(f.w-1);
@@ -210,12 +236,12 @@ function measure(level:number) {
                 }
                 // Recover the base of the full billboard from its trimmed UVs.
                 // Measure it against every road segment, including other bends.
-                if(!batch.plane && lateral.has(batch) && kind!==2 && !name.startsWith('bord') && !tour.coast?.birds.includes(name)) {
+                if(!batch.plane && !batch.rail && lateral.has(batch) && kind!==2 && !name.startsWith('bord') && !tour.coast?.birds.includes(name)) {
                     const sx=(required(v[8])-required(v[0]))/((required(v[10])-required(v[2]))*w);
                     const sy=(required(v[5])-required(v[1]))/((required(v[7])-required(v[3]))*h);
                     const foot=required(v[1])+(f.y+f.h-.5-required(v[3])*h)*sy;
                     const x=required(v[0])+(f.x+.5-required(v[2])*w)*sx;
-                    const scale=(foot-HORIZON)/cameraHeight;
+                    const scale=(foot-HORIZON)/(cameraHeight-(tour.hazards && kind===4 ? tour.border?.height ?? 0 : 0));
                     checkFoot(x,x+(f.w-1)*sx,scale,name);
                     // Invert the submitted bottom edge, independently of the
                     // site category and its lateral distance from the track.
@@ -244,17 +270,17 @@ function measure(level:number) {
                         expect(anchored,[level,index,name,height].join(' ')).toBe(true);
                     }
                 }
-                let label=kind===1 && !name.startsWith('bord') && !tour.facades?.includes(name) ? 5 : kind;
+                let label=kind===1 && !batch.rail && !name.startsWith('bord') && !tour.facades?.includes(name) ? 5 : kind;
                 if(tour.facades && (kind===4 || name==='lampe')) {
                     const scale=(required(v[5])-required(v[1]))/((required(v[7])-required(v[3]))*h);
                     const foot=required(v[1])+(f.y+f.h-.5-required(v[3])*h)*scale;
-                    const kart=Math.min(224*640/(height*3),4*(foot-HORIZON)/cameraHeight);
+                    const kart=Math.min(224*640/(height*3),4*(foot-HORIZON)/(cameraHeight-(tour.hazards && kind===4 ? tour.border?.height ?? 0 : 0)));
                     const ratio=scale*(f.h-1)/kart;
                     if(kind===4) spectators=Math.max(spectators,ratio);
                     else lamps=Math.max(lamps,ratio);
                 }
                 if(batch.plane?.wall) label=1;
-                else if((level===2 ? highlights : level===23 ? canals : summits).get(index)?.includes(name)) {
+                else if((level===2 ? highlights : level===23 ? canals : level===26 ? caldera : summits).get(index)?.includes(name)) {
                     // Measure the entire painting, including off-screen and
                     // occluded columns. A planted column has its own depth.
                     const key=String(index)+' '+name;
@@ -310,7 +336,7 @@ function measure(level:number) {
                             const behind=required(weights[cell])*(1-opacity);
                             weights[cell]=Math.max(behind,opacity);
                             if(behind>opacity) continue;
-                            visible[cell]=kind===2 && ty>f.y+.45*f.h ? 1 : label;
+                            visible[cell]=kind===2 && (name.startsWith('pilier') || (!name.endsWith('Haut') && ty>f.y+.45*f.h)) ? 1 : label;
                         }
                     }
                 }
@@ -426,13 +452,13 @@ test('the mountain course keeps its crossings, crowds and landmarks visible',()=
     }
 },60000);
 
-test('the canals keep the six landmarks in view and the quays populated',()=>{
-    const tour=required(tours[23]);
+test.each([23,26])('course %i keeps the six landmarks in view and the banks populated',level=>{
+    const tour=required(tours[level]);
     for(const place of tour.places) for(const name of place.crowd) {
         expect(place.left.concat(place.right).filter(site=>site[1]===name).length).toBeLessThanOrEqual(2);
     }
-    const results=measure(23);
-    console.log(results);
+    const results=measure(level);
+    console.log(JSON.stringify(results));
     for(const result of results) {
         expect(result.spectators).toBeLessThanOrEqual(1.20001);
         expect(result.lamps).toBeLessThanOrEqual(2.00001);
@@ -440,9 +466,13 @@ test('the canals keep the six landmarks in view and the quays populated',()=>{
         expect(result.peakScreen).toBeLessThan(25);
         expect(result.passages).toBeGreaterThanOrEqual(90);
         expect(result.crowds).toBeGreaterThanOrEqual(90);
-        expect(result.waterViews).toBeGreaterThanOrEqual(3);
+        if(level===23) expect(result.waterViews).toBeGreaterThanOrEqual(3);
+        if(level===26) {
+            expect(result.sizes['45 dragon']).toBeGreaterThanOrEqual(25);
+            expect(result.visibility['45 dragon']).toBeGreaterThanOrEqual(95);
+        }
         expect(result.bare.reduce((a,b)=>a+b,0)).toBeLessThanOrEqual(result.height===844 ? 15.8+24.2 : 17.7+13.8);
-        for(const [point,names] of canals) for(const name of names) {
+        for(const [point,names] of level===23 ? canals : caldera) for(const name of names) {
             const key=String(point)+' '+name;
             expect(result.sizes[key],key).toBeGreaterThanOrEqual(20);
             expect(result.visibility[key],key).toBeGreaterThanOrEqual(60);
