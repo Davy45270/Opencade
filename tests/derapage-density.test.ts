@@ -17,7 +17,6 @@ import { meadowScenery } from '../src/games/derapage/scenery';
 import { projectPoint, FAR, BEHIND, FOCAL, HORIZON, setCameraHeight, tourCamera } from '../src/games/derapage/view3d';
 
 afterEach(()=>{ setCameraHeight(7); });
-const groundTop=HORIZON+PANORAMA_OVERLAP;
 const rows=160;
 
 const highlights=new Map<number,string[]>([
@@ -29,6 +28,9 @@ const summits=new Map<number,string[]>([
     [3,['horloge']],[11,['etoile']],[28,['bouquetin']],[48,['palais']],[49,['palais']],[60,['cabine']],[61,['cabine']],[91,['attelage']],
 ]);
 
+const arches=new Map<number,string[]>([
+    [0,['sechoir']],[16,['carriole']],[28,['palmier']],[44,['cierge']],[56,['coque']],[81,['misaine']],
+]);
 const park=new Map<number,string[]>([
     [17,['grues']],[32,['equilibre']],[51,['gourmand']],[68,['guetteurs']],[80,['cascade']],
 ]);
@@ -58,7 +60,7 @@ test('the caldera has a single dome and an opening in each place',()=>{
     expect(windows).toHaveLength(6);
 });
 
-test.each([2,17,23,26,28])('neighbouring places on course %i share no spectators, props or boats, including across the line',level=>{
+test.each([2,3,17,23,26,28])('neighbouring places on course %i share no spectators, props or boats, including across the line',level=>{
     const tour=required(tours[level]);
     for(const swaps of tour.portraitProps ? [undefined,tour.portraitProps] : [undefined]) {
         const sets=tour.places.map(place=>new Set([
@@ -109,13 +111,15 @@ function measure(level:number) {
         const path='public/derapage/'+(page==='obstacles' && !tour.resident && !tour.painted ? 'commun' : tour.folder)+'/'+page;
         pages.set(page,JSON.parse(readFileSync(path+'.json','utf8')) as Atlas);
         if(level===17 && page.startsWith('lieu')) required(pages.get(page)).resident=.8;
-        if(page!=='piste' || tour.border?.open) alpha.set(page,alphaMask(path+'.webp'));
+        if(level===3 && page.startsWith('lieu')) required(pages.get(page)).resident=required([.73,.78,.84,.69,1,.655][Number(page.slice(4))-1]);
+        alpha.set(page,alphaMask(path+'.webp'));
     }
     const aspects=new Map<string,number>();
     return [844,390].map(height=>{
         const houses=new Map((tour.plans ? street(track,tour,height===844) : []).map(o=>[o.site,o]));
         const width=640*(1234-height)/height,cols=2*Math.round(width/8);
         const cameraHeight=tourCamera(width,tour.camera);
+        const groundTop=HORIZON+PANORAMA_OVERLAP;
         const half=220*playerScale((1234-height)*3,height*3,3)*BEHIND/(FOCAL*height*3/640);
         const kerb=tour.border?.margin ? tour.border.margin+half : tour.coast && track.circuit.theme.urban ? URBAN_MARGIN+half : 1.4;
         const bare=[0,0],total=[0,0],water=[0,0];
@@ -125,6 +129,7 @@ function measure(level:number) {
         const signs=meadowScenery(track).filter(item=>item.kind==='sign');
         const obstacles=meadowScenery(track).filter(item=>item.obstacle);
         let passages=0,landmarks=0,crowds=0;
+        const groups:Record<string,number>={};
         for(const [index,p] of track.points.entries()) {
             const along=required(track.distances[index]),q=at(track,along+2);
             const angle=Math.atan2(q.y-p.y,q.x-p.x);
@@ -149,7 +154,7 @@ function measure(level:number) {
             // Ignore the opaque panorama and the tiny particle pass.
             const left=180-width/2,right=left+width;
             for(const {page,vertices:v,rail} of batches) {
-                if(page==='piste' && (!tour.border?.open || !rail)) continue;
+                if(page==='piste' && !rail) continue;
                 for(let j=0;j<v.length;j+=16) {
                     const x=required(v[j]),X=required(v[j+8]);
                     const span=Math.min(right,Math.max(x,X))-Math.max(left,Math.min(x,X));
@@ -176,7 +181,10 @@ function measure(level:number) {
                 for(const u of [0,1]) for(const v of [0,1]) {
                     vertices.push(a.x+(u-origin)*size,a.y+(v-1)*size*f.h/f.w,(f.x+u*f.w)/w,(f.y+v*f.h)/h);
                 }
-                batches.push({page,vertices,depth:FAR-a.depth+2,indices:[]});
+                const barrel=level===3;
+                const batch={page,vertices,depth:barrel ? 3+100/(1+a.depth) : FAR-a.depth+2,indices:[]};
+                batches.push(batch);
+                if(barrel) lateral.add(batch);
             }
             // Rasterize the actual trimmed quads back to front. Exclude sky,
             // particles, reflections and the lower posts of overhead spans.
@@ -187,7 +195,7 @@ function measure(level:number) {
             const eye={x:p.x-BEHIND*Math.cos(angle),y:p.y-BEHIND*Math.sin(angle)};
             for(const batch of batches.sort((a,b)=>phase(a)-phase(b) || a.depth-b.depth)) {
                 const {page,vertices:v,depth}=batch;
-                if((page==='piste' && !tour.border?.open) || depth<=2) continue;
+                if((page==='piste' && !batch.rail) || depth<=2) continue;
                 const place=page==='obstacles' || page==='piste' ? current : required(places.find(l=>l.page===page));
                 const sheet=required(pages.get(page)),mask=required(alpha.get(page));
                 const {w,h}=sheet.meta.size;
@@ -240,7 +248,7 @@ function measure(level:number) {
                 }
                 // Recover the base of the full billboard from its trimmed UVs.
                 // Measure it against every road segment, including other bends.
-                if(!batch.plane && !batch.rail && lateral.has(batch) && kind!==2 && !name.startsWith('bord') && !tour.coast?.birds.includes(name)) {
+                if(page!=='obstacles' && !batch.curtain && !batch.plane && !batch.rail && lateral.has(batch) && kind!==2 && !name.startsWith('bord') && !tour.coast?.birds.includes(name)) {
                     const signed=(required(v[8])-required(v[0]))/((required(v[10])-required(v[2]))*w);
                     const sx=Math.abs(signed);
                     const sy=(required(v[5])-required(v[1]))/((required(v[7])-required(v[3]))*h);
@@ -284,8 +292,9 @@ function measure(level:number) {
                     if(kind===4) spectators=Math.max(spectators,ratio);
                     else lamps=Math.max(lamps,ratio);
                 }
+                if(level===3 && kind===4 && place===current) label=255;
                 if(batch.plane?.wall) label=1;
-                else if((level===2 ? highlights : level===17 ? park : level===23 ? canals : level===26 ? caldera : summits).get(index)?.includes(name)) {
+                else if(!batch.curtain && (level===3 ? arches : level===2 ? highlights : level===17 ? park : level===23 ? canals : level===26 ? caldera : summits).get(index)?.includes(name)) {
                     // Measure the entire painting, including off-screen and
                     // occluded columns. A planted column has its own depth.
                     const key=String(index)+' '+name;
@@ -353,13 +362,17 @@ function measure(level:number) {
             // Invert the ground projection and exclude asphalt and kerbs
             // with the same signed distance field as the fragment shader.
             const [length=0,inverse=0,open=0,near=0]=riverView(axis,p);
+            let present=0;
             const exposed=[0,0];
             const cos=Math.cos(angle),sin=Math.sin(angle);
             for(let r=0;r<rows;r++) {
                 const screenY=(r+.5)*4,depth=cameraHeight*FOCAL/(screenY-HORIZON);
                 for(let i=0;i<cols;i++) {
                     const id=required(visible[r*cols+i]);
-                    counts[id]=required(counts[id])+1;
+                    if(id===255) {
+                        counts[4]=required(counts[4])+1;
+                        present++;
+                    } else counts[id]=required(counts[id])+1;
                     if(screenY<groundTop) continue;
                     const side=((i+.5)/cols-.5)*width*depth/FOCAL;
                     const cell=(x:number)=>Math.max(0,Math.min(field.size-1,Math.floor(x*field.size/field.extent)));
@@ -394,6 +407,7 @@ function measure(level:number) {
             if(Math.max(...wet)>=.04*rows*cols) waterViews.set(current.page,(waterViews.get(current.page) ?? 0)+1);
             accessories=Math.max(accessories,required(counts[4])+required(counts[5]));
             peak=Math.max(peak,...exposed);
+            if(level===3) groups[current.page]=Math.max(groups[current.page] ?? 0,present);
             if(required(counts[2])>=8) passages++;
             if(required(counts[3])>=20) landmarks++;
             if(required(counts[4])>=8) crowds++;
@@ -405,7 +419,7 @@ function measure(level:number) {
         expect(screens).toBeLessThanOrEqual(height===844 ? .9 : 1.4);
         const share=(n:number,i:number)=>Math.round(n*1000/required(total[i]))/10;
         return {level:level+1,height,checked,screens,animalHeight,facadeScale,planeScale,centralScale,bare:bare.map(share),water:water.map(share),
-            visibility,sizes,spectators,lamps,waterViews:[...waterViews.values()].filter(n=>n>=3).length,
+            visibility,sizes,groups,spectators,lamps,waterViews:[...waterViews.values()].filter(n=>n>=3).length,
             accessories:Math.round(accessories*1000/(rows*cols))/10,
             peakScreen:Math.round(1000*peak/(cols*rows))/10,passages,landmarks,crowds};
     });
@@ -486,15 +500,16 @@ test.each([23,26])('course %i keeps the six landmarks in view and the banks popu
     }
 },60000);
 
-test('park banks and landmarks on course 17',()=>{
-    const results=measure(17);
+test.each([3,17])('banks and landmarks on course %i',level=>{
+    const results=measure(level);
     console.log(JSON.stringify(results));
     for(const result of results) {
         expect(result.spectators).toBeLessThanOrEqual(1.20001);
         expect(result.accessories).toBeLessThan(12);
         expect(result.peakScreen).toBeLessThan(25);
         expect(result.bare.reduce((a,b)=>a+b,0)).toBeLessThanOrEqual(result.height===844 ? 40 : 31.5);
-        for(const [point,names] of park) for(const name of names) {
+        if(level===3) for(const page of ['lieu1','lieu2','lieu3','lieu4','lieu5','lieu6']) expect(result.groups[page],page).toBeGreaterThanOrEqual(10);
+        for(const [point,names] of level===3 ? arches : park) for(const name of names) {
             const key=String(point)+' '+name;
             expect(result.sizes[key],key).toBeGreaterThanOrEqual(20);
             expect(result.visibility[key],key).toBeGreaterThanOrEqual(60);

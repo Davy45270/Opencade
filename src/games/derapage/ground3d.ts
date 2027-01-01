@@ -69,7 +69,7 @@ export function groundField(t: Track, size = SDF_SIZE, painted=false,tour?:Tour)
 }
 
 function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<void,GroundField> {
-    const smoothWidth=tour?.park || tour?.frost || tour?.canals || tour?.hazards;
+    const smoothWidth=tour?.sand || tour?.frost || tour?.canals || tour?.hazards;
     const meanHalf=t.widths.reduce((s,w)=>s+w,0)/t.widths.length/2;
     const xs = t.points.map(p => p.x), ys = t.points.map(p => p.y);
     const margin = SDF_RANGE + Math.max(...t.widths) / 2;
@@ -147,7 +147,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
         // the two groups of painted lines. No byte carries during filtering.
         const [hi, lo] = tour ? [
             Math.round((distance+SDF_RANGE)*255/(2*SDF_RANGE)),
-            Math.round(255*Math.max(0,Math.min(1,tour.park ? (paint+5.5)/8 : smoothWidth ? (paint+8)/18 : tour.coast ? (distance+11)/13 : (distance+(distance < -7 ? 14 : 4))/6))),
+            Math.round(255*Math.max(0,Math.min(1,tour.sand==='beach' ? (paint+7)/10 : tour.sand ? (paint+5.5)/8 : smoothWidth ? (paint+8)/18 : tour.coast ? (distance+11)/13 : (distance+(distance < -7 ? 14 : 4))/6))),
         ] : encodeDistance(distance);
         const phase = required(along[index]) / period * 2 * Math.PI;
         data[index * 4] = hi; data[index * 4 + 1] = lo;
@@ -169,6 +169,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
         if(tour?.coast) continue; // Shore and rails occupy green and alpha instead.
         if(painted && segment>=0) {
             if(range>0) mark[index+1]=Math.round(255*(required(t.heights[segment])-low)/range);
+            if(tour?.sand==='beach') mark[index+1]=segment>=76 ? 255 : 0;
         }
         // Bake large broken patches into the spare alpha channel once.
         // Raw GL upload keeps alpha independent of tunnel and elevation.
@@ -193,7 +194,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
     }
     // All six park sections use asphalt. Store sand coverage in the free
     // surface channel, after the wooden deck pass. Feather both forks.
-    const trail=tour?.park && t.circuit.shortcut;
+    const trail=tour?.sand && t.circuit.shortcut;
     if(trail) {
         const a=required(t.points[trail.from]),b=required(t.points[trail.to]);
         const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
@@ -263,7 +264,7 @@ export function meadowMaterials(frame: (name: string) => AtlasCut,tour:boolean|T
     };
     const base={uAsphalt:rect('bitume'),uGrass:rect('herbe'),uStripe:rect('vibreur'),uChecks:rect('ligne'),uBoost:rect('acceleration')};
     if(!tour) return base;
-    if(typeof tour!=='boolean' && tour.park) return {...base,uWood:rect('bois'),uChalk:rect('craie')};
+    if(typeof tour!=='boolean' && tour.sand) return {...base,uWood:rect('bois'),uChalk:rect('craie')};
     if(typeof tour!=='boolean' && tour.hazards) return {...base,uChalk:rect('craie'),
         uLava:rect('lave'),uGap:rect('faille'),uRamp:rect('tremplin'),uDeck:rect('detour')};
     if(typeof tour!=='boolean' && tour.frost) return {...base,uMeadow:rect('traces'),uStone:rect('givre'),uChalk:rect('craie')};
@@ -576,7 +577,7 @@ export function hazardUniforms(t:Track) {
     return uniforms;
 }
 
-export function tourShader(boosts:number,coast=false,frost=false,canals=false,zones:ReturnType<typeof hazardZones>=[],park=false):string {
+export function tourShader(boosts:number,coast=false,frost=false,canals=false,zones:ReturnType<typeof hazardZones>=[],park:boolean|Tour['sand']=false):string {
     return tourFragment(padNames.slice(0,boosts),padFunction(true),projection+plane,SDF_RANGE,RELIEF_STRENGTH,coast,frost,canals,zones,park);
 }
 
@@ -630,7 +631,7 @@ export class Ground3d {
             const {lava,jumps,gap}=t.circuit;
             return 'derapage-hazards-'+[lava?.length ?? 0,jumps.length,gap?.length ?? 0,t.boosts.length].join('-');
         }
-        const prefix=tour.park ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
+        const prefix=tour.sand==='beach' ? 'derapage-arches-' : tour.sand ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
         return prefix+String(t.boosts.length);
     }
     private track?: Track;
@@ -665,13 +666,13 @@ export class Ground3d {
             if(painted) {
                 const texture=scene.textures.get(meadowKey('piste'));
                 // Only tours without a dedicated acceleration tile use the shared disk.
-                const disk=tour && tour.folder!=='pres' && !tour.park && !tour.hazards ? scene.textures.get(meadowKey('disque')) : texture;
+                const disk=tour && tour.folder!=='pres' && !tour.sand && !tour.hazards ? scene.textures.get(meadowKey('disque')) : texture;
                 const frames=meadowMaterials(name => (name==='acceleration' ? disk : texture).get(name),tour);
                 const tiles=tour?.hazards;
-                const means=tour?.park ? {bitume:[91,71,80],vibreur:[229,121,94]} : materials;
+                const means=tour?.sand==='beach' ? {bitume:[54,53,71],vibreur:[226,113,77]} : tour?.sand ? {bitume:[91,71,80],vibreur:[229,121,94]} : materials;
                 Object.assign(this.uniforms,frames,padUniforms(t,tour ? t.boosts.length : undefined),{
                     ...(tiles ? {...hazardUniforms(t),uRockMean:tiles.rock.map(v=>v/255),uLavaMean:tiles.lava.map(v=>v/255)} : tour && !tour.coast ? {uBridge:bridgeAxis(t,tour)} : {}),
-                    uLift:tiles || tour?.park ? [0,0,0] : contrastLift(materials),uRoadMean:(tiles?.asphalt ?? means.bitume).map(v=>v/255),uStripeMean:(tiles?.stripe ?? means.vibreur).map(v=>v/255),
+                    uLift:tiles || tour?.sand ? [0,0,0] : contrastLift(materials),uRoadMean:(tiles?.asphalt ?? means.bitume).map(v=>v/255),uStripeMean:(tiles?.stripe ?? means.vibreur).map(v=>v/255),
                 });
             } else {
                 tile(scene, 'derapage-ground-road', materials.road, 512, 512, true);
@@ -734,11 +735,11 @@ export class Ground3d {
         if (!this.shader) {
             this.shader = this.scene.add.shader({
                 name: this.programKey(t,this.tour),
-                fragmentSource: this.tour ? tourShader(t.boosts.length,Boolean(this.tour.coast),this.tour.frost,this.tour.canals,this.tour.hazards ? hazardZones(t) : undefined,this.tour.park) : field.size<SDF_SIZE ? groundFragment(true) : GROUND_FRAGMENT,
+                fragmentSource: this.tour ? tourShader(t.boosts.length,Boolean(this.tour.coast),this.tour.frost,this.tour.canals,this.tour.hazards ? hazardZones(t) : undefined,this.tour.sand) : field.size<SDF_SIZE ? groundFragment(true) : GROUND_FRAGMENT,
                 setupUniforms: (set: (name: string, value: unknown) => void) => {
                     const atlas=this.theme==='meadow';
                     set('uField', 0); set('uRoad', 1); set('uMark', 5);
-                    if(this.tour && !this.tour.hazards && t.boosts.length) set('uDisk',this.tour.folder==='pres' || this.tour.park ? 1 : 2);
+                    if(this.tour && !this.tour.hazards && t.boosts.length) set('uDisk',this.tour.folder==='pres' || this.tour.sand ? 1 : 2);
                     if(!this.tour) {
                         set('uGround', atlas ? 1 : 2); set('uInner', atlas ? 1 : 3); set('uKerb', atlas ? 1 : 4);
                     }
@@ -789,7 +790,7 @@ export class Ground3d {
             // and three redundant bindings of the same road atlas.
             gl.activeTexture(gl.TEXTURE1);
             gl.bindTexture(gl.TEXTURE_2D,this.scene.textures.get(meadowKey('piste')).source[0]?.glTexture?.webGLTexture ?? null);
-            if(this.tour && this.tour.folder!=='pres' && !this.tour.park && !this.tour.hazards && this.track?.boosts.length) {
+            if(this.tour && this.tour.folder!=='pres' && !this.tour.sand && !this.tour.hazards && this.track?.boosts.length) {
                 gl.activeTexture(gl.TEXTURE2);
                 gl.bindTexture(gl.TEXTURE_2D,this.scene.textures.get(meadowKey('disque')).source[0]?.glTexture?.webGLTexture ?? null);
             }

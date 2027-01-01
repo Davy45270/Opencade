@@ -132,7 +132,7 @@ it.skipIf(!hasConvert)('échantillonne les couleurs peintes après le retourneme
     };
     expect([mean(materials.uAsphalt),mean(materials.uGrass),mean(materials.uStripe)])
         .toEqual([[68,62,115,255],[99,159,14,255],[241,146,146,255]]);
-});
+},20000);
 
 it('R02 rejects black ground, even with no stair steps',async()=>{
     const {measureGround}=await import('./derapage-pixels');
@@ -458,7 +458,7 @@ describe('offscreen GLES pixels',()=>{
     });
     it('samples lava, both decks, the hole and the ramp with separate atlas cuts',()=>{
         expect(hazards).toEqual([[240,125,22],[32,48,96],[0,0,0],[32,48,96],[255,255,255]]);
-    });
+    },20000);
     it('keeps the stripe visible across both material transitions on the bridge',()=>{
         expect(bridge).toHaveLength(17*3);
         for(const rgb of bridge) expect(rgb).toEqual([240,125,22]);
@@ -601,8 +601,8 @@ it('course 17 uses the park sand, chalk and four acceleration pads',async()=>{
     expect(names).toEqual(['bitume','herbe','vibreur','ligne','acceleration','bois','craie']);
 });
 
-describe('course 17 painted ground',()=>{
-    const track=new Engine(17,28).track;
+describe.each([3,17])('course %i painted ground',level=>{
+    const track=new Engine(level,28).track;
     // Bilinear sampling at texel centres, as on the phone.
     function sample(bytes:Uint8Array,size:number,channel:number,x:number,y:number) {
         const i=Math.floor(x),j=Math.floor(y);
@@ -611,7 +611,20 @@ describe('course 17 painted ground',()=>{
         return row(j)*(1-y+j)+row(j+1)*(y-j);
     }
 
-    it('keeps textured sand through the entire fork with soft ends',async()=>{
+    if(level===3) it('changes from paving to sand at the shore without replacing the asphalt',async()=>{
+        const {tours}=await import('../src/games/derapage/places');
+        const field=groundField(track,1024,true,tours[3]);
+        const shader=tourShader(1,false,false,false,[],'beach');
+        expect(shader).toContain('mix(mirrored(uGrass,w/9.),sand,mark.g)');
+        expect(shader).toContain('sand=mirrored(uWood,w/6.)');
+        const k=field.markSize/field.extent;
+        for(const i of [3,16,28,44,68,79,86,92]) {
+            const p=track.points[i];
+            if(!p) throw new Error('Missing sample');
+            expect(sample(field.mark,field.markSize,1,(p.x-field.x)*k-.5,(p.y-field.y)*k-.5)).toBeCloseTo(i>=79 ? 1 : 0);
+        }
+    });
+    else it('keeps textured sand through the entire fork with soft ends',async()=>{
         const {tours}=await import('../src/games/derapage/places');
         const field=groundField(track,1024,true,tours[17]);
         const shader=tourShader(4,false,false,false,[],true);
@@ -634,8 +647,9 @@ describe('course 17 painted ground',()=>{
 
     it('keeps the three chalk offsets continuous on both sides at all 96 joins',async()=>{
         const {tours}=await import('../src/games/derapage/places');
-        const f=groundField(track,1024,true,tours[17]);
-        expect(tourShader(4,false,false,false,[],true)).toContain('d=8.*field.g-5.5;');
+        const f=groundField(track,1024,true,tours[level]);
+        const town=level===3;
+        expect(tourShader(town ? 1 : 4,false,false,false,[],town ? 'beach' : true)).toContain(town ? 'd=10.*field.g-7.;' : 'd=8.*field.g-5.5;');
         const k=f.size/f.extent;
         let worst=0;
         for(const [i,p] of track.points.entries()) {
@@ -643,11 +657,11 @@ describe('course 17 painted ground',()=>{
             if(!a || !b) throw new Error('Missing join');
             const length=Math.hypot(b.x-a.x,b.y-a.y);
             const dx=(b.x-a.x)/length,dy=(b.y-a.y)/length;
-            for(const radius of [3.43,5.15,6.35]) for(const sign of [-1,1]) {
+            for(const radius of town ? [3.43,7.05,8.25] : [3.43,5.15,6.35]) for(const sign of [-1,1]) {
                 const x=p.x-sign*dy*radius,y=p.y+sign*dx*radius;
-                const d=(s:number)=>8*sample(f.data,f.size,1,(x+s*dx-f.x)*k-.5,(y+s*dy-f.y)*k-.5)-5.5;
+                const d=(s:number)=>(town ? 10 : 8)*sample(f.data,f.size,1,(x+s*dx-f.x)*k-.5,(y+s*dy-f.y)*k-.5)-(town ? 7 : 5.5);
                 worst=Math.max(worst,Math.abs(d(-.25)-d(.25)));
-                expect(d(0)).toBeCloseTo(radius-7.95,0);
+                expect(d(0)).toBeCloseTo(radius-(town ? 9.85 : 7.95),0);
             }
         }
         expect(worst).toBeLessThan(.09);

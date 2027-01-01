@@ -103,7 +103,7 @@ export class Meadow extends MeadowAtlas {
     }
     paintTour(track:Track,camera:Camera,along:number,width:number,half:number,hudBottom?:number):void {
         if(!this.tour) return;
-        this.view ??= new TourView(this.owner);
+        this.view ??= new TourView(this.owner,this.tour);
         this.view.draw(tourBatches(track,this.tour,this.sheets,camera,along,width,this.frame,this.reduced,this.zoom,half,hudBottom));
     }
     onReleaseLandscape?:()=>void;

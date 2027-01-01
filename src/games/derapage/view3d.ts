@@ -9,7 +9,7 @@ import type Phaser from 'phaser';
 import { gridSlot, type Engine } from '../../engines/derapage/engine';
 import { offRoad, at, nearest, wrap, type Track, onBoost, kartFootprint, onShortcut, boostStrip, type Vec } from '../../engines/derapage/track';
 import { clipNear } from './ground3d';
-export const HORIZON = 212;
+export let HORIZON = 212;
 export const FAR = 180;
 export const BAND = 4;
 export const COLUMN = 12;
@@ -21,18 +21,20 @@ export let FOCAL = 220;
 export const CAMERA_HEIGHT = { graphics: 7, shader: 10.5 } as const;
 export let HEIGHT: number = CAMERA_HEIGHT.graphics;
 /** Chooses the framing of the frame being drawn; every projection of that frame follows it. */
-export function setCameraHeight(height:number,focal=220,behind=6):void {
+export function setCameraHeight(height:number,focal=220,behind=6,horizon=212):void {
+    HORIZON=horizon;
     HEIGHT=height;
     FOCAL=focal;
     BEHIND=behind;
 }
 // Keep the wheel contact at 78%. On a straight, 15.512 units from the
 // centre project to 40.3% of the portrait width on either side.
-export function tourCamera(width:number,lens?:{focal:number;portrait:number;behind:number;landscapeBehind?:number}):number {
+export function tourCamera(width:number,lens?:{focal:number;portrait:number;behind:number;landscapeBehind?:number;portraitHorizon?:number}):number {
     const behind=width<640 && lens ? lens.behind : lens?.landscapeBehind ?? 10;
     const focal=Math.min(lens?.focal ?? 238,width*(lens?.portrait ?? .26));
-    const height=(640*.78-HORIZON)*behind/focal;
-    setCameraHeight(height,focal,behind);
+    const horizon=width<640 ? lens?.portraitHorizon ?? 212 : 212;
+    const height=(640*.78-horizon)*behind/focal;
+    setCameraHeight(height,focal,behind,horizon);
     return height;
 }
 /** The camera stands this far behind the player's kart. */

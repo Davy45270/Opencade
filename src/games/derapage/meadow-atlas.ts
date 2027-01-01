@@ -37,7 +37,12 @@ interface FrameRect { x:number; y:number; w:number; h:number }
 export function residentScale(tour:Tour,page:string):number {
     const atlas=tour.facadeAtlas;
     if(atlas) return page===atlas.page ? 1 : atlas.otherScale;
-    return tour.park ? .80 : tour.folder==='pres' ? .57 : tour.hazards ? .71 : .56;
+    if(tour.sand==='beach') {
+        // Keep the taller palms and the timber gateway sharp on dense screens.
+        const scales:Record<string,number>={lieu1:.73,lieu2:.78,lieu3:.84,lieu4:.69,lieu5:1,lieu6:.655};
+        return required(scales[page]);
+    }
+    return tour.sand ? .80 : tour.folder==='pres' ? .57 : tour.hazards ? .71 : .56;
 }
 export interface Atlas { /** Share of the painted size really in memory, 1 when absent. */ resident?:number; shadows?:Record<string,string>; frames:Record<string,{frame:FrameRect; top?:number[]; boxes?:[number,number,number,number][]}>; meta:{size:{w:number;h:number}} }
 export const meadowKey = (name:string):string => 'derapage-meadow-'+name;
@@ -136,10 +141,10 @@ export class MeadowAtlas {
         else if(name==='obstacles') names=resident ? [resident.obstacle,resident.bonus] : tour?.painted ?? ['borne','futs','casiers'];
         else if(place) {
             names=frames(place);
-            if(tour?.passage?.posts) for(const [,name] of place.crossings) if(name!=='porte') names.push('pilier'+name,name+'Haut');
+            if(tour?.passage?.posts) for(const [,name] of place.crossings) if(name!=='porte' && name!=='portes') names.push('pilier'+name,name+'Haut');
             for(const name of frames(place)) if(tour?.gables?.[name]) names.push(tour.gables[name][0]);
         }
-        else if(tour?.park && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel craie bois ouvert'.split(' ');
+        else if(tour?.sand && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel craie bois ouvert'.split(' ');
         else if(tour?.hazards && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel craie lave tremplin faille detour ouvert'.split(' ');
         else if(tour?.frost && name==='piste') names=['bitume','herbe','vibreur','ligne','acceleration','panorama','ciel','traces','givre','craie'];
         else if(folder && name==='piste') names=('bitume herbe vibreur ligne acceleration eau paves panorama ciel '+
@@ -151,6 +156,7 @@ export class MeadowAtlas {
         else if(name==='arbres') names=[...new Set(paintedTrees[this.kit])];
         else names=(shared[name] ?? poses+(name.endsWith('-rival') ? turned : '')).split(' ');
         if(name==='piste' && tour?.flags) names.push(...tour.flags);
+        if(name==='piste' && tour?.sand==='beach') names.push('jardin','cieljardin','large','ciellarge');
         const [data,blob]=await Promise.all([
             readPainting(path+'.json',signal,async response=>{
                 const info=await response.json() as Atlas;
@@ -323,7 +329,7 @@ export class MeadowAtlas {
         try {
             const pages=await Promise.race([Promise.all([
                 this.prepare('piste',signal,undefined,tour),this.prepare('decor',signal,undefined,tour),
-                ...(tour.folder==='pres' || tour.park || tour.hazards ? [] : [this.prepare('disque',signal,undefined,tour)]),
+                ...(tour.folder==='pres' || tour.sand || tour.hazards ? [] : [this.prepare('disque',signal,undefined,tour)]),
                 ...(tour.coast || tour.resident || tour.painted ? [this.prepare('obstacles',signal,undefined,tour)] : []),
                 ...places.map(p=>this.prepare(p.page,signal,p,tour)),
             ]),aborted]);
@@ -406,7 +412,7 @@ export class MeadowAtlas {
         const trees=[...new Set(paintedTrees[this.kit])];
         const sheets=pages(this.hero).filter(name=>(!this.tour || name!=='horizon') && name!=='variete' && (name!=='arbres' || trees.length>0))
             .map(name=>this.sheet(name,signal));
-        if(this.tour && this.tour.folder!=='pres' && !this.tour.park && !this.tour.hazards) sheets.push(this.sheet('disque',signal));
+        if(this.tour && this.tour.folder!=='pres' && !this.tour.sand && !this.tour.hazards) sheets.push(this.sheet('disque',signal));
         if(this.tour?.coast || this.tour?.resident || this.tour?.painted) sheets.push(this.sheet('obstacles',signal));
         // CacheStorage and image decoding can outlive the grid deadline.
         // Settle the common kit too, including a fallback started by surroundings().

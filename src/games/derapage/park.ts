@@ -3,7 +3,7 @@ import { groves } from './park-groves';
 
 export function park():Tour {
     const tour:Tour={
-        folder:'parc',park:true,decor:'pres',camera:{focal:318,portrait:.425,behind:13.6,landscapeBehind:10.5},
+        folder:'parc',sand:'park',decor:'pres',camera:{focal:318,portrait:.425,behind:13.6,landscapeBehind:10.5},
         border:{height:6.6,margin:3,open:'ouvert'},resident:{obstacle:'souche',bonus:'bonus'},
         passage:{portrait:34,landscape:15,span:1,approach:22,posts:24.65},
         landmarks:['bienvenue','reveil','roulade','bain','grues','equilibre','gourmand','guetteurs','cascade'],

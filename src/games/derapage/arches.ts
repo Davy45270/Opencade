@@ -1,0 +1,121 @@
+import type { Tour } from './places';
+import { blocks,backStreets } from './arches-blocks';
+
+export function arches():Tour {
+    const tour:Tour={
+        folder:'arches',sand:'beach',decor:'pres',camera:{focal:360,portraitHorizon:270,portrait:.50,behind:14.5,landscapeBehind:11.55},
+        border:{height:3,margin:1.8},
+        courtyards:{setback:14,pitch:[21,16],openings:[5,21,32,47,58.5,86]},
+        resident:{obstacle:'roche',bonus:'bonus'},
+        passage:{portrait:15,landscape:15,span:1,approach:22,posts:22},
+        // Extend just the fabric between supports or the clear timber above the doors.
+        beams:{
+            ivoire:[157,125,2],safran:[136,116,2],franges:[125,98,2],
+            ombrage:[174,117,2],voile:[159,106,2],portes:[155,62,8],fanions:[199,151,2],
+        },
+        landmarks:['sechoir','carriole','palmier','cierge','misaine'],
+        streetRange:92,...blocks,places:[
+            {name:'Terrasses',page:'lieu1',pitch:[13,9],start:0,surface:'asphalt',petals:0,
+                borders:[[3,2,1],[1,2,3]],crowd:['toits','toitsD','toitsF'],
+                crossings:[[2,'ivoire',1,2.2,90]],
+                left:[
+                    [1.5,'maison03',1.62,2.33],[2.3,'toitsF',1.38,0.60],[5,'sechoir',2.96,2.34],
+                    [7.5,'maison13',1.58,1.42],[8.2,'cuisines',4.63,9.97],
+                    [10.5,'maison02',1.56,1.27],
+                    [.1,'poteries',2,1.5],[3.5,'tajines',2.1,1.43],[17.42,'toitsD',1.88,.61],
+                ],
+                right:[
+                    [1.4,'tajines',1.52,0.83],[3.5,'maison01',1.60,2.74],[3.55,'toits',1.50,0.81],
+                    [5.2,'toitsD',1.49,0.76],[8.5,'poteries',1.51,0.81],[9.5,'maison04',1.56,2.59],
+                    [.5,'tapis',1.96,1.36],[16.95,'toitsF',1.84,.61],
+                ],
+            },
+            {name:'Marché aux oranges',page:'lieu2',pitch:[9,7],start:12,surface:'asphalt',petals:0,
+                borders:[[3,2,1],[1,2,3]],crowd:['vendeurs','vendeursD','vendeursF'],
+                crossings:[[17,'safran',1,2.2,90]],
+                left:[
+                    [13,'maison14',1.55,0.81],[16,'maison05',1.56,1.93],[17.45,'oranges',1.63,1.01],
+                    [21,'carriole',2.66,1.92],[22.4,'paniers',1.50,0.82],[22.5,'maison07',1.60,2.06],
+                    [22.9,'halles',4.73,10.19],
+                    [12.6,'epices',2,1.38],[19.65,'vendeursD',1.8,.65],[15.6,'parasol',2.13,1.5],
+                    [18.25,'vendeursF',1.89,.59],[18.6,'the',2.65,1.34],[22.95,'vendeurs',1.8,.8],
+                ],
+                right:[
+                    [12.3,'parasol',2.14,1.56],[15,'maison06',1.56,3.09],[18.1,'vendeurs',1.86,.68],
+                    [17.4,'epices',1.51,0.81],[19.1,'vendeursF',1.36,0.59],[20.5,'palmeraie',2.12,1.84],
+                    [21,'maison08',1.60,2.19],[21.2,'the',1.49,0.82],[23.4,'vendeursD',1.51,0.83],
+                    [13.9,'paniers',1.96,1.3],[18.7,'oranges',2.1,1.5],
+                ],
+            },
+            {name:'Rue des arcs',page:'lieu3',pitch:[15,9],start:24,surface:'asphalt',petals:0,
+                borders:[[3,2,1],[1,2,3]],crowd:['plumes','plumesD','plumesF'],
+                crossings:[[29,'franges',1,2.2,90]],
+                left:[
+                    [25,'maison10',1.62,1.69],[27.5,'maison09',1.60,2.24],[33.68,'plumesF',1.91,.56],
+                    [30.7,'arc',1.47,0.78],[32,'palmier',2.89,2.55],[32.94,'jarres',2.85,1.56],
+                    [34,'maison11',1.55,2.72],[34.8,'enceinte',4.58,9.86],[38,'maison12',1.59,1.40],
+                    [38.1,'eventail',2.67,2.4],
+                    [24.4,'duo',3,2.4],[26.5,'buisson',2,1.33],[35.8,'dattier',3.24,2.15],
+                    [35.15,'plumes',1.85,.68],[39.3,'yuccas',3.3,2.82],
+                ],
+                right:[
+                    [25.1,'dattier',2.20,1.25],[28,'maison15',1.59,1.68],[29.25,'plumes',1.48,0.80],
+                    [24.7,'yuccas',2,1.5],[32.2,'plumesD',1.50,0.80],[30.4,'duo',2,1.48],
+                    [35.1,'buisson',1.50,0.80],[36,'maison16',1.57,3.48],
+                    [26.4,'jarres',1.8,1.14],[33.9,'arc',2.2,1.6],[38.6,'plumesF',1.85,.83],
+                ],
+            },
+            {name:'Jardin',page:'lieu4',pitch:[11,8],start:40,surface:'asphalt',petals:0,
+                borders:[[3,2,1],[1,2,3]],crowd:['chevres','chevresD','chevresF'],
+                crossings:[[41,'ombrage',1,2.2,90]],
+                left:[
+                    [44.4,'oasis',2.4,2.1],[47.4,'chevresF',1.8,.57],[47,'cierge',2.75,1.83],
+                    [49.3,'verger',2.59,2.69],[55.1,'cierges',2.67,2.4],
+                    [40.8,'orgues',2.6,1.7],[41.9,'agave',2,1.56],[43,'chevres',1.8,.7],
+                    [48.3,'doigts',2,1.6],[51.8,'ombreVerte',3.14,3.8],[52.6,'figuier',2.5,2.1],
+                    [54.1,'chevresD',1.85,.9],[57,'cypres',3.25,2.6],
+                ],
+                right:[
+                    [40.3,'figuier',1.52,0.83],[42.1,'cypres',2.76,2.1],[42.97,'doigts',1.53,0.81],
+                    [47.2,'chevresD',1.62,0.90],[41.7,'ombreVerte',2.55,2.10],[54.1,'orgues',1.80,1.20],
+                    [52.1,'chevres',1.40,0.61],[53.4,'agave',1.52,0.81],
+                    [39.9,'verger',3.4,3.5],[56.1,'oasis',2.12,1.6],[57.5,'cierges',2.4,1.6],
+                ],
+            },
+            {name:'Chantier naval',page:'lieu5',pitch:[13,9],start:58,surface:'asphalt',petals:0,
+                borders:[[3,2,1],[1,2,3]],crowd:['pecheurs','pecheursD','pecheursF'],
+                crossings:[[60,'voile',1,2.2,90],[71,'portes',1,3.8,90]],
+                left:[
+                    [60.2,'docks',2.48,3.00],[66.3,'pecheursF',1.38,0.60],[71,'cale',4.39,3.64],
+                    [72.6,'casiers',1.52,0.81],[73.1,'grue',3,2.25],[75.4,'pecheursD',1.51,0.81],
+                    [58.5,'coque',2.86,2.15],[61.5,'pecheurs',1.85,.83],[62.7,'corde',2.1,1.68],
+                    [64.1,'filets',3.1,2.52],
+                ],
+                right:[
+                    [59.1,'filets',2.75,2.4],[66.1,'coque',2.1,1.1],[64.7,'corde',2.4,0.81],
+                    [65.5,'depot',2.21,3.21],[68.43,'pecheurs',1.53,0.85],[71.01,'tribord',4.39,3.64],
+                    [59.6,'casiers',2,1.5],[64.4,'pecheursD',1.8,.64],[74.6,'pecheursF',1.9,.75],
+                    [76,'grue',2.65,1.6],
+                ],
+            },
+            {name:'Plage',page:'lieu6',pitch:[18,11],start:77,surface:'asphalt',petals:0,
+                borders:[[3,2,1],[1,2,3]],crowd:['baigneurs','baigneursD','baigneursF'],
+                crossings:[[78,'fanions',1,2.2,90]],
+                left:[
+                    [81.65,'baigneursF',1.52,0.81],[86,'misaine',2.87,2.23],[87.6,'siege',1.49,0.80],
+                    [93.1,'manche',3,2.43],
+                    [77.6,'vent',3.14,2.46],[79,'canot',2.1,1.69],[80.5,'paillote',2.86,2.1],
+                    [89,'baigneurs',1.8,.83],[90.8,'barque',2.1,1.56],[94.7,'alizes',3.54,3.46],
+                ],
+                right:[
+                    [77.3,'barque',1.52,0.83],[78.1,'paillote',2.76,2.1],[82.25,'baigneurs',1.55,0.91],
+                    [82.4,'canot',1.51,0.81],[84.5,'alizes',2.04,1.70],[86.2,'baigneursD',1.53,0.83],
+                    [88.1,'vent',3,2.7],
+                    [79.6,'manche',2.95,2.25],[90.2,'siege',2,1.58],[92.4,'baigneursF',1.8,.86],
+                ],
+            },
+        ],
+    };
+    backStreets(tour);
+    return tour;
+}

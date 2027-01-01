@@ -9,6 +9,7 @@ import { BEHIND, FOCAL, HEIGHT, HORIZON, type Camera } from './view3d';
 export type Batch={page:string;vertices:number[];indices:number[];depth:number;alpha?:number;
     edgeDepths?:number[];
     rail?:boolean;
+    curtain?:boolean;
     arch?:boolean;
     light?:number;
     plane?:{z:number[];wall:boolean;site:Site}};
@@ -33,7 +34,7 @@ function contour(frame:Atlas['frames'][string]) {
     return bands;
 }
 
-export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,camera:Camera,width:number) {
+export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,camera:Camera,width:number,zoom=1) {
     const cos=Math.cos(camera.angle),sin=Math.sin(camera.angle),left=180-width/2;
     function project(p:Vec) {
         const dx=p.x-camera.x,dy=p.y-camera.y;
@@ -89,7 +90,17 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
         const high=FOCAL*(HEIGHT-(solid ? height*.77 : height)),low=FOCAL*HEIGHT;
         const plane={z:[] as number[],wall,site};
         const batch:Batch={page,vertices:[],indices:[],depth:3+100/(1+Math.max(2,depth)),plane};
-        if(alpha<1) batch.alpha=alpha;
+        if(tour.sand==='beach') {
+            // The nearer end bounds magnification across the clipped wall.
+            const z=Math.min(l.z+(r.z-l.z)*first,l.z+(r.z-l.z)*lastU);
+            const kept=atlas.resident ?? 1;
+            const resolution=Math.min(Math.floor(h*kept)/h,Math.floor(w*kept)/w);
+            const vertical=height*FOCAL/(f.h-1);
+            const horizontal=Math.abs(r.x*l.z-l.x*r.z)/((f.w-1)*z);
+            const pixels=Math.max(vertical,horizontal)*zoom/(resolution*z);
+            if(pixels>=2) continue;
+            batch.alpha=alpha*Math.min(1,(2-pixels)*3);
+        } else if(alpha<1) batch.alpha=alpha;
         // Coordinates along a vertical edge share one W. Keep both W's
         // through rasterisation, including edges behind the near plane.
         function point(u:number) {
@@ -163,7 +174,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
             submit(stop);
             // Opaque intervals are indexed by the original site, not the shared texture.
             const runs=opaque[tour.folder+'/'+house.page+name];
-            if(runs && !wall && alpha===1) {
+            if(runs && !wall && (batch.alpha ?? 1)===1) {
                 let last=-2,prevTop=Infinity,prevBottom=0,prevEnd=-Infinity;
                 for(let i=0;i<runs.length;i+=3) {
                     const col=required(runs[i]);
