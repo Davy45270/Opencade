@@ -1,11 +1,23 @@
+import { galleries } from './cliff-ground';
 import type { Track } from '../../engines/derapage/track';
 import { required } from '../../engines/derapage/access';
 
 /** Dark road of a tunnel section, the same in the top view, the fallback and the WebGL ground. */
 export const TUNNEL_ROAD = 0x19212d;
+const intervals=new WeakMap<Track,readonly (readonly [number,number])[]>();
+export function tunnelIntervals(t:Track) {
+    const cached=intervals.get(t);
+    if(cached) return cached;
+    const c=t.circuit;
+    const spans=c.name==='Le Rocher' ? galleries : c.tunnel.map(section=>{
+        const start=Math.floor(section*96/c.controls.length);
+        return [start,start+7] as const;
+    });
+    intervals.set(t,spans);
+    return spans;
+}
 export function inTunnel(t: Track, index: number): boolean {
-    const c = t.circuit;
-    return c.tunnel.some(section => (index + 96 - Math.floor(section * 96 / c.controls.length)) % 96 < 7);
+    return tunnelIntervals(t).some(([start,end])=>(index+96-start)%96<end-start);
 }
 /**
  * Forest relief per segment, from -1 (lowest) to 1 (highest); null outside the forest or on a flat profile.

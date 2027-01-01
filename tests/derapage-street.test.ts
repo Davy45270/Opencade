@@ -1,3 +1,4 @@
+import { marshShift } from '../src/games/derapage/marsh';
 import { ribbonHorizon, ribbonShift } from '../src/games/derapage/ribbon';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
@@ -71,7 +72,7 @@ function raster({sheets,masks,track,tour}:ReturnType<typeof course>,cols:number,
                 if(!testing || (write ? alpha<1 || submitted>0 : alpha!==fades[submitted++])) ordered=false;
                 // The inner arris and the two exit slopes have oblique
                 // edges. Rasterize the submitted triangles individually.
-                if(v(6)<0 || ((tour.sand==='cliff' || tour.sand==='ribbon' || tour.sand==='museum') && (v(0)!==v(7) || v(14)!==v(28)))) {
+                if(v(6)<0 || ((tour.sand==='cliff' || tour.sand==='marsh' || tour.sand==='ribbon' || tour.sand==='museum') && (v(0)!==v(7) || v(14)!==v(28)))) {
                     for(const start of [0,21]) {
                         const a=start,b=start+7,c=start+14;
                         const x=v(a),y=v(a+1),dx=v(b)-x,dy=v(b+1)-y,X=v(c)-x,Y=v(c+1)-y;
@@ -138,7 +139,7 @@ function raster({sheets,masks,track,tour}:ReturnType<typeof course>,cols:number,
         if(camera && pass instanceof TourView) {
             const {frames}=required(sheets.get('obstacles'));
             const red=tour.folder==='gorges',fair=tour.folder==='fete',canyon=tour.folder==='combe';
-            const base=required(tour.folder==='rubans' ? frames.soucheCol : tour.folder==='rocher' ? frames.bornePort : tour.folder==='musee' ? frames.borneOr : tour.folder==='lavandes' ? frames.soucheFleurie : tour.folder==='alpin' ? frames.soucheAlpine : tour.folder==='pluie' ? frames.buisObstacle : red ? frames.gresRouge : canyon ? frames.bloc : fair ? frames.tonneau : frames.roche).frame;
+            const base=required(tour.folder==='roseaux' ? frames.soucheMarais : tour.folder==='rubans' ? frames.soucheCol : tour.folder==='rocher' ? frames.bornePort : tour.folder==='musee' ? frames.borneOr : tour.folder==='lavandes' ? frames.soucheFleurie : tour.folder==='alpin' ? frames.soucheAlpine : tour.folder==='pluie' ? frames.buisObstacle : red ? frames.gresRouge : canyon ? frames.bloc : fair ? frames.tonneau : frames.roche).frame;
             for(const tree of track.trees) {
                 const p=projectPoint(tree,camera);
                 if(!p) continue;
@@ -150,10 +151,10 @@ function raster({sheets,masks,track,tour}:ReturnType<typeof course>,cols:number,
                     local?.obstacle==='bac' ? [82,52] as const :
                     local?.obstacle==='bobines' ? [95,68.5] as const : [109,65.5] as const;
                 // Contact widths measured on the obstacle sheets.
-                const scale=Math.min(2*tree.radius*p.scale/(tour.folder==='rubans' ? foot : tour.folder==='rocher' ? 125 : tour.folder==='musee' ? 79 : tour.folder==='lavandes' ? 112 : tour.folder==='alpin' ? 139 : tour.folder==='pluie' ? 135 : red ? 162 : canyon ? 160 : fair ? 120 : 134),2*640/(3*rows));
+                const scale=Math.min(2*tree.radius*p.scale/(tour.folder==='roseaux' ? 111 : tour.folder==='rubans' ? foot : tour.folder==='rocher' ? 125 : tour.folder==='musee' ? 79 : tour.folder==='lavandes' ? 112 : tour.folder==='alpin' ? 139 : tour.folder==='pluie' ? 135 : red ? 162 : canyon ? 160 : fair ? 120 : 134),2*640/(3*rows));
                 const state={visible:true};
                 const image={frame:{u0:f.x/w,u1:(f.x+f.w)/w,v0:1-f.y/h,v1:1-(f.y+f.h)/h},
-                    x:p.x,y:p.y,scaleX:scale,scaleY:scale,displayOriginX:tour.folder==='rubans' ? pivot : tour.folder==='rocher' ? 70.5 : tour.folder==='musee' ? 40.5 : tour.folder==='lavandes' ? 66 : tour.folder==='alpin' ? 69.5 : tour.folder==='pluie' ? 67.5 : red || canyon ? 81 : fair ? 69 : 79,displayOriginY:f.h,
+                    x:p.x,y:p.y,scaleX:scale,scaleY:scale,displayOriginX:tour.folder==='roseaux' ? 66.5 : tour.folder==='rubans' ? pivot : tour.folder==='rocher' ? 70.5 : tour.folder==='musee' ? 40.5 : tour.folder==='lavandes' ? 66 : tour.folder==='alpin' ? 69.5 : tour.folder==='pluie' ? 67.5 : red || canyon ? 81 : fair ? 69 : 79,displayOriginY:f.h,
                     displayWidth:f.w*scale,displayHeight:f.h*scale,tintTopLeft:0xffffff,alpha:1,
                     setVisible:(value:boolean)=>{state.visible=value;}};
                 pass.settle(image as unknown as Phaser.GameObjects.Image,page,p.depth);
@@ -226,7 +227,7 @@ test.each([[0,17,-6.392],[0,95,14.12],[26,45,-40]] as const)(
         expect(worst).toBeLessThanOrEqual(.03);
     },120000);
 
-test.each([0,1,2,3,4,6,8,14,17,21,23,24,26,27,28,29])('all spans fade continuously on course %i',level=>{
+test.each([0,1,2,3,4,6,7,8,14,17,21,23,24,26,27,28,29])('all spans fade continuously on course %i',level=>{
     const c=course(level);
     const {draw,check}=raster(c,211,98);
     let peak=0;
@@ -318,7 +319,7 @@ test.each([[390,844,4.311],[844,390,2.565]] as const)('pandas and entrance throu
 function town(level=3) {
     const c=course(level);
     for(const [page,sheet] of c.sheets) if(page!=='piste') {
-        sheet.resident=level===6 ? page==='lieu1' || page==='lieu5' ? 1 : .68 : level===4 ? page==='lieu1' ? 1 : .75 : level===1 ? page==='lieu1' ? 1 : .76 : level===8 ? page==='lieu1' ? 1 : .754 : level===27 ? page==='lieu1' ? 1 : .755 : level===21 ? page==='lieu1' || page==='lieu5' ? 1 : page==='lieu2' ? .92 : .675 : level===29 && page==='lieu5' ? .74 : level===14 || level===24 || level===29 ? .8 : required([.73,.78,.84,.69,1,.655][Number(page.slice(4))-1]);
+        sheet.resident=level===7 ? page==='lieu1' ? 1 : page==='lieu4' ? .95 : page==='lieu5' ? .78 : .72 : level===6 ? page==='lieu1' || page==='lieu5' ? 1 : .68 : level===4 ? page==='lieu1' ? 1 : .75 : level===1 ? page==='lieu1' ? 1 : .76 : level===8 ? page==='lieu1' ? 1 : .754 : level===27 ? page==='lieu1' ? 1 : .755 : level===21 ? page==='lieu1' || page==='lieu5' ? 1 : page==='lieu2' ? .92 : .675 : level===29 && page==='lieu5' ? .74 : level===14 || level===24 || level===29 ? .8 : required([.73,.78,.84,.69,1,.655][Number(page.slice(4))-1]);
     }
     const path='public/derapage/'+c.tour.folder+'/obstacles';
     c.sheets.set('obstacles',JSON.parse(readFileSync(path+'.json','utf8')) as Atlas);
@@ -382,14 +383,14 @@ test.each([3,14])('course %i keeps stalls and a second row visible after the dep
     pass.check();
 },20000);
 
-test.each([1,3,4,6,8,14,21,24,27,29])('course %i crowds survive depth testing in the six approaches',level=>{
+test.each([1,3,4,6,7,8,14,21,24,27,29])('course %i crowds survive depth testing in the six approaches',level=>{
     const c=town(level);
     for(const [cols,rows,half] of [[844,390,2.565],[390,844,4.311]] as const) {
         const view=640*cols/rows,pass=raster(c,cols,rows,view,true);
         tourCamera(view,c.tour.camera);
-        for(const [j,i] of (level===6 ? [5,25,38,46,64,82] : level===4 ? [0,18,31,44,69,91] : level===1 ? [0,19,33,44,62,77] : level===8 ? [5,18,33,51,65,77] : level===27 ? [5,18,38,51,64,81] : level===21 ? [5,22,40,51,58,77] : level===29 ? [0,18,38,52,56,86] : level===24 ? [0,17,28,45,53,80] : level===3 ? [1,16,32,46,62,82] : [1,19,35,44,60,80]).entries()) {
+        for(const [j,i] of (level===7 ? [6,24,36,45,59,81] : level===6 ? [5,25,38,46,64,82] : level===4 ? [0,18,31,44,69,91] : level===1 ? [0,19,33,44,62,77] : level===8 ? [5,18,33,51,65,77] : level===27 ? [5,18,38,51,64,81] : level===21 ? [5,22,40,51,58,77] : level===29 ? [0,18,38,52,56,86] : level===24 ? [0,17,28,45,53,80] : level===3 ? [1,16,32,46,62,82] : [1,19,35,44,60,80]).entries()) {
             const place=required(c.tour.places[j]),p=required(c.track.points[i]),q=required(c.track.points[i+1]);
-            const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x)};
+            const camera={...p,shift:level===7 ? marshShift(i,view) : 0,angle:Math.atan2(q.y-p.y,q.x-p.x)};
             for(const frame of [0,20]) {
                 pass.draw(tourBatches(c.track,c.tour,c.sheets,camera,station(c.track,i),view,frame,false,rows*3/640,half).filter(b=>b.depth>3),camera);
                 const {names,alpha}=pass.owners();
@@ -584,21 +585,21 @@ test.each(phones)('course 29 reveals the town at the slot exit at %i × %i',(col
     pass.check();
 },20000);
 
-test.each([1,4,6,8,21,24,27,29])('course %i keeps the painted finish in sight on approach and looking back',level=>{
+test.each([1,4,6,7,8,21,24,27,29])('course %i keeps the painted finish in sight on approach and looking back',level=>{
     const c=town(level);
     for(const [cols,rows,half] of phones) {
         const view=640*cols/rows,pass=raster(c,cols,rows,view,true);
         tourCamera(view,c.tour.camera);
-        for(const i of level===1 || level===4 || level===6 || level===8 ? [88,89,90,91,92,93,94,95,9] : level===27 ? [85,86,87,88,89,90,91,92,93,94,95,9] : [89,90,level===24 ? 92 : 91,8]) {
+        for(const i of level===1 || level===4 || level===6 || level===7 || level===8 ? [88,89,90,91,92,93,94,95,9] : level===27 ? [85,86,87,88,89,90,91,92,93,94,95,9] : [89,90,level===24 ? 92 : 91,8]) {
             const p=required(c.track.points[i]),q=required(c.track.points[(i+1)%c.track.points.length]);
-            const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x)+(i<10 ? Math.PI : 0)};
+            const camera={...p,shift:level===7 ? marshShift(i,view) : 0,angle:Math.atan2(q.y-p.y,q.x-p.x)+(i<10 ? Math.PI : 0)};
             const batches=tourBatches(c.track,c.tour,c.sheets,camera,station(c.track,i),view,0,false,rows*3/640,half);
             pass.draw(batches.filter(b=>b.depth>3),camera);
             const {names,alpha}=pass.owners(),key=meadowKey('lieu1')+'arrivee';
             const pixels=names.filter((name,k)=>name===key && required(alpha[k])>.1).length;
             console.log({cols,i,pixels});
             expect(pixels,[cols,i].join(' / ')).toBeGreaterThan(150);
-            if((level===1 || level===4 || level===6 || level===8 || level===27) && i>=88) expect(pixels).toBeGreaterThan(cols===390 ? 450 : 1000);
+            if((level===1 || level===4 || level===6 || level===7 || level===8 || level===27) && i>=88) expect(pixels).toBeGreaterThan(cols===390 ? 450 : 1000);
         }
         pass.check();
     }
@@ -669,7 +670,7 @@ test('course 27 shows the opaque mill above the last bend in both poses',()=>{
     }
 },20000);
 
-test.each([0,1,2,3,4,6,8,14,17,21,23,24,26,27,28,29].flatMap(level=>[390,844].map(cols=>[level,cols] as const)))(
+test.each([0,1,2,3,4,6,7,8,14,17,21,23,24,26,27,28,29].flatMap(level=>[390,844].map(cols=>[level,cols] as const)))(
     'opaque roadside paintings survive composition on course %i at width %i',(level,cols)=>{
         const c=course(level),{track,tour,sheets,masks}=c;
         const rows=1234-cols,scale=rows/640,width=cols/scale;
@@ -867,3 +868,56 @@ test.each([390,844])('exposed pasture over all 96 views at %i',cols=>{
     expect.soft(mean).toBeLessThan(cols===390 ? 12 : 16);
     expect(peak).toBeLessThan(cols===390 ? 19 : 24);
 },30000);
+
+test.each([390,844])('marsh landmarks after depth testing at %i',cols=>{
+    const c=town(7),{track,tour,sheets}=c;
+    const rows=1234-cols,view=640*cols/rows;
+    const pass=raster(c,cols,rows,view,true);
+    const landmarks=['cygne','guet','ecluse','voute','cloche','colonie'];
+    for(const [j,i] of [9,27,39,51,62,84].entries()) {
+        const p=required(track.points[i]),q=required(track.points[i+1]);
+        const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x),shift:marshShift(i,view)};
+        tourCamera(view,tour.camera);
+        const batches=tourBatches(track,tour,sheets,camera,station(track,i),view,36,false,rows*3/640,cols===390 ? 4.311 : 2.565)
+            .filter(b=>b.depth>3 && b.depth<100);
+        pass.draw(batches,camera);
+        const {names,alpha}=pass.owners();
+        const key=meadowKey('lieu'+String(j+1))+required(landmarks[j]);
+        const pixels=names.filter((name,k)=>name===key && required(alpha[k])>.99).length;
+        console.log({cols,i,pixels});
+        expect.soft(pixels,key).toBeGreaterThan(cols===390 ? 9000 : 2100);
+    }
+    pass.check();
+});
+
+test.each([390,844])('white swan at the start at %i',cols=>{
+    const c=town(7),{track,tour,sheets}=c;
+    const rows=1234-cols,view=640*cols/rows;
+    const pass=raster(c,cols,rows,view,true);
+    tourCamera(view,tour.camera);
+    const key=meadowKey('lieu1')+'cygne';
+    for(let i=0;i<=14;i++) {
+        const p=required(track.points[i]),q=required(track.points[i+1]);
+        const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x),shift:marshShift(i,view)};
+        pass.draw(tourBatches(track,tour,sheets,camera,station(track,i),view,36,false,rows*3/640,cols===390 ? 4.311 : 2.565)
+            .filter(b=>b.depth>3 && b.depth<100),camera);
+        const {names,alpha}=pass.owners();
+        let pixels=0,left=cols,right=0,top=rows,bottom=0;
+        for(let k=0;k<names.length;k++) if(names[k]===key && required(alpha[k])>.99) {
+            const x=k%cols,y=Math.floor(k/cols);
+            left=Math.min(left,x);
+            right=Math.max(right,x);
+            top=Math.min(top,y);
+            bottom=Math.max(bottom,y);
+            pixels++;
+        }
+        console.log(cols,i,pixels,left,right,top,bottom);
+        expect.soft(pixels).toBeGreaterThan(cols===390 ? 8500 : 4800);
+        expect.soft(right-left).toBeGreaterThan(cols===390 ? 130 : 95);
+        expect.soft(left).toBeGreaterThan(0);
+        expect.soft(right).toBeLessThan(cols-1);
+        expect.soft(top).toBeGreaterThanOrEqual(cols===390 ? 146 : 50);
+        expect.soft(bottom-top).toBeGreaterThan(cols===390 ? 130 : 90);
+    }
+    pass.check();
+});

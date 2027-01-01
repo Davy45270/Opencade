@@ -68,7 +68,7 @@ describe('sol 3D : tunnel et relief transmis au shader', () => {
         return { r: field.mark[k] ?? -1, g: field.mark[k + 1] ?? -1 };
     };
     it('E2888 : la chaussée d’un tunnel est marquée sombre, pas le reste de la piste', () => {
-        const t = new Engine(4).track, start = Math.floor(96 / t.circuit.controls.length);
+        const start = 11;
         expect(markAt(4, start + 3).r).toBe(255);
         expect(markAt(4, (start + 40) % 96).r).toBe(0);
         expect(GROUND_FRAGMENT).toMatch(/uniform sampler2D uMark;/);
@@ -285,8 +285,7 @@ it('painted mark texture preserves tunnel entrances and elevation',()=>{
             const x=Math.floor((p.x-field.x)*size/field.extent),y=Math.floor((p.y-field.y)*size/field.extent);
             return field.mark[(y*size+x)*4+c] ?? -1;
         };
-        for(const section of t.circuit.tunnel) {
-            const start=Math.floor(section*96/t.circuit.controls.length);
+        for(const start of level===4 ? [11,24] : t.circuit.tunnel.map(section=>Math.floor(section*96/t.circuit.controls.length))) {
             expect(channel(start+3,0)).toBe(255);
             expect(channel(start+40,0)).toBe(0);
         }
@@ -733,6 +732,10 @@ it('course 24 spans the gorge on planks with two open flanks and a continuous pe
 
 describe('offscreen GLES composite',()=>{
     it.for([
+        [7,390,'kerbs'],[7,844,'kerbs'],[7,390,'wall sharpness',0],[7,844,'wall sharpness',0],
+        [7,390,'wall sharpness',1],[7,844,'wall sharpness',1],
+        [7,390,'wall sharpness',2],[7,844,'wall sharpness',2],
+        [7,390,'wall sharpness',3],[7,844,'wall sharpness',3],
         [4,390,'kerbs'],[4,844,'kerbs'],[4,390,'wall sharpness',0],[4,844,'wall sharpness',0],
         [4,390,'wall sharpness',1],[4,844,'wall sharpness',1],
         [4,390,'wall sharpness',2],[4,844,'wall sharpness',2],
@@ -766,9 +769,9 @@ describe('offscreen GLES composite',()=>{
             if(check.status!==0) return ctx.skip('EGL/GLES indisponible');
             execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
             if(checkName==='wall sharpness') {
-                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===4 || course===8 || course===21 || course===27) ? i*4+phase : 10+i),true);
+                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===4 || course===7 || course===8 || course===21 || course===27) ? i*4+phase : 10+i),true);
                 expect(walls.count).toBeGreaterThan(100_000);
-                if((course===1 || course===4 || course===8 || course===21 || course===27)) {
+                if((course===1 || course===4 || course===7 || course===8 || course===21 || course===27)) {
                     console.log({course,w,phase,peak:walls.peak});
                     expect(walls.peak).toBeLessThanOrEqual(w===390 ? 9.67 : 25.88);
                     return;
@@ -825,5 +828,24 @@ it('course 27 bounds the alpine materials at the lower screen corners',async()=>
         const near=height*FOCAL/(640-HORIZON);
         const bound=Math.hypot(FOCAL,width/2,640-HORIZON)*h*3/640;
         expect(bound/(near*texels)).toBeLessThanOrEqual(2);
+    }
+});
+
+it.for([[390,.085,.065],[844,.115,.065]] as const)('visible water and exposed banks across the marsh lap at %i',async([w,minWater,maxBank],ctx)=>{
+    const {composite}=await import('./derapage-composite');
+    const dir=mkdtempSync(join(tmpdir(),'marsh-'));
+    try {
+        const flags=['-o',join(dir,'composite'),'-lEGL','-lGLESv2'];
+        const checkFile=join(dir,'check.c');
+        writeFileSync(checkFile,'#include <EGL/egl.h>\n#include <GLES2/gl2.h>\nint main(void){return 0;}');
+        const check=spawnSync('cc',[checkFile,...flags]);
+        if(check.status!==0) return ctx.skip('EGL/GLES indisponible');
+        execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
+        const report=composite(dir,7,w,Array.from({length:96},(_,i)=>i),'shore');
+        console.log({w,...report});
+        expect.soft(report.water).toBeGreaterThan(minWater);
+        expect.soft(report.bank).toBeLessThan(maxBank);
+    } finally {
+        rmSync(dir,{recursive:true,force:true});
     }
 });

@@ -31,20 +31,21 @@ const bays=[
     [.64,.85,'galerie',.64,.85],[.85,.96,'voute',.79,1],
 ] as const;
 
-export function tunnels(track:Track,sheets:Map<string,Atlas>,camera:Camera,along:number,width:number) {
+export function passageMesh(sheets:Map<string,Atlas>,camera:Camera,width:number) {
     const batches:Batch[]=[];
     const c=Math.cos(camera.angle),s=Math.sin(camera.angle);
     const vertex=(p:Vec,h:number,u:number,v:number)=>{
         const x=p.x-camera.x,y=p.y-camera.y;
         return {x:y*c-x*s,z:BEHIND+x*c+y*s,y:HEIGHT-h,u,v};
     };
-    function face(name:string,polygon:Vertex[],light:number) {
-        const page=name==='voute' ? 'piste' : 'lieu2';
+    function face(page:string,name:string,polygon:Vertex[],light:number,reveal?:(p:Vertex)=>number) {
         const atlas=sheets.get(page),f=atlas?.frames[name]?.frame;
         if(!atlas || !f) return;
+        const shift=camera.shift ?? 0;
         let poly=clip(polygon,p=>p.z-2);
-        poly=clip(poly,p=>width*p.z*.5-FOCAL*p.x);
-        poly=clip(poly,p=>width*p.z*.5+FOCAL*p.x);
+        if(reveal) poly=clip(poly,reveal);
+        poly=clip(poly,p=>(width*.5-shift)*p.z-FOCAL*p.x);
+        poly=clip(poly,p=>(width*.5+shift)*p.z+FOCAL*p.x);
         poly=clip(poly,p=>HORIZON*p.z+FOCAL*p.y);
         poly=clip(poly,p=>(640-HORIZON)*p.z-FOCAL*p.y);
         if(poly.length<3) return;
@@ -54,7 +55,7 @@ export function tunnels(track:Track,sheets:Map<string,Atlas>,camera:Camera,along
             const i=vertices.length/4;
             for(const k of [0,j,j+2<poly.length ? j+2 : j+1,j+1]) {
                 const p=required(poly[k]);
-                vertices.push(180+FOCAL*p.x/p.z,HORIZON+FOCAL*p.y/p.z,
+                vertices.push(180+shift+FOCAL*p.x/p.z,HORIZON+FOCAL*p.y/p.z,
                     (f.x+.5+p.u*(f.w-1))/w,(f.y+.5+p.v*(f.h-1))/h);
                 rockDepths.push(p.z);
             }
@@ -62,13 +63,37 @@ export function tunnels(track:Track,sheets:Map<string,Atlas>,camera:Camera,along
         }
         batches.push({page,vertices,indices,rockDepths,light,depth:3+100/(1+Math.min(...rockDepths))});
     }
+    return {face,vertex,batches};
+}
+
+export function tunnels(track:Track,sheets:Map<string,Atlas>,camera:Camera,along:number,width:number) {
+    const mesh=passageMesh(sheets,camera,width);
+    const {vertex,batches}=mesh;
+    let reveal:((p:Vertex)=>number)|undefined;
+    function face(name:string,polygon:Vertex[],light:number) {
+        mesh.face(name==='voute' ? 'piste' : 'lieu2',name,polygon,light,reveal);
+    }
     // The chase camera is much higher on a narrow phone. Raise only
     // the crown, leaving the road, drivers and contact points unchanged.
     const crown=HEIGHT+Math.max(9,220*BEHIND/FOCAL);
     for(const [start,end] of galleries) {
         const approach=station(track,start)-along,exit=station(track,end)-along;
-        if(approach>52 || exit<=0) continue;
+        if(approach>=53 || exit<=0) continue;
         const section=(i:number,d:number)=>offset(track,station(track,i),d);
+        // Cut the portal and its interior on the same sloping plane.
+        // The rock-side foot appears first, then the arch and sea wall.
+        // Clipping only by height would reveal the flat roof all at once.
+        reveal=undefined;
+        if(approach>30) {
+            const origin=vertex(section(start,0),0,0,0),axis=vertex(section(start,1),0,0,0);
+            const dx=axis.x-origin.x,dz=axis.z-origin.z;
+            const travel=(53-approach)/23;
+            reveal=p=>{
+                const across=(p.x-origin.x)*dx+(p.z-origin.z)*dz;
+                const inward=(p.z-origin.z)*dx-(p.x-origin.x)*dz;
+                return travel*118+across-27-.3*inward-20*(HEIGHT-p.y)/crown;
+            };
+        }
         // A lower lip keeps the exit framed even on the last metres.
         const lip=HEIGHT+.48*HORIZON*BEHIND/FOCAL;
         // Recess the walls behind the jambs. The hairpin needs more

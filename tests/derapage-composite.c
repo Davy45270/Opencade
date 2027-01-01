@@ -27,8 +27,9 @@ static void texture(int unit,int size) {
     free(data);
 }
 int main(int argc,char **argv) {
-    int sharp=argc==5;
-    if(!sharp && argc!=4) return 1;
+    int shore=argc==5 && !strcmp(argv[4],"shore");
+    int sharp=argc==5 && !shore;
+    if(!sharp && !shore && argc!=4) return 1;
     int w=atoi(argv[1]),h=atoi(argv[2]),status=start(w,h);
     if(status) return status;
     char fragment[65536]={0};
@@ -73,7 +74,7 @@ int main(int argc,char **argv) {
     // Render whole frames. Read only the band from ahead of the driver
     // to just behind the wheel contact (GLES counts rows from the bottom).
     int first=h*17/100,rows=h*42/100-first;
-    if(sharp) {first=0;rows=h;glDisable(GL_DITHER);}
+    if(sharp || shore) {first=0;rows=h;glDisable(GL_DITHER);}
     unsigned char *pixels=malloc(w*rows*4);
     char name[64];
     int n;

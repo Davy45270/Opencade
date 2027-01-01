@@ -3,7 +3,7 @@ import { retireTexture } from './retire-texture';
 import { CITY_KERB, fallbackScenery, harbours } from './landscape';
 import { materials, surface, type Materials } from './terrain';
 import { groundOf, type Ground } from './horizon-sprites';
-import { roadColor } from './surface';
+import { roadColor, tunnelIntervals } from './surface';
 import { drawScenery, groundTexture } from './scenery';
 import { treeEssence } from './tree-sprites';
 import { isDecor } from './decor-sprites';
@@ -78,9 +78,8 @@ function tunnelsAndPorts(g: Phaser.GameObjects.Graphics, t: Track, project: (x:n
         const k=side*(required(t.widths[i%96])/2-.45)/Math.hypot(b.x-a.x,b.y-a.y);
         return project(p.x-(b.y-a.y)*k,p.y+(b.x-a.x)*k);
     };
-    for(const section of t.circuit.tunnel) {
-        const start=Math.floor(section*96/t.circuit.controls.length);
-        for(let i=start;i<start+7;i++) {
+    for(const [start,end] of tunnelIntervals(t)) {
+        for(let i=start;i<end;i++) {
             g.fillStyle(0x19212d,.78);
             g.fillPoints([edge(i,-1),edge(i,1),edge(i+1,1),edge(i+1,-1)],true);
             for(const side of [-1,1]) {
@@ -88,7 +87,7 @@ function tunnelsAndPorts(g: Phaser.GameObjects.Graphics, t: Track, project: (x:n
                 g.fillStyle(0xffda73);g.fillCircle(p.x,p.y,2);
             }
         }
-        for(const i of [start,start+7]) {
+        for(const i of [start,end]) {
             const a=edge(i,-1),b=edge(i,1);
             g.lineStyle(3,0x93a4ae);g.lineBetween(a.x,a.y,b.x,b.y);
         }

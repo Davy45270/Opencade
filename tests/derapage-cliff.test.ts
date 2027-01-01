@@ -1,3 +1,4 @@
+import { scan } from './derapage-coverage';
 import { alphaMask } from './derapage-alpha';
 import { tunnels } from '../src/games/derapage/cliff-view';
 import { readFileSync } from 'node:fs';
@@ -134,40 +135,6 @@ test('both portals and their interiors are solid from first sight to exit',()=>{
 
 const masks=new Map(['piste','lieu2'].map(page=>[page,alphaMask('public/derapage/rocher/'+page+'.webp')]));
 
-// Interpolate UV / depth and 1 / depth like the street pass. Only holes
-// in the three painted arches count as intentional openings.
-function scan(faces:ReturnType<typeof tunnels>,cols:number,rows:number,y:number) {
-    const covered=new Uint8Array(cols);
-    for(const {vertices:v,indices,rockDepths,page} of faces) {
-        const {w,h}=required(pages.get(page)).meta.size,mask=required(masks.get(page));
-        const depths=required(rockDepths);
-        for(let j=0;j<indices.length;j+=4) {
-            const hits=[];
-            for(let k=0;k<3;k++) {
-                const a=required(indices[j+k]),b=required(indices[j+(k+1)%3]);
-                const top=required(v[4*a+1]),bottom=required(v[4*b+1]);
-                if((top>y)===(bottom>y)) continue;
-                const t=(y-top)/(bottom-top),l=(1-t)/required(depths[a]),r=t/required(depths[b]);
-                const x=required(v[4*a])*(1-t)+required(v[4*b])*t;
-                hits.push({x:(x-180)*rows/640+cols/2,z:l+r,
-                    u:required(v[4*a+2])*l+required(v[4*b+2])*r,
-                    v:required(v[4*a+3])*l+required(v[4*b+3])*r});
-            }
-            if(!hits.length) continue;
-            const [a,b]=hits.sort((l,r)=>l.x-r.x).map(required);
-            if(!a || !b) throw new Error('Incomplete triangle');
-            for(let col=Math.ceil(a.x-.5);col+.5<b.x;col++) {
-                const t=(col+.5-a.x)/(b.x-a.x),z=a.z*(1-t)+b.z*t;
-                const u=Math.floor(w*(a.u*(1-t)+b.u*t)/z),v=Math.floor(h*(a.v*(1-t)+b.v*t)/z);
-                if(required(mask[v*w+u])>=128) covered[col]=1;
-                else if(page==='lieu2' && v>=643 && v<=675 &&
-                    ((u>=788 && u<=826) || (u>=850 && u<=889) || (u>=912 && u<=950))) covered[col]=2;
-            }
-        }
-    }
-    return covered;
-}
-
 test.each([[844,390],[932,430],[1280,800],[390,844],[430,932],[800,1280]] as const)(
     'unbroken gallery at %i × %i including both shoulders',(cols,rows)=>{
         const width=640*cols/rows;
@@ -178,8 +145,8 @@ test.each([[844,390],[932,430],[1280,800],[390,844],[430,932],[800,1280]] as con
                 const eye={...camera(Math.floor(i)),...offset(track,along,side*required(track.widths[Math.floor(i)])/2)};
                 eye.angle+=turn;
                 const faces=tunnels(track,pages,eye,along,width);
-                const top=scan(faces,cols,rows,320/rows);
-                const horizon=scan(faces,cols,rows,212);
+                const top=scan(pages,masks,faces,cols,rows,320/rows);
+                const horizon=scan(pages,masks,faces,cols,rows,212);
                 const edge=(side:number)=>{
                     const p=projectPoint(offset(track,station(track,end),side),eye);
                     return p ? (p.x-180)*rows/640+cols/2 : side<0 ? 0 : cols;
@@ -202,4 +169,42 @@ test('the painted grotto faces the road beside the shell',()=>{
     const xs=front.vertices.filter((_,i)=>i%4===0).map(x=>422+(x-180)*390/640);
     expect(Math.min(...xs)).toBeLessThan(90);
     expect(Math.max(...xs)-Math.min(...xs)).toBeGreaterThan(150);
+});
+
+test('the overview and painted road use the same two gallery intervals',async()=>{
+    const {inTunnel,tunnelIntervals}=await import('../src/games/derapage/surface');
+    expect(tunnelIntervals(track)).toEqual([[11,19],[24,31]]);
+    expect(track.points.flatMap((_,i)=>inTunnel(track,i) ? [i] : [])).toEqual([
+        11,12,13,14,15,16,17,18,24,25,26,27,28,29,30,
+    ]);
+});
+
+test.each([390,844])('the solid portal grows continuously through the old cutoff at %i',cols=>{
+    const width=cols*640/(1234-cols);
+    tourCamera(width,course.camera);
+    for(const start of [11,24]) {
+        const area=(distance:number)=>{
+            const along=station(track,start)-distance;
+            const eye={...camera(start-10),...offset(track,along,0)};
+            let sum=0;
+            for(const b of tunnels(track,pages,eye,along,width)) {
+                if(b.light!==1) continue;
+                expect(b.alpha ?? 1).toBe(1);
+                const v=b.vertices;
+                for(let j=0;j<b.indices.length;j+=4) {
+                    const a=4*required(b.indices[j]),l=4*required(b.indices[j+1]),r=4*required(b.indices[j+2]);
+                    const dx=(k:number)=>required(v[k])-required(v[a]);
+                    const dy=(k:number)=>required(v[k+1])-required(v[a+1]);
+                    sum+=Math.abs(dx(l)*dy(r)-dx(r)*dy(l))/2;
+                }
+            }
+            return sum;
+        };
+        expect(Math.abs(area(52.001)-area(51.999))).toBeLessThan(12);
+        for(const d of [53,52,48,44,40,36,32,30]) {
+            for(const step of [-.001,.001]) expect(Math.abs(area(d+step)-area(d))).toBeLessThan(12);
+        }
+        expect(area(42)).toBeGreaterThan(0);
+        expect(area(42)).toBeLessThan(area(32));
+    }
 });

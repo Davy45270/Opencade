@@ -8,6 +8,7 @@
     { "path": "public/ferraille/lot3/", "maxImage": 560000, "maxSide": 2048, "maxTotal": 2000000 },
     { "path": "public/ferraille/lot2/", "maxImage": 480000, "maxSide": 2048, "maxTotal": 1900000 },
     { "path": "public/ferraille/", "maxImage": 1400000, "maxSide": 2048, "maxTotal": 2100000 },
+    { "path": "public/derapage/roseaux/", "maxImage": 463000, "maxSide": 2048, "maxTotal": 2520000 },
     { "path": "public/derapage/rubans/", "maxImage": 475000, "maxSide": 2048, "maxTotal": 2450000 },
     { "path": "public/derapage/rocher/", "maxImage": 399000, "maxSide": 2048, "maxTotal": 2115000 },
     { "path": "public/derapage/musee/", "maxImage": 387000, "maxSide": 2048, "maxTotal": 2232000 },

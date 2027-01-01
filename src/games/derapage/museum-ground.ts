@@ -1,3 +1,4 @@
+import { marshPaint } from './marsh-ground';
 import { shorePaint } from './cliff-ground';
 // Station, half length, distance from the kerb, half width and lobes.
 // The lower half of red holds the planted beds. Shadows use the upper half.
@@ -19,12 +20,12 @@ export function planting(point:number,d:number) {
     return 128;
 }
 
-export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false) {
+export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false) {
     return `
 uniform vec4 uRotation,uPixel;
 uniform vec3 uDrift;
 
-${cliff ? shorePaint : ribbon ? pasture : `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+${marsh ? marshPaint : cliff ? shorePaint : ribbon ? pasture : `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     vec2 axis=mark.ba*2.-1.;
     float along=atan(axis.y,axis.x)/PI2;
     vec2 uv=vec2(d/16.,along);
@@ -69,6 +70,9 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     if(road>0.) {
         vec3 asphalt=uRoadMean;
         if(aa<.45) asphalt=mix(atlas(uAsphalt,w/2.+.16*atlas(uAsphalt,w/3.61).rg),uRoadMean,smoothstep(.035,.45,aa));
+        ${marsh ? `vec2 path=mark.ba*2.-1.;
+        if(dot(path,path)>.51) asphalt=atlas(uWood,vec2(w.y/6.,atan(path.y,path.x)/PI2));
+        asphalt*=mix(vec3(.61,.7,.62),vec3(1.),smoothstep(.0,.48,mark.r));` : ''}
         color=mix(color,asphalt,road);
     }
     color=mix(color,vec3(.09,.16,.38),max(0.,mark.r*255.-128.)*(.31/127.));

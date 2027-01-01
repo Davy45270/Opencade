@@ -20,7 +20,7 @@ function axis(track:Track,index:number) {
 // Project each occupied rectangle on the same transverse plane. The two
 // posts and the hanging rope share a fade, even on an oblique approach.
 export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
-    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false,ribbon=false,frame=0) {
+    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false,ribbon=false,frame=0,marsh=false) {
     const point=axis(track,index);
     const a=point(0),b=point(1);
     const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
@@ -32,9 +32,10 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         const {frame:f,boxes}=required(atlas.frames[key]);
         // Extend the middle festoon in complete repeats. Do not scale
         // the timbers or move the ends of the painted feet independently.
-        const unit=vertical ? size/f.h : size/(ribbon ? f.w+2*Math.floor(f.w*.45) : f.w);
+        const lengths=key==='frondes' ? 4 : 2;
+        const unit=vertical ? size/f.h : size/(ribbon ? f.w+lengths*Math.floor(f.w*.45) : f.w);
         const period=ribbon ? Math.floor(f.w*.45) : wet || alpine ? 0 : key==='portail' ? 48 : key==='arrivee' ? 72 : 0;
-        const repeats=ribbon ? 2 : key==='arrivee' ? (red ? 11 : 6) : period ? Math.ceil(((index===54 ? 37 : 33)/unit-.30*f.w)/period) : 0;
+        const repeats=ribbon ? lengths : key==='arrivee' ? (red ? 11 : 6) : period ? Math.ceil(((index===54 ? 37 : 33)/unit-.30*f.w)/period) : 0;
         const extra=repeats*period,full=f.w+extra;
         const width=unit*full,height=unit*f.h;
         const l=column(centre-width/2),r=column(centre+width/2);
@@ -97,7 +98,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         // Keep the posts fixed clear of both shoulders. Extend only the
         // checked bunting and the straight wood below the two brackets.
         const {frame:f}=required(atlas.frames[name]);
-        const span=museum ? 38.15 : lavender ? 38.8 : 37.6,period=cliff ? 28 : museum ? 56 : lavender ? 62 : 150,repeats=ribbon ? 36 : cliff ? 52 : museum ? 16 : lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
+        const span=museum ? 38.15 : lavender ? 38.8 : 37.6,period=marsh ? 32 : cliff ? 28 : museum ? 56 : lavender ? 62 : 150,repeats=marsh ? 31 : ribbon ? 36 : cliff ? 52 : museum ? 16 : lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
         const beam=ribbon ? 68 : lavender ? 88 : 106,shaft=cliff ? 8 : 14,sections=ribbon ? 39 : cliff ? 54 : museum ? 20 : lavender ? 14 : 18,extension=sections*shaft;
         const l=column(-span/2),r=column(span/2);
         if(!l || !r || l.x>=r.x) { batch.indices.length=0; return; }
@@ -140,7 +141,9 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
             piece(0,mid,0,beam,0,0);
             for(let j=0;j<=repeats;j++) {
                 piece(mid,mid+period,0,ribbon ? 68 : lavender ? 88 : 82,j*period,0);
-                if(ribbon) piece(mid,mid+period,25,45,j*period,20);
+                if(marsh) {
+                    for(const shift of [24,48]) piece(mid,mid+period,25,49,j*period,shift);
+                } else if(ribbon) piece(mid,mid+period,25,45,j*period,20);
                 else if(cliff) piece(mid,mid+period,32,58,j*period,26);
             }
             piece(mid+period,f.w,0,beam,extra,0);
