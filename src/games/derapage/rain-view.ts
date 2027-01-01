@@ -7,6 +7,15 @@ import { FOCAL, HEIGHT, projectPoint, type Camera } from './view3d';
 
 // StreetPass shares the rock uniforms for the perspective footprint.
 // Reversed limits distinguish these materials from a continuous rock bank.
+// Painted bays for the exposed end walls on either side of the line.
+// Atlas rectangle in lieu1, then inset on the gable in source pixels.
+export const windowBays:Record<string,[number,number,number,number,number,number]>={
+    librairie:[786,61,83,187,23,69],
+    gateaux:[418,57,84,184,22,72],
+    magasin:[303,60,78,188,23,68],
+    ondine:[552,58,80,183,22,73],
+};
+
 export const finishes={paving:2,marquee:3};
 
 // The skyline keeps its original crop. The strip below the bridge overlaps

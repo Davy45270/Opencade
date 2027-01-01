@@ -1,14 +1,15 @@
+import { alpineSky, paintStream, plantBanks } from './alpine-view';
 import { riverSky } from './rain-view';
 import { canyonMark } from './canyon';
 import { retireTexture } from './retire-texture';
 import { keepMoorings, paintCoast } from './coast';
-import { tourFragment, riverView } from './tour-ground';
+import { alpineView, tourFragment, riverView } from './tour-ground';
 import { PANORAMA_OVERLAP, URBAN_MARGIN, castShadows, type Tour } from './places';
 import { yieldToInput, meadowKey, type Palette } from './meadow-atlas';
 import type Phaser from 'phaser';
 import { circuits } from '../../engines/derapage/circuits';
 import { required } from '../../engines/derapage/access';
-import { offRoad, kartFootprint, type Track, type Vec } from '../../engines/derapage/track';
+import { nearest, offRoad, kartFootprint, type Track, type Vec } from '../../engines/derapage/track';
 import { CITY_KERB } from './landscape';
 import { groundOf } from './horizon-sprites';
 import { groundRelief, inTunnel, RELIEF_STRENGTH, TUNNEL_ROAD } from './surface';
@@ -208,8 +209,12 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
             mark[index+3]=tour && tour.sand!=='gorges' && mark[index+2]===255 ? 0 : Math.round(128+115*Math.tanh(patch*1.5));
         } else mark[index+3]=255;
     }
+    if(tour?.sand==='alpine') {
+        paintStream(mark,markSize,x0,y0,extent/markSize);
+        plantBanks(t,tour,mark,markSize,x0,y0,extent/markSize);
+    }
     if(tour?.coast) paintCoast(t,tour,mark,markSize,x0,y0,extent,owner,best,size);
-    else if(tour) {
+    else if(tour && tour.sand!=='alpine') {
         // Preserve the actual obstacle positions on small planted banks.
         for(const tree of t.trees) {
             const x=(tree.x-x0)*markSize/extent-.5,y=(tree.y-y0)*markSize/extent-.5;
@@ -293,7 +298,10 @@ export function meadowMaterials(frame: (name: string) => AtlasCut,tour:boolean|T
     };
     const base={uAsphalt:rect('bitume'),uGrass:rect('herbe'),uStripe:rect('vibreur'),uChecks:rect('ligne'),uBoost:rect('acceleration')};
     if(!tour) return base;
-    if(typeof tour!=='boolean' && tour.sand==='rain') return {...base,uWood:rect('galets'),uWater:rect('eau'),uStone:rect('grille'),uChalk:rect('ligne')};
+    if(typeof tour!=='boolean' && (tour.sand==='alpine' || tour.sand==='rain')) {
+        const water=rect('eau');
+        return {...base,uWood:rect('galets'),uWater:water,uStone:rect('grille'),uChalk:rect('ligne')};
+    }
     if(typeof tour!=='boolean' && tour.sand==='gorges') return {...base,uWood:rect('bois'),uChalk:rect('craie'),
         uStone:rect('rouge'),uSquare:rect('gravier'),uMeadow:rect('braise')};
     if(typeof tour!=='boolean' && tour.sand==='canyon') return {...base,uWood:rect('bois'),uChalk:rect('craie'),uStone:rect('tablier')};
@@ -664,7 +672,7 @@ export class Ground3d {
             const {lava,jumps,gap}=t.circuit;
             return 'derapage-hazards-'+[lava?.length ?? 0,jumps.length,gap?.length ?? 0,t.boosts.length].join('-');
         }
-        const prefix=tour.sand==='rain' ? 'derapage-rain-' : tour.sand==='gorges' ? 'derapage-gorges-' : tour.sand==='canyon' ? 'derapage-canyon-' : tour.sand==='fair' ? 'derapage-fair-' : tour.sand==='beach' ? 'derapage-arches-' : tour.sand ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
+        const prefix=tour.sand==='alpine' ? 'derapage-alpine-' : tour.sand==='rain' ? 'derapage-rain-' : tour.sand==='gorges' ? 'derapage-gorges-' : tour.sand==='canyon' ? 'derapage-canyon-' : tour.sand==='fair' ? 'derapage-fair-' : tour.sand==='beach' ? 'derapage-arches-' : tour.sand ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
         return prefix+String(t.boosts.length);
     }
     private track?: Track;
@@ -763,7 +771,7 @@ export class Ground3d {
         }
         return true;
     }
-    draw(t: Track, camera: Vec & { angle: number }, view: { left: number; width: number; horizon: number; heightFocal: number; focal: number; behind: number; zoom: number; skyFade: number; kartHalf?:number }, sky: { top: number; high: number; haze: number }): void {
+    draw(t: Track, camera: Vec & { angle: number }, view: { left: number; width: number; horizon: number; heightFocal: number; focal: number; behind: number; zoom: number; skyFade: number; kartHalf?:number;frame?:number }, sky: { top: number; high: number; haze: number }): void {
         const field = required(this.field), style = groundTheme(t);
         if (!this.shader) {
             this.shader = this.scene.add.shader({
@@ -787,7 +795,12 @@ export class Ground3d {
         const top=this.tour ? view.horizon+PANORAMA_OVERLAP-1 : this.theme==='meadow' ? view.horizon-1 : 0;
         if(this.tour) {
             const bridge=this.uniforms.uBridge;
-            if(this.tour.sand==='rain') {
+            if(this.tour.sand==='alpine') {
+                const {lip}=alpineSky(t,nearest(t,camera).along,view.width,view.zoom);
+                Object.assign(this.uniforms,alpineView(t,camera,view,field.period));
+                this.uniforms.uRiver=[0,lip-45,lip-2,0];
+            }
+            else if(this.tour.sand==='rain') {
                 const {start,end}=riverSky(view.width,view.zoom);
                 this.uniforms.uRiver=[view.width*view.zoom/760,camera.angle*2/Math.PI,start,end];
             } else if(Array.isArray(bridge)) this.uniforms.uRiver=riverView(bridge,camera);

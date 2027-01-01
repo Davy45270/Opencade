@@ -1,4 +1,4 @@
-import type { Vec } from '../../engines/derapage/track';
+import type { Track, Vec } from '../../engines/derapage/track';
 
 // Continue the stripe under the fence across the largest half-width step.
 export const SNOW_KERB_OVERLAP=.75;
@@ -20,7 +20,8 @@ export function riverView([x=0,y=0,dx=0,dy=0]:number[],camera:Vec):number[] {
 
 // Only the six-place renderer uses this field layout. The panorama covers
 // the sky and all depths beyond 99 units, including the old haze transition.
-export function tourFragment(pads:string[],padFunction:string,projection:string,range:number,relief:number,coast=false,frost=false,canals=false,zones:{kind:string}[]=[],park:boolean|'park'|'beach'|'fair'|'canyon'|'gorges'|'rain'=false):string {
+export function tourFragment(pads:string[],padFunction:string,projection:string,range:number,relief:number,coast=false,frost=false,canals=false,zones:{kind:string}[]=[],park:boolean|'park'|'beach'|'fair'|'canyon'|'gorges'|'rain'|'alpine'=false):string {
+    const alpine=park==='alpine';
     const wet=park==='rain';
     const red=park==='gorges';
     const canyon=park==='canyon';
@@ -87,7 +88,35 @@ ${launch}    }
         w.x>20. ? uPad2 : w.x < -20. ? uPad0 : uPad1;
     color=padColor(color,w,pad);` : disk ? 'if(disk.a>0.) color=mix(color,disk.rgb,disk.a);' :
         (canyon || red ? pairs : pads).map(name=>'color = padColor(color,w,'+name+');').join('\n    ');
-    const verge=wet ? `    if(d<2.1) return atlas(uStone,w/1.3);
+    const verge=alpine ? `    // Mix differently oriented patches of the two painted meadows.
+    vec2 patch=mat2(.81,.63,-.63,.81)*w;
+    vec3 turf=atlas(uGrass,w/2.+.16*sand.rg);
+    vec3 flowers=atlas(uStone,patch/1.5+.18*turf.gb);
+    vec3 grass=mix(turf,flowers,.12+.68*mark.a);
+    float bank=mark.g*10.-5.+1.7*(flowers.g-.55)+.9*(sand.g-.4);
+    if(bank< -1.6) return grass;
+    vec3 bed=mix(grass,sand,smoothstep(-1.6,-.15,bank));
+    if(bank< -.55) return bed;
+    vec2 channel=mark.ra-128./255.;
+    float across=(length(channel)*255.-79.)/47.;
+    float along=atan(channel.y,channel.x)/PI2;
+    // Keep the rocks in the source pinned. Crossfade two short drifts
+    // of the painted white water so the reset is never visible.
+    vec2 uv=vec2(.5+.32*across,along);
+    vec3 pool=atlas(uWater,uv);
+    vec3 current=mix(atlas(uWater,uv-vec2(0.,uDrift.x)),
+                     atlas(uWater,uv-vec2(0.,uDrift.y)),uDrift.z);
+    // The full painting controls the distribution of foam and stone.
+    // Two differently oriented crops supply the fine brushwork.
+    vec3 guide=mix(pool,current,.85*smoothstep(.04,.31,pool.g-pool.r));
+    vec2 grain=patch*.85+vec2(.17*grass.g,.12*sand.b);
+    vec3 riffles=atlas(uWater,vec2(.31+.36*fract(grain.x*2.6),grain.y));
+    vec3 eddies=atlas(uWater,vec2(.29+.45*fract(w.x*1.77+.3*flowers.r),w.y*.91));
+    vec3 wet=mix(riffles,eddies,smoothstep(.3,.7,sand.g));
+    vec3 water=mix(sand,wet,smoothstep(-.05,.17,guide.g-guide.r));
+    // Resolve the strokes into the local paint colour at grazing angles.
+    water=mix(guide,water,.37-.26*smoothstep(.012,.065,aa));
+    return mix(bed,water,smoothstep(-.55,.65,bank));` : wet ? `    if(d<2.1) return atlas(uStone,w/1.3);
     vec3 tiles=atlas(uGrass,w/9.);
     // The painted ripples run across the view. Carry the lights with the
     // heading, and the short waves with distance along the viewing ray.
@@ -151,7 +180,7 @@ ${launch}    }
         ground=mix(ground,paving,square);
     }
     return mix(ground,river,channel);`;
-    const marks=wet || red || canyon || coast || hazards ? 'texture2D(uMark,uv)' : 'mix(texture2D(uMark,uv),vec4(0.,.5,0.,1.),smoothstep(20.,38.,d))';
+    const marks=alpine || wet || red || canyon || coast || hazards ? 'texture2D(uMark,uv)' : 'mix(texture2D(uMark,uv),vec4(0.,.5,0.,1.),smoothstep(20.,38.,d))';
     const bank=park ? 'sand' : coast ? 'phase.x,phase.y' : 'special,bridge';
     const mixAmount=coast ? 'special*(.88-.53*smoothstep(.085,1.,aa))' : '.51*special*(1.-smoothstep(.12,1.,aa))';
     // Extend the paving to the urban rail while keeping lane markings
@@ -166,7 +195,7 @@ ${launch}    }
 ` : `        line=max(line,(1.-special)*dash*cover(.16,abs(lateral-3.43),aa));
         asphalt=mix(asphalt,vec3(1.,.945,.84),line*(1.-smoothstep(.28,1.,aa)));
 `;
-    return `
+    const header=`
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -184,10 +213,18 @@ float cover(float edge,float d,float aa) { return clamp((edge-d)/aa+.5,0.,1.); }
 vec3 atlas(vec4 rect,vec2 p) {
     return texture2D(uRoad,rect.xy+fract(p)*rect.zw).rgb;
 }
-vec3 mirrored(vec4 rect,vec2 p) {
+${alpine ? '' : `vec3 mirrored(vec4 rect,vec2 p) {
     return texture2D(uRoad,rect.xy+abs(2.*fract(.5*p)-1.)*rect.zw).rgb;
 }
-${pads.map(name=>'uniform vec4 '+name+';').join('\n')}
+`}${pads.map(name=>'uniform vec4 '+name+';').join('\n')}`;
+    if(alpine) return header+`
+uniform vec3 uDrift;
+vec3 verge(vec2 w,vec4 mark,float aa) {
+    vec3 sand=atlas(uWood,w/1.5+.23*atlas(uGrass,w/2.).rg);
+${verge}
+}
+`+alpineMain;
+    return header+`
 ${pads.length && !hazards ? padFunction : ''}
 vec3 verge(vec2 w,vec4 mark,float d,float aa,float depth,${park ? 'vec3 sand' : coast ? 'float phaseX,float phaseY' : 'float special,float bridge'}) {
 ${verge}
@@ -253,3 +290,83 @@ ${canyon ? '    color*=mix(vec3(1.),vec3(.62,.75,1.08),mark.a);\n' : ''}    ${bo
     gl_FragColor=vec4(color*opacity,opacity);` : 'gl_FragColor=vec4(color,1.);'}
 }`;
 }
+// All pixels share the camera rotation, pixel scale factors, and
+// the pad fade (which depends on the camera, never on the fragment).
+export function alpineView(t:Track,camera:Vec & {angle:number},view:{
+    focal:number;heightFocal:number;zoom:number;frame?:number;
+},period:number) {
+    const c=Math.cos(camera.angle),s=Math.sin(camera.angle);
+    const fade=t.boosts.map(pad=>{
+        const x=pad.x-camera.x,y=pad.y-camera.y;
+        return smooth(0,.4,(Math.hypot(x,y)-1.2)/pad.radius-1)*smooth(1,3,-x*c-y*s);
+    });
+    const phase=((view.frame ?? 0)%360)/360;
+    return {
+        uRotation:[c,s,-s,c],
+        uPixel:[1/(view.focal*view.zoom),1/(view.heightFocal*view.zoom),8/period,6.172/period],
+        uFadeA:fade.slice(0,4),uFadeB:fade.slice(4),
+        uDrift:[.16*(phase-.5),.16*((phase+.5)%1-.5),Math.abs(2*phase-1)],
+    };
+}
+
+// The stream, meadows, road and pads share a single opaque atlas. Select
+// the pad and its frame-wide fade together, then sample only inside it.
+const alpineMain=`
+uniform vec4 uFadeA, uRotation, uPixel;
+uniform vec3 uFadeB;
+void main() {
+    vec2 screen=vec2(outTexCoord.x,1.-outTexCoord.y)*vec2(uView.y,640.-uTop)+vec2(uView.x,uTop);
+    float y=screen.y;
+    float depth=uView.w/(y-uView.z);
+    vec2 w=uCamera.xy+mat2(uRotation)*vec2(depth-uLens.y,(screen.x-180.)*depth/uLens.x);
+    float aa=depth*max(uPixel.x,depth*uPixel.y);
+    vec2 uv=(w-uBox.xy)*uBox.z;
+    vec4 field=texture2D(uField,uv),mark=texture2D(uMark,uv);
+    float d=8.*field.g-5.5;
+    float road=cover(0.,d,aa*1.5),kerb=cover(1.4,d,aa);
+    vec3 color=vec3(0.);
+    if(kerb<1. && road<1.) color=verge(w,mark,aa);
+    vec2 phase=field.ba*2.-1.;
+    if(kerb>0. && road<1.) {
+        vec3 stripe=atlas(uStripe,vec2(clamp(d/1.4,0.,.9999),2.*atan(phase.y,phase.x)/PI2));
+        stripe=mix(mix(stripe,vec3(1.),uLift.z),uStripeMean,smoothstep(.3,1.,aa*uPixel.z));
+        color=mix(color,stripe,kerb);
+    }
+    // Sample each paint once, including at the four rows of checks.
+    vec2 axis=normalize(uFinish.zw),offset=w-uFinish.xy;
+    float along=dot(offset,axis),across=dot(offset,vec2(-axis.y,axis.x));
+    float edge=max(abs(across)-1.,max(-along,along-length(uFinish.zw)));
+    bool finish=edge<aa*.5;
+    vec3 black=vec3(0.),white=vec3(0.);
+    if(road>0. || finish) {
+        float dash=cover(-.187381,-phase.x,aa*uPixel.w);
+        float line=max(cover(.12,abs(d+.82),aa),dash*cover(.1,abs(d+uKerbStyle.z-3.43),aa));
+        if(line>0. || finish) white=atlas(uChalk,w/1.63);
+        vec3 asphalt=uRoadMean;
+        bool grain=aa<.45 && d<aa*.75-.2;
+        if(finish || grain) black=atlas(uAsphalt,w/2.);
+        if(grain) asphalt=mix(black+uLift.x,uRoadMean,smoothstep(.035,.45,aa));
+        color=mix(color,mix(asphalt,white,line),road);
+    }
+    color=mix(color,vec3(.11,.055,.21),mark.r*.31*(1.-smoothstep(0.,.04,mark.g)));
+    vec4 pad;
+    float fade;
+    if(w.x< -75.) {pad=uPad6;fade=uFadeB.z;}
+    else if(w.y>30.) {
+        if(w.x>0.) {pad=uPad4;fade=uFadeB.x;}
+        else {pad=uPad5;fade=uFadeB.y;}
+    } else if(w.y>0.) {pad=uPad3;fade=uFadeA.w;}
+    else if(w.x<0.) {pad=uPad0;fade=uFadeA.x;}
+    else if(w.x<35.) {pad=uPad1;fade=uFadeA.y;}
+    else {pad=uPad2;fade=uFadeA.z;}
+    vec2 local=mat2(-pad.w,-pad.z,pad.z,-pad.w)*(w-pad.xy);
+    if(dot(local,local)<1. && fade<1.) color=mix(atlas(uBoost,.5+local*.5),color,fade);
+    if(finish) {
+        vec2 tile=vec2(along,across+1.);
+        vec2 bands=clamp((1.-4.*abs(fract(tile+.25)-.5))/aa,-1.,1.);
+        vec3 checks=mix(black*black,white,smoothstep(-.5,.5,-bands.x*bands.y));
+        color=mix(color,checks,cover(0.,edge,aa)*min(1.,2./aa));
+    }
+    float opacity=max(max(mark.b,smoothstep(.23,.48,mark.g)),max(1.-smoothstep(.6,.6625,field.r),smoothstep(uRiver.y,uRiver.z,y)));
+    gl_FragColor=vec4(color*opacity,opacity);
+}`;

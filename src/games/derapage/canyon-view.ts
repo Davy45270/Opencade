@@ -20,7 +20,7 @@ function axis(track:Track,index:number) {
 // Project each occupied rectangle on the same transverse plane. The two
 // posts and the hanging rope share a fade, even on an oblique approach.
 export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
-    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false) {
+    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false) {
     const point=axis(track,index);
     const a=point(0),b=point(1);
     const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
@@ -33,7 +33,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         // Extend the middle festoon in complete repeats. Do not scale
         // the timbers or move the ends of the painted feet independently.
         const unit=vertical ? size/f.h : size/f.w;
-        const period=wet ? 0 : key==='portail' ? 48 : key==='arrivee' ? 72 : 0;
+        const period=wet || alpine ? 0 : key==='portail' ? 48 : key==='arrivee' ? 72 : 0;
         const repeats=key==='arrivee' ? (red ? 11 : 6) : period ? Math.ceil(((index===54 ? 37 : 33)/unit-.30*f.w)/period) : 0;
         const extra=repeats*period,full=f.w+extra;
         const width=unit*full,height=unit*f.h;
@@ -69,7 +69,42 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
     const portrait=right-left<640;
     // The full festoon has almost three times the resolution of the
     // separate lintel. Its transparent centre is removed by the atlas cuts.
-    if(wet) panel(name,0,0,name==='arrivee' ? 35.6 : 39,false);
+    if(alpine && name==='arrivee') {
+        // Keep the posts fixed clear of both shoulders. Extend only the
+        // checked bunting and the straight wood below the two brackets.
+        const {frame:f}=required(atlas.frames[name]);
+        const span=37.6,period=150,repeats=5,extra=repeats*period,full=f.w+extra,unit=span/full;
+        const beam=106,shaft=14,sections=18,extension=sections*shaft;
+        const l=column(-span/2),r=column(span/2);
+        if(!l || !r || l.x>=r.x) { batch.indices.length=0; return; }
+        const high=(f.h+extension)*unit;
+        const top=Math.min(l.y-high*l.scale,r.y-high*r.scale);
+        const stretch=pixels*Math.max(unit*Math.max(l.scale,r.scale)*f.h/(f.h-1),
+            (r.x-l.x)/full*Math.max(l.depth/r.depth,r.depth/l.depth)*f.w/(f.w-1));
+        fade=Math.min(fade,(2-stretch)*6,(top-reserve)/15,(l.x-left)/8,(right-r.x)/8);
+        function piece(x:number,X:number,y:number,Y:number,dx:number,dy:number) {
+            const i=batch.vertices.length/4;
+            for(const u of [x,X]) {
+                const p=required(column((u+dx-full/2)*unit) ?? undefined);
+                for(const v of [y,Y]) batch.vertices.push(p.x,p.y-(high-(v+dy)*unit)*p.scale,
+                    (f.x+.5+u*(f.w-1)/f.w)/w,(f.y+.5+v*(f.h-1)/f.h)/h);
+                (batch.edgeDepths ??= []).push(p.depth);
+            }
+            batch.indices.push(i,i+1,i+2,0,i+1,i+2,i+3,0);
+        }
+        if(fade>0) {
+            const mid=(f.w-period)/2;
+            piece(0,mid,0,beam,0,0);
+            for(let j=0;j<=repeats;j++) piece(mid,mid+period,0,82,j*period,0);
+            piece(mid+period,f.w,0,beam,extra,0);
+            for(const x of [0,f.w-76]) {
+                const dx=x ? extra : 0;
+                for(let j=0;j<sections;j++) piece(x,x+76,beam,beam+shaft,dx,j*shaft);
+                piece(x,x+76,beam,f.h,dx,extension);
+            }
+        }
+    } else if(alpine) panel(name,0,0,name==='branches' ? (right-left<640 ? 38 : 36) : 42,false);
+    else if(wet) panel(name,0,0,name==='arrivee' ? 35.6 : 39,false);
     else if(name==='portail') panel(name,0,0,portrait ? 29 : 18,false);
     else if(name==='arrivee') panel(name,0,0,red ? 13 : portrait ? 20 : 18,false);
     else {

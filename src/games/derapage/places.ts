@@ -1,3 +1,4 @@
+import { alpine } from './alpine';
 import { rain } from './rain';
 import { gorges } from './gorges';
 import { canyon } from './canyon';
@@ -33,6 +34,7 @@ export interface Place {
     left:Site[];
     right:Site[];
     crowd:string[];
+    animated?:string;
     crowdWidth?:number;
     petals:number;
     planter?:string;
@@ -44,7 +46,7 @@ export interface Place {
 export type Lot=[setback:number,shift:number,height:number,yaw:number];
 export interface Tour {
     folder:string;
-    sand?:'park'|'beach'|'fair'|'canyon'|'gorges'|'rain';
+    sand?:'park'|'beach'|'fair'|'canyon'|'gorges'|'rain'|'alpine';
     gables?:Record<string,[string,number,number]>;
     decor?:string;
     plans?:Record<string,[number,number,number,number]>;
@@ -139,7 +141,7 @@ function meadow():Tour {
 }
 
 // By circuit name: a tour follows its circuit through the catalogue.
-const factories={'La Terrasse des quais':rain,'Le Petit guidon':gorges,'La Combe des échos':canyon,'L’Anneau des vents':fair,'La Cour des arches':arches,'Bambou Express':park,'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
+const factories={'Les Sept lacets':alpine,'La Terrasse des quais':rain,'Le Petit guidon':gorges,'La Combe des échos':canyon,'L’Anneau des vents':fair,'La Cour des arches':arches,'Bambou Express':park,'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
 export const tours:Partial<Record<number,Tour>>={};
 for(const [name,create] of Object.entries(factories)) {
     const level=circuits.findIndex(c=>c.name===name);
@@ -167,7 +169,7 @@ export function placePair(tour:Tour,index:number,direction=1):Place[] {
 }
 export function frames(place:Place):string[] {
     return [...new Set(['bord1','bord2','bord3',...place.crossings.map(c=>c[1]),...(place.planter ? [place.planter] : []),...(place.obstacle ? [place.obstacle] : []),
-        ...place.left.concat(place.right).flatMap(([,name])=>place.crowd.includes(name) ? [name+'1',name+'2'] : [name])])];
+        ...place.left.concat(place.right).flatMap(([,name])=>place.crowd.includes(name) || name===place.animated ? [name+'1',name+'2'] : [name])])];
 }
 
 // Same transverse warp for the mesh and the foundations in the ground field.
@@ -195,7 +197,7 @@ type Foot={x:number;y:number;lateral:number;width:number;along:number};
 const layouts=new WeakMap<Track,Map<Site,Foot>>();
 // These groups fit entirely below the bottom row at the near plane.
 export function lowPainting(tour:Tour,[,name,,size]:Site):boolean {
-    if(tour.sand==='rain' || tour.sand==='canyon' || tour.sand==='gorges') return size<1.3;
+    if(tour.sand==='alpine' || tour.sand==='rain' || tour.sand==='canyon' || tour.sand==='gorges') return size<1.3;
     if(tour.sand==='fair') return size<1;
     if(tour.sand) return size<1.8;
     if(name==='poteau' || name==='lampe') return false;
@@ -285,6 +287,8 @@ export function castShadows(t:Track,tour:Tour,masks:Record<string,string>,field:
                 if(z<0 || z>=1 || u<0 || u>=1) continue;
                 const opacity=parseInt(required(mask[(15-Math.floor(z*16))*16+Math.floor(u*16)]),16);
                 const k=4*(j*n+i);
+                // In the alpine riverbed red and alpha encode flow, not shade.
+                if(tour.sand==='alpine' && mark[k+1]) continue;
                 mark[k]=Math.max(required(mark[k]),opacity*17);
             }
         }

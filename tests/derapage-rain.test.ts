@@ -151,3 +151,14 @@ test('course 21 overlaps the moving river with the painted bank on both lenses',
         expect(end).toBeLessThanOrEqual(bottom-1);
     }
 });
+
+test('course 21 dresses the exposed gables on the approach to the line',()=>{
+    const width=844*640/390;
+    tourCamera(width,city.camera);
+    const p=required(track.points[91]),q=required(track.points[92]);
+    const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x)};
+    const scene=tourBatches(track,city,sheets,camera,required(track.distances[91]),width,0,false,3*390/640);
+    const windows=scene.filter(b=>b.plane?.wall && b.page==='lieu1' && b.vertices.length>=32)
+        .map(b=>[b.plane?.site[1],Math.floor(required(b.vertices.at(-13))*required(sheets.get(b.page)).meta.size.h)]);
+    expect(windows).toEqual([['gateaux',57],['librairie',61],['magasin',60]]);
+});

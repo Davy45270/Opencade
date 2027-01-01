@@ -35,6 +35,7 @@ type Anchors = Record<string,Record<string,Anchor>>;
 interface FrameRect { x:number; y:number; w:number; h:number }
 /** Share of its painted size at which a page of scenery stays in memory. */
 export function residentScale(tour:Tour,page:string):number {
+    if(tour.sand==='alpine') return page==='lieu1' ? 1 : .755;
     if(tour.sand==='rain') return page==='lieu1' || page==='lieu5' ? 1 : page==='lieu2' ? .92 : .675;
     const atlas=tour.facadeAtlas;
     if(tour.sand==='gorges' && page==='lieu5') return .74;
@@ -143,11 +144,11 @@ export class MeadowAtlas {
         else if(name==='obstacles') names=resident ? [resident.obstacle,resident.bonus] : tour?.painted ?? ['borne','futs','casiers'];
         else if(place) {
             names=frames(place);
-            if(tour?.sand==='canyon' || tour?.sand==='gorges') names.push('boutG','boutD','socle'+String(tour.places.indexOf(place)));
+            if(tour?.sand==='alpine' || tour?.sand==='canyon' || tour?.sand==='gorges') names.push('boutG','boutD','socle'+String(tour.places.indexOf(place)));
             if(tour?.passage?.posts) for(const [,name] of place.crossings) if(name!=='porte' && name!=='portes' && name!=='portail' && name!=='arrivee') names.push('pilier'+name,name+'Haut');
             for(const name of frames(place)) if(tour?.gables?.[name]) names.push(tour.gables[name][0]);
         }
-        else if(tour?.sand==='rain' && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel galets grille eau ouvert'.split(' ');
+        else if((tour?.sand==='alpine' || tour?.sand==='rain') && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel galets grille eau ouvert'.split(' ');
         else if(tour?.sand && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel craie bois ouvert'.split(' ');
         else if(tour?.hazards && name==='piste') names='bitume herbe vibreur ligne acceleration panorama ciel craie lave tremplin faille detour ouvert'.split(' ');
         else if(tour?.frost && name==='piste') names=['bitume','herbe','vibreur','ligne','acceleration','panorama','ciel','traces','givre','craie'];
@@ -161,6 +162,7 @@ export class MeadowAtlas {
         else names=(shared[name] ?? poses+(name.endsWith('-rival') ? turned : '')).split(' ');
         if(name==='piste' && tour?.sand==='canyon') names.push('tablier');
         if(name==='piste' && tour?.sand==='gorges') names.push('rouge','gravier','braise');
+        if(name==='piste' && (tour?.sand==='gorges' || tour?.sand==='alpine')) names=names.filter(key=>key!=='ciel');
         if(name==='piste' && tour?.flags) names.push(...tour.flags);
         if(name==='piste' && tour?.sand==='beach') names.push('jardin','cieljardin','large','ciellarge');
         const [data,blob]=await Promise.all([

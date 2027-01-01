@@ -1,4 +1,4 @@
-import { finishes, pool } from './rain-view';
+import { finishes, pool, windowBays } from './rain-view';
 import { required } from '../../engines/derapage/access';
 import type { Track, Vec } from '../../engines/derapage/track';
 import type { Atlas } from './meadow-atlas';
@@ -81,10 +81,10 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
                 if((wet && house.site[1]==='eventail') || tour.panels || tour.landmarks?.includes(house.site[1])) continue;
                 l=project(house.corner);
                 r=project(house.end);
-                if(wet) {
+                if(wet || tour.sand==='alpine') {
                     // On the way out the other end of the block faces us.
                     // Translate both ends of the return along the frontage.
-                    if((l.x*r.z>r.x*l.z)===house.reverse) {
+                    if((l.x*r.z>r.x*l.z)===(wet ? house.reverse : !rear)) {
                         const dx=house.b.x+house.a.x-2*house.corner.x;
                         const dy=house.b.y+house.a.y-2*house.corner.y;
                         l=project({x:house.corner.x+dx,y:house.corner.y+dy});
@@ -145,7 +145,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
             const z=l.z+(r.z-l.z)*u;
             return {x:180+(l.x+(r.x-l.x)*u)/z,z};
         }
-        const bands=wet || wall || (!tour.panels && f.w<.7*f.h) ? undefined : contour(required(atlas.frames[name]));
+        const bands=wet || tour.sand==='alpine' || wall || (!tour.panels && f.w<.7*f.h) ? undefined : contour(required(atlas.frames[name]));
         function quad(a:number,b:number,top=0,bottom=1) {
             if(a>b) [a,b]=[b,a];
             if(!bands) {
@@ -242,6 +242,26 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
                     }
                     prevEnd=hi;
                 }
+            }
+        }
+        const bay=wall && wet && windowBays[name];
+        if(bay) {
+            const [x,y,wide,tall,inset,top]=bay;
+            const start=Math.max(first,inset/f.w),end=Math.min(lastU,(inset+wide)/f.w);
+            if(start<end) {
+                // Place the painted window frame slightly proud of the wall.
+                // Keep the entire roof and both corner stones underneath it.
+                const i=batch.vertices.length/4;
+                for(const u of [start,end]) {
+                    const p=point(u);
+                    const tx=(x+.5+(u*f.w-inset)*(wide-1)/wide)/w;
+                    for(const v of [0,1]) {
+                        batch.vertices.push(p.x,HORIZON+(high+(low-high)*(top+tall*v)/f.h)/p.z,
+                            tx,(y+.5+v*(tall-1))/h);
+                    }
+                    plane.z.push(p.z*.999);
+                }
+                batch.indices.push(i,i+1,i+2,0,i+1,i+2,i+3,0);
             }
         }
         if(batch.indices.length) batches.push(batch);

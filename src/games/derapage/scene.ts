@@ -108,7 +108,7 @@ declare global {
         __DERAPAGE_TEST__?: DerapageHook;
     }
 }
-const paintedFoliage=new Set(['topiaire','bouleau','bambous','pin','peuplier','cypres','saule','epicea','meleze']);
+const paintedFoliage=new Set(['soucheAlpine','topiaire','bouleau','bambous','pin','peuplier','cypres','saule','epicea','meleze']);
 
 export class DerapageScene extends Phaser.Scene {
     private view3d = false;
@@ -491,7 +491,7 @@ export class DerapageScene extends Phaser.Scene {
         return colors;
     }
     /** The 3D ground by the shader once its materials are loaded; false keeps the Graphics ground (fallback). */
-    private drawGround(t: Engine['track'], camera: { x: number; y: number; angle: number }, left: number, width: number,kartHalf:number): boolean {
+    private drawGround(t: Engine['track'], camera: { x: number; y: number; angle: number }, left: number, width: number,kartHalf:number,frame:number): boolean {
         const ground = this.ground3d;
         if (!ground) return false;
         if(this.painted && this.meadow) {
@@ -500,7 +500,7 @@ export class DerapageScene extends Phaser.Scene {
             // Keep room for a later retry of the largest optional sheet.
             const bytes=atlas.memory()+(atlas.tour || atlas.variety==='ready' ? 0 : 1947*650*4);
             if(!ground.ready(t,atlas.palette,atlas.tour,atlas.sheets.get('piste')?.shadows,bytes)) return false;
-            ground.draw(t,camera,{left,width,horizon:HORIZON,heightFocal:(640*.78-HORIZON)*BEHIND,focal:FOCAL,behind:BEHIND,zoom:this.zoom,skyFade:0,kartHalf},
+            ground.draw(t,camera,{left,width,horizon:HORIZON,heightFocal:(640*.78-HORIZON)*BEHIND,focal:FOCAL,behind:BEHIND,zoom:this.zoom,skyFade:0,kartHalf,frame},
                 {top:grass,high:grass,haze:grass});
             return true;
         }
@@ -1348,7 +1348,7 @@ export class DerapageScene extends Phaser.Scene {
             }
             if(tour?.sand==='canyon') canyonAir(layer(.12),left,width,this.zoom);
             const kartHalf=meadow && tour ? meadow.kartHalf(playerScale(this.canvasWidth,this.canvasHeight,this.dpr,meadow.driverHeight)) : 2;
-            this.groundDrawn = this.drawGround(t, camera, left, width,kartHalf);
+            this.groundDrawn = this.drawGround(t, camera, left, width,kartHalf,reduced ? 0 : e.frames);
             if(meadow && tour) {
                 meadow.paintTour(t,camera,edge.along,width,kartHalf,50*this.dpr/this.zoom);
                 this.horizonView={key:tour.folder,x:left,top:0,width,height:HORIZON};
@@ -1447,8 +1447,8 @@ export class DerapageScene extends Phaser.Scene {
                 const height = treeHeight(tree) * a.scale;
                 this.drawnTree(treePanel(essence, height*this.zoom), a.x, a.y, treeShown(height,this.zoom), 0, depth, false);
                 return true;
-            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette,Boolean(tour),Boolean(tour?.hazards),tour?.sand==='park',tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon' || tour?.sand==='gorges',
-            tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon');
+            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette,Boolean(tour),Boolean(tour?.hazards),tour?.sand==='park',tour?.sand==='alpine' || tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon' || tour?.sand==='gorges',
+            tour?.sand==='alpine' || tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon');
             if(meadow && this.groundDrawn) for(const pad of t.boosts) {
                 const q=projectPoint(pad,camera);
                 if(q && pad===t.boosts[0]) this.rampCenter={x:q.x,y:q.y};

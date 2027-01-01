@@ -65,10 +65,10 @@ function crossingFeet(track:typeof t,place:typeof tour.places[number],index:numb
     const s=station(track,index);
     const origin=at(track,s),a=at(track,s-.5),b=at(track,s+.5);
     const tangent=Math.atan2(b.y-a.y,b.x-a.x);
-    const angle=index===0 && (course.courtyards || course.sand==='rain' || course.sand==='canyon' || course.sand==='gorges') ?
+    const angle=index===0 && (course.courtyards || course.sand==='alpine' || course.sand==='rain' || course.sand==='canyon' || course.sand==='gorges') ?
         Math.atan2(track.finishLine.b.x-origin.x,track.finishLine.a.y-origin.y) :
         index===54 && course.sand==='canyon' ? tangent-.38 : index===45 && course.sand==='gorges' ? tangent+.33 : tangent;
-    const distance=course.sand==='rain' || course.sand==='canyon' || course.sand==='gorges' ? 71 : course.sand==='fair' ? 65 : course.sand==='beach' ? 76 : course.passage?.posts ? 18 : 26;
+    const distance=course.sand==='alpine' || course.sand==='rain' || course.sand==='canyon' || course.sand==='gorges' ? 71 : course.sand==='fair' ? 65 : course.sand==='beach' ? 76 : course.passage?.posts ? 18 : 26;
     const camera={x:origin.x-distance*Math.cos(angle),y:origin.y-distance*Math.sin(angle),angle};
     tourCamera(width,course.camera);
     const sheets=new Map(['piste',place.page].map(k=>[k,atlas(k,course.folder)]));
@@ -89,13 +89,13 @@ function crossingFeet(track:typeof t,place:typeof tour.places[number],index:numb
         }
     }
     // The trimmed post feet contain several adjacent alpha runs.
-    if(course.sand==='rain' || course.sand==='canyon' || course.sand==='gorges') expect(feet.length).toBeGreaterThanOrEqual(2);
+    if(course.sand==='alpine' || course.sand==='rain' || course.sand==='canyon' || course.sand==='gorges') expect(feet.length).toBeGreaterThanOrEqual(2);
     else expect(feet).toHaveLength(2);
     expect(sides.size).toBe(2);
     return feet.flat();
 }
 
-describe.each([0,2,3,14,17,21,23,24,26,28,29])('course at index %i',level=>{
+describe.each([0,2,3,14,17,21,23,24,26,27,28,29])('course at index %i',level=>{
     const t=new Engine(level,28).track,tour=required(tours[level]);
     const path='public/derapage/'+tour.folder+'/';
     const portraitHalf=220*293/440*13.6/(390*3*.395);
@@ -119,7 +119,7 @@ describe.each([0,2,3,14,17,21,23,24,26,28,29])('course at index %i',level=>{
         }
         // Inside this hairpin the neighbouring stretches meet before a
         // fence fits between them. Check the actual chalk line there.
-        if(level===24 && side===1 && s>=station(t,49) && s<station(t,54)) {
+        if((level===24 || level===27) && side===1 && s>=station(t,49) && s<station(t,54)) {
             const p=projectPoint(offset(t,s+.8,5.45),camera);
             expect(p?.y).toBeGreaterThanOrEqual(top);
             expect(p?.y).toBeLessThanOrEqual(499.2);
@@ -671,7 +671,16 @@ test('both slalom poles stay on their physical feet above scenery on every appro
     expect(capped).toBe(true);
 });
 
-test.each([28,26,14,24,29].flatMap(level=>[1,28,73,461,999].map(seed=>[level,seed] as const)))('ribbons match resolveRail at every joint on course %i seed %i',(level,seed)=>{
+// Only the outside cap at the mill road's 39/40 joint is ambiguous.
+// Segment 39 reconstructs the common endpoint 4.44e-16 lower than 40.
+// The drawing keeps the lower-index wall up to the outgoing normal.
+function bankOwner(level:number,track:Engine['track'],side:number,edge:ReturnType<typeof nearest>) {
+    if(level!==27 || side!==-1 || edge.index!==40) return edge.index;
+    const tip=required(track.points[40]);
+    return edge.x===tip.x && edge.y===tip.y ? 39 : edge.index;
+}
+
+test.each([28,26,14,24,27,29].flatMap(level=>[1,28,73,461,999].map(seed=>[level,seed] as const)))('ribbons match resolveRail at every joint on course %i seed %i',(level,seed)=>{
     const engine=new Engine(level,seed),track=engine.track;
     for(const half of [2.565,4.311]) {
         const tour=required(tours[level]),open=tour.border?.open ?? 'herbe';
@@ -686,7 +695,7 @@ test.each([28,26,14,24,29].flatMap(level=>[1,28,73,461,999].map(seed=>[level,see
                     if(!q) continue;
                     const wall=strip.name!==open;
                     const start=nearest(track,p);
-                    expect(start.distance-half-halfWidth(track,start.index)).toBeCloseTo(3,2);
+                    expect(start.distance-half-halfWidth(track,bankOwner(level,track,side,start))).toBeCloseTo(3,2);
                     const joint=(i===0 && (bank[(j+bank.length-1)%bank.length]?.name===open)===wall) ||
                         (i===strip.columns.length-2 && (bank[(j+1)%bank.length]?.name===open)===wall);
                     if(joint) joints++;
@@ -694,7 +703,8 @@ test.each([28,26,14,24,29].flatMap(level=>[1,28,73,461,999].map(seed=>[level,see
                     for(const f of fractions) {
                         const point={x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f};
                         const edge=nearest(track,point);
-                        segments.add(edge.index);
+                        const owner=bankOwner(level,track,side,edge);
+                        segments.add(owner);
                         // At every wall/open joint probe the visible contact to
                         // 0.01. Elsewhere straddle the full local width step.
                         const widths=[-1,0,1].map(d=>halfWidth(track,(edge.index+d+track.points.length)%track.points.length));
@@ -703,16 +713,23 @@ test.each([28,26,14,24,29].flatMap(level=>[1,28,73,461,999].map(seed=>[level,see
                             const ratio=1-(half-delta)/edge.distance;
                             const x=edge.x+(point.x-edge.x)*ratio,y=edge.y+(point.y-edge.y)*ratio;
                             const kart={...required(engine.karts[0]),x,y};
+                            let expected=wall;
+                            if(level===27 && side===-1 && owner===39) {
+                                const contact=nearest(track,kart);
+                                if(bankOwner(level,track,side,contact)!==contact.index)
+                                    expected=required(track.walls[contact.index]);
+                            }
                             resolveRail(kart,track);
-                            if((kart.x!==x || kart.y!==y)!==(delta>0 && wall))
+                            if((kart.x!==x || kart.y!==y)!==(delta>0 && expected))
                                 throw new Error(JSON.stringify({side,half,s:p.s,f,delta,segment:edge.index,wall}));
                         }
-                        expect(track.walls[edge.index]).toBe(wall);
+                        expect(track.walls[owner]).toBe(wall);
                     }
                 }
             }
             expect(joints).toBe(2*track.walls.filter((wall,i)=>wall!==track.walls[(i+1)%96]).length);
-            if(level===24 && side===1) expect(track.points.flatMap((_,i)=>segments.has(i) ? [] : [i])).toEqual([49,50,51,52,53]);
+            if(level===27 && side===1) expect(track.points.flatMap((_,i)=>segments.has(i) ? [] : [i])).toEqual(half>4 ? [49,50,51,52,53,83] : [49,50,51,52,53]);
+            else if(level===24 && side===1) expect(track.points.flatMap((_,i)=>segments.has(i) ? [] : [i])).toEqual([49,50,51,52,53]);
             else if(level===29 && side===1) expect(track.points.flatMap((_,i)=>segments.has(i) ? [] : [i]))
                 .toEqual(half>4 ? [30,46,47,48,49] : [46,47,48]);
             else expect(segments.size).toBe(track.points.length);
@@ -874,7 +891,7 @@ test('each tour stays within its fragment and transparent geometry budgets',asyn
                 const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x)};
                 for(const batch of tourBatches(track,course,pages,camera,along,width,i*17,false,zoom,half)) {
                     // The opaque panorama is background, like the ground shader.
-                    if(batch.depth===(level===21 || level===24 || level===29 ? .1 : 1.5)) continue;
+                    if(batch.depth===(level===27 || level===21 || level===24 || level===29 ? .1 : 1.5)) continue;
                     sum+=submittedArea(batch.vertices,width);
                 }
             }
@@ -887,7 +904,7 @@ test('each tour stays within its fragment and transparent geometry budgets',asyn
     // Order: texture calls, arithmetic sites, landscape and portrait screens.
     const limits:Record<number,number[]>={
         0:[15,217,1.11,.70],2:[17,180,.91,.66],23:[22,172,1.4,.9],
-        21:[17,180,1.4,.9],3:[17,180,1.4,.9],14:[17,180,1.4,.9],29:[17,180,1.4,.9],24:[17,180,1.4,.9],17:[17,180,1.4,.9],26:[14,189,1.4,.9],28:[21,156,1.4,.9],
+        27:[17,180,1.4,.9],21:[17,180,1.4,.9],3:[17,180,1.4,.9],14:[17,180,1.4,.9],29:[17,180,1.4,.9],24:[17,180,1.4,.9],17:[17,180,1.4,.9],26:[14,189,1.4,.9],28:[21,156,1.4,.9],
     };
     for(const [level,values] of costs) {
         const budget=required(limits[level]);
@@ -917,7 +934,7 @@ test.each([17,26])('the facade cuts only use solid interiors on course %i',async
     }
 });
 
-test.each([0,2,3,14,17,21,23,24,26,28,29])('every swept disc clears the whole track on course %i',async level=>{
+test.each([0,2,3,14,17,21,23,24,26,27,28,29])('every swept disc clears the whole track on course %i',async level=>{
     const {groundField}=await import('../src/games/derapage/ground3d');
     const track=new Engine(level,28).track,course=required(tours[level]);
     groundField(track,1024,true,course);
@@ -1168,7 +1185,7 @@ test.each([[0,360],[0,1212],[2,360],[2,1212],[3,360],[3,1212],[14,360],[14,1212]
         expect(Math.abs(wide/tall-1)).toBeLessThan(.02);
     },20000);
 
-test.each([0,2,3,14,17,21,23,24,28,29])('the sky of course %i fills the largest phones within twice its pixels',level=>{
+test.each([0,2,3,14,17,21,23,24,27,28,29])('the sky of course %i fills the largest phones within twice its pixels',level=>{
     const track=new Engine(level,28).track,course=required(tours[level]);
     const sheets=new Map([['piste',atlas('piste',course.folder)]]),{w,h}=required(sheets.get('piste')).meta.size;
     for(const [cssWidth,cssHeight] of [[390,844],[844,390],[430,932],[932,430]] as const) {
@@ -1367,9 +1384,9 @@ test('course 17 leaves the full shortcut open through the raised borders',()=>{
     }
 });
 
-test.each([[21,390,844],[21,844,390],[17,844,390],[3,844,390],[3,390,844],[14,390,844],[14,844,390],[24,390,844],[24,844,390],[29,390,844],[29,844,390]] as const)('course %i fades whole crossings at %i × %i before double resolution',(level,cols,rows)=>{
+test.each([[27,390,844],[27,844,390],[21,390,844],[21,844,390],[17,844,390],[3,844,390],[3,390,844],[14,390,844],[14,844,390],[24,390,844],[24,844,390],[29,390,844],[29,844,390]] as const)('course %i fades whole crossings at %i × %i before double resolution',(level,cols,rows)=>{
     const track=new Engine(level,28).track,course=required(tours[level]);
-    const scale=(page:string)=>page==='piste' ? 1 : level===21 ? page==='lieu1' || page==='lieu5' ? 1 : page==='lieu2' ? .92 : .675 : level===29 && page==='lieu5' ? .74 : level===14 || level===17 || level===24 || level===29 ? .8 : required([.73,.78,.84,.69,1,.655][Number(page.slice(4))-1]);
+    const scale=(page:string)=>page==='piste' ? 1 : level===27 ? page==='lieu1' ? 1 : .755 : level===21 ? page==='lieu1' || page==='lieu5' ? 1 : page==='lieu2' ? .92 : .675 : level===29 && page==='lieu5' ? .74 : level===14 || level===17 || level===24 || level===29 ? .8 : required([.73,.78,.84,.69,1,.655][Number(page.slice(4))-1]);
     const pages=new Map(['piste',...course.places.map(p=>p.page)].map(page=>[page,{...atlas(page,course.folder),resident:scale(page)}]));
     const width=cols*640/rows,zoom=rows*3/640;
     tourCamera(width,course.camera);
@@ -1396,16 +1413,16 @@ test.each([[21,390,844],[21,844,390],[17,844,390],[3,844,390],[3,390,844],[14,39
         }
     }
     console.log({peak});
-    expect(seen).toEqual(new Set(level===21 ? ['arrivee','globes','cafe','lampions','etoiles','pendants','cuivre'] : level===29 ? ['arrivee','pilierveilleuses','pilierglands','pilierfanions','pilierlinge','pilierplumes','pilierfete'] : level===24 ? ['portail','arrivee','pilierfanions','pilierpaniers','pilierrubans','pilierescalade','pilieraiguilles'] : level===14 ? ['etoiles','triangles','diamants','bonbons','notes','fanions'] : level===3 ? ['ligne','ivoire','safran','franges','ombrage','voile','portes','fanions'] : ['porte','lanternes','epis','galets','feuilles','jade','glycines']));
+    expect(seen).toEqual(new Set(level===27 ? ['arrivee','fanions','lanternes','branches','roses','sonnailles','rubans'] : level===21 ? ['arrivee','globes','cafe','lampions','etoiles','pendants','cuivre'] : level===29 ? ['arrivee','pilierveilleuses','pilierglands','pilierfanions','pilierlinge','pilierplumes','pilierfete'] : level===24 ? ['portail','arrivee','pilierfanions','pilierpaniers','pilierrubans','pilierescalade','pilieraiguilles'] : level===14 ? ['etoiles','triangles','diamants','bonbons','notes','fanions'] : level===3 ? ['ligne','ivoire','safran','franges','ombrage','voile','portes','fanions'] : ['porte','lanternes','epis','galets','feuilles','jade','glycines']));
     expect(peak).toBeLessThanOrEqual(2);
 },20000);
 
-test.each([3,14,21,24,29])('drawn banks follow the collision map on both sides of course %i',level=>{
+test.each([3,14,21,24,27,29])('drawn banks follow the collision map on both sides of course %i',level=>{
     const race=new Engine(level,28),track=race.track,course=required(tours[level]);
     const pages=new Map(['piste',...course.places.map(p=>p.page)].map(page=>[page,atlas(page,course.folder)]));
     for(const [cols,rows] of [[844,390],[390,844]] as const) {
         const half=level===14 ? (cols===390 ? 3.652066 : 2.416005) : (cols===390 ? 3.631197 : 2.617339);
-        const width=cols*640/rows,margin=level===14 || level===24 || level===29 ? 3 : 1.8;
+        const width=cols*640/rows,margin=level===27 || level===14 || level===24 || level===29 ? 3 : 1.8;
         const height=tourCamera(width,course.camera);
         const banks=[new Map<number,number>(),new Map<number,number>()];
         for(const [i,p] of track.points.entries()) {
@@ -1428,18 +1445,20 @@ test.each([3,14,21,24,29])('drawn banks follow the collision map on both sides o
                 for(let j=0;j<b.vertices.length;j+=16) {
                     const a=foot(j),c=foot(j+8),point={x:(a.x+c.x)/2,y:(a.y+c.y)/2};
                     const e=nearest(track,point);
-                    const gap=e.distance-required(track.widths[e.index])/2-margin-half;
+                    const side=(point.x-e.x)*e.nx+(point.y-e.y)*e.ny>0 ? 1 : -1;
+                    const owner=bankOwner(level,track,side,e);
+                    const gap=e.distance-required(track.widths[owner])/2-margin-half;
                     if(Math.abs(gap)>.25) continue;
-                    const bank=required(banks[(point.x-e.x)*e.nx+(point.y-e.y)*e.ny>0 ? 1 : 0]);
+                    const bank=required(banks[side>0 ? 1 : 0]);
                     const top=height-(required(b.vertices[j+1])-HORIZON)*required(b.edgeDepths[j/8])/FOCAL;
-                    bank.set(e.index,Math.max(top,bank.get(e.index) ?? 0));
+                    bank.set(owner,Math.max(top,bank.get(owner) ?? 0));
                 }
             }
         }
         for(const [index,side] of banks.entries()) {
             // At the tight inside bend the adjacent segments own the
             // entire offset corner. Both of those neighbours are closed.
-            const folded=level===21 && index===1 && cols===390 ? [38,39] : level===29 && index===1 ? [46,47,48] : level===24 && index===1 ? [49,50,51,52,53] : level===3 && index===1 ? [47] : [];
+            const folded=level===21 && index===1 && cols===390 ? [38,39] : level===29 && index===1 ? [46,47,48] : (level===24 || level===27) && index===1 ? [49,50,51,52,53] : level===3 && index===1 ? [47] : [];
             expect(track.points.flatMap((_,i)=>side.has(i) ? [] : [i])).toEqual(folded);
             for(const i of folded) expect(track.walls[i]).toBe(level!==29 || i>=48);
             for(const [section,rise] of side) {
@@ -1461,7 +1480,7 @@ test.each([3,14,21,24,29])('drawn banks follow the collision map on both sides o
     }
 },20000);
 
-test.each([3,14,21,24,29])('course %i banks retain their foot and stay within twice the resident pixels',level=>{
+test.each([3,14,21,24,27,29])('course %i banks retain their foot and stay within twice the resident pixels',level=>{
     const track=new Engine(level,28).track,course=required(tours[level]);
     const pages=new Map(['piste',...course.places.map(p=>p.page)].map(page=>{
         const sheet=atlas(page,course.folder);
@@ -1499,7 +1518,7 @@ test.each([3,14,21,24,29])('course %i banks retain their foot and stay within tw
                     }
                     continue;
                 }
-                const ratio=page==='piste' ? 1 : level===21 ? page==='lieu1' || page==='lieu5' ? 1 : page==='lieu2' ? .92 : .675 : level===29 && page==='lieu5' ? .74 : level===14 || level===24 || level===29 ? .8 : required([.73,.78,.84,.69,1,.655][Number(page.slice(4))-1]);
+                const ratio=page==='piste' ? 1 : level===27 ? page==='lieu1' ? 1 : .755 : level===21 ? page==='lieu1' || page==='lieu5' ? 1 : page==='lieu2' ? .92 : .675 : level===29 && page==='lieu5' ? .74 : level===14 || level===24 || level===29 ? .8 : required([.73,.78,.84,.69,1,.655][Number(page.slice(4))-1]);
                 for(let j=0;j<v.length;j+=16) {
                     const at=(k:number)=>required(v[j+k]);
                     if(Math.max(at(5),at(13))>450) near++;
@@ -1555,9 +1574,9 @@ test('the park shortcut passes through the painted waterfall with a clear exit',
     }
 });
 
-test.each([3,14,21,24,29])('course %i paints the finish line from either direction',level=>{
+test.each([3,14,21,24,27,29])('course %i paints the finish line from either direction',level=>{
     const track=new Engine(level,28).track,course=required(tours[level]);
-    const pages=new Map(['piste','lieu1'].map(k=>[k,{...atlas(k,course.folder),resident:k==='piste' ? 1 : level===3 ? .73 : .8}]));
+    const pages=new Map(['piste','lieu1'].map(k=>[k,{...atlas(k,course.folder),resident:k==='piste' ? 1 : level===27 ? 1 : level===3 ? .73 : .8}]));
     const {a,b}=track.finishLine;
     const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
     for(const [w,h] of [[390,844],[844,390]] as const) for(const side of [-1,1]) {
@@ -1579,11 +1598,12 @@ test.each([3,14,21,24,29])('course %i paints the finish line from either directi
     }
 },20000);
 
-test.each([21,24,29])('course %i keeps the houses and their returns clear of the track',level=>{
+test.each([21,24,27,29])('course %i keeps the houses and their returns clear of the track',level=>{
     const track=new Engine(level,28).track,course=required(tours[level]);
     for(const portrait of [true,false]) {
         const houses=street(track,course,portrait);
-        if(level===21) expect(houses).toHaveLength(35);
+        if(level===27) expect(houses).toHaveLength(15);
+        else if(level===21) expect(houses).toHaveLength(35);
         else if(level===29) expect(houses).toHaveLength(12);
         else expect(houses.map(o=>o.site[1])).toEqual(['gare','comptoir','cabane']);
         for(const {a,b,corner,end,site,page,height} of houses) {

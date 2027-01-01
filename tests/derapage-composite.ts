@@ -20,7 +20,7 @@ export function composite(dir:string,level:number,w:number,stations:number[],sha
 export function composite(dir:string,level:number,w:number,stations:number[]):string[];
 export function composite(dir:string,level:number,w:number,stations:number[],sharp=false) {
     const race=new Engine(level,28),track=race.track,course=required(tours[level]);
-    const full=level===21 || sharp || level===29 || level===24;
+    const full=level===27 || level===21 || sharp || level===29 || level===24;
     const keys=['piste',...course.places.map(p=>p.page),...(full ? ['obstacles'] : [])];
     const pages=new Map(keys.map(key=>{
         const atlas=JSON.parse(readFileSync('public/derapage/'+course.folder+'/'+key+'.json','utf8')) as Atlas;
@@ -79,7 +79,7 @@ export function composite(dir:string,level:number,w:number,stations:number[],sha
         const scene=tourBatches(track,course,pages,camera,along,width,0,false,zoom,kartHalf);
         if(full) {
             const sheet=required(pages.get('obstacles')),{w,h}=sheet.meta.size;
-            const [name,base,centre]=level===21 ? ['buisObstacle',67.5,67.5] as const : level===23 ? ['pot',147/.91,226] as const :
+            const [name,base,centre]=level===27 ? ['soucheAlpine',69.5,69.5] as const : level===21 ? ['buisObstacle',67.5,67.5] as const : level===23 ? ['pot',147/.91,226] as const :
                 level===26 ? ['roche',67,79] as const : level===29 ? ['gresRouge',81,81] as const : ['bloc',80,81] as const;
             const f=required(sheet.frames[name]).frame;
             for(const tree of track.trees) {

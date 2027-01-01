@@ -251,7 +251,7 @@ it('painted hazards, bridges, slalom, berms and quays keep world coordinates',as
         }
         expect(vertices.some(v=>Math.hypot(v.x-expected.x,v.y-expected.y)<1e-5),e.track.circuit.name+' '+ink.toString(16)).toBe(true);
     }
-    for(const level of [4,17,19,26,28,29]) {
+    for(const level of [4,17,19,26,27,28,29]) {
         const e=new Engine(level),t=e.track;
         for(const [kind,color] of [['ramp',level===26 ? 0x482733 : 0x73371e],['gap',0x211b2b]] as const) {
             for(const i of kind==='ramp' ? t.circuit.jumps : t.circuit[kind] ?? []) {
@@ -733,6 +733,10 @@ it('course 24 spans the gorge on planks with two open flanks and a continuous pe
 
 describe('offscreen GLES composite',()=>{
     it.for([
+        [27,390,'kerbs'],[27,844,'kerbs'],[27,390,'wall sharpness',0],[27,844,'wall sharpness',0],
+        [27,390,'wall sharpness',1],[27,844,'wall sharpness',1],
+        [27,390,'wall sharpness',2],[27,844,'wall sharpness',2],
+        [27,390,'wall sharpness',3],[27,844,'wall sharpness',3],
         [21,390,'kerbs'],[21,844,'kerbs'],[21,390,'wall sharpness',0],[21,844,'wall sharpness',0],
         [21,390,'wall sharpness',1],[21,844,'wall sharpness',1],
         [21,390,'wall sharpness',2],[21,844,'wall sharpness',2],
@@ -750,9 +754,10 @@ describe('offscreen GLES composite',()=>{
             if(check.status!==0) return ctx.skip('EGL/GLES indisponible');
             execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
             if(checkName==='wall sharpness') {
-                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>course===21 ? i*4+phase : 10+i),true);
+                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===21 || course===27) ? i*4+phase : 10+i),true);
                 expect(walls.count).toBeGreaterThan(100_000);
-                if(course===21) {
+                if((course===21 || course===27)) {
+                    console.log({course,w,phase,peak:walls.peak});
                     expect(walls.peak).toBeLessThanOrEqual(w===390 ? 9.67 : 25.88);
                     return;
                 }
@@ -779,5 +784,34 @@ it('course 29 bounds both sand axes at the near corners',async()=>{
         const near=height*FOCAL/(640-HORIZON);
         const bound=Math.hypot(FOCAL,width/2,640-HORIZON)*h*3/640;
         expect(bound*Math.max(1.2/165,.58/80)/near).toBeLessThanOrEqual(2);
+    }
+});
+
+it('course 27 bounds the alpine materials at the lower screen corners',async()=>{
+    const {tours}=await import('../src/games/derapage/places');
+    const shader=tourShader(7,false,false,false,[],'alpine');
+    for(const sample of ['uAsphalt,w/2.','uGrass,w/2.','uStone,patch/1.5','uWood,w/1.5','uChalk,w/1.63',
+        'patch=mat2(.81,.63,-.63,.81)*w','grain=patch*.85','.36*fract(grain.x*2.6)','grain.y','.45*fract(w.x*1.77','w.y*.91','d/1.4,0.,.9999),2.*atan']) expect(shader).toContain(sample);
+    expect(shader).toContain('float along=atan(channel.y,channel.x)/PI2;');
+    expect(shader).toContain('vec2 uv=vec2(.5+.32*across,along)');
+    expect(shader).toContain('atlas(uWater,uv-vec2(0.,uDrift.x))');
+    expect(shader).toContain('atlas(uWater,uv-vec2(0.,uDrift.y)),uDrift.z');
+    const {alpineView}=await import('../src/games/derapage/tour-ground');
+    const track=new Engine(27,28).track;
+    const drift=(frame:number)=>alpineView(track,{x:0,y:0,angle:0},
+        {focal:400,heightFocal:2800,zoom:1,frame},9.3).uDrift;
+    expect([0,90,180,270,360].map(drift)).toEqual([
+        [-.08,0,1],[-.04,.04,.5],[0,-.08,0],[.04,-.04,.5],[-.08,0,1],
+    ]);
+    expect(shader).not.toContain('uWater,mat2(');
+    expect(shader).toContain('white=atlas(uChalk,w/1.63)');
+    expect(shader).toContain('black=atlas(uAsphalt,w/2.)');
+    expect(shader).toContain('black*black,white,smoothstep(-.5,.5,-bands.x*bands.y)');
+    const texels=Math.min(285/2,287/2,225/1.5,219/1.63,201*.85*.36*2.6,201*.45*1.77,196/1.4,621*2/9.3);
+    for(const [w,h] of [[390,844],[844,390],[430,932],[932,430]] as const) {
+        const width=w*640/h,height=tourCamera(width,tours[27]?.camera);
+        const near=height*FOCAL/(640-HORIZON);
+        const bound=Math.hypot(FOCAL,width/2,640-HORIZON)*h*3/640;
+        expect(bound/(near*texels)).toBeLessThanOrEqual(2);
     }
 });
