@@ -40,7 +40,7 @@ export function street(t:Track,tour:Tour,portrait=false) {
             // The outer pixels are transparent around balconies and eaves.
             const corner={x:b.x-.09*width*dx,y:b.y-.09*width*dy};
             const gable=tour.gables?.[name];
-            const length=gable ? (tour.sand==='cliff' || tour.sand==='regate' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon' ? .48 : 1)*height*gable[1]/gable[2] : .65;
+            const length=gable ? (tour.sand==='cliff' || tour.sand==='jardin' || tour.sand==='regate' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon' ? .48 : 1)*height*gable[1]/gable[2] : .65;
             const end={x:corner.x-side*dy*length,y:corner.y+side*dx*length};
             houses.push({a,b,corner,end,reverse:side>0,height,site,page:place.page});
         }

@@ -86,7 +86,7 @@ test('the caldera has a single dome and an opening in each place',()=>{
     expect(windows).toHaveLength(6);
 });
 
-test.each([1,2,3,4,6,7,8,9,10,11,12,13,14,17,21,23,24,26,27,28,29])('neighbouring places on course %i share no spectators, props or boats, including across the line',level=>{
+test.each([1,2,3,4,5,6,7,8,9,10,11,12,13,14,17,21,23,24,26,27,28,29])('neighbouring places on course %i share no spectators, props or boats, including across the line',level=>{
     const tour=required(tours[level]);
     for(const swaps of tour.portraitProps ? [undefined,tour.portraitProps] : [undefined]) {
         const sets=tour.places.map(place=>new Set([

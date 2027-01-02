@@ -748,15 +748,19 @@ describe('offscreen GLES composite',()=>{
         [11,390,'wall sharpness',0],[11,844,'wall sharpness',0],
         [12,390,'wall sharpness',0],[12,844,'wall sharpness',0],
         [13,390,'wall sharpness',0],[13,844,'wall sharpness',0],
+        [5,390,'wall sharpness',0],[5,844,'wall sharpness',0],
         [11,390,'wall sharpness',1],[11,844,'wall sharpness',1],
         [12,390,'wall sharpness',1],[12,844,'wall sharpness',1],
         [13,390,'wall sharpness',1],[13,844,'wall sharpness',1],
+        [5,390,'wall sharpness',1],[5,844,'wall sharpness',1],
         [11,390,'wall sharpness',2],[11,844,'wall sharpness',2],
         [12,390,'wall sharpness',2],[12,844,'wall sharpness',2],
         [13,390,'wall sharpness',2],[13,844,'wall sharpness',2],
+        [5,390,'wall sharpness',2],[5,844,'wall sharpness',2],
         [11,390,'wall sharpness',3],[11,844,'wall sharpness',3],
         [12,390,'wall sharpness',3],[12,844,'wall sharpness',3],
         [13,390,'wall sharpness',3],[13,844,'wall sharpness',3],
+        [5,390,'wall sharpness',3],[5,844,'wall sharpness',3],
         [10,390,'wall sharpness',0],[10,844,'wall sharpness',0],
         [10,390,'wall sharpness',1],[10,844,'wall sharpness',1],
         [10,390,'wall sharpness',2],[10,844,'wall sharpness',2],
@@ -800,9 +804,9 @@ describe('offscreen GLES composite',()=>{
             if(reason) return ctx.skip(reason);
             execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
             if(checkName==='wall sharpness') {
-                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===13 || course===12 || course===11 || course===21 || course===27) ? i*4+phase : 10+i),true);
+                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===5 || course===13 || course===12 || course===11 || course===21 || course===27) ? i*4+phase : 10+i),true);
                 expect(walls.count).toBeGreaterThan(100_000);
-                if((course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===13 || course===12 || course===11 || course===21 || course===27)) {
+                if((course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===5 || course===13 || course===12 || course===11 || course===21 || course===27)) {
                     console.log({course,w,phase,peak:walls.peak});
                     expect(walls.peak).toBeLessThanOrEqual(w===390 ? 9.67 : 25.88);
                     return;
@@ -963,7 +967,7 @@ it.for([390,844].flatMap(w=>[0,1,2,3].flatMap(phase=>
         }
     });
 
-it.for(['bocage','regate','spis'] as const)('%s granite has no periodic luminance bands on either world axis',(surface,ctx)=>{
+it.for(['bocage','regate','spis','jardin'] as const)('%s granite has no periodic luminance bands on either world axis',(surface,ctx)=>{
     const dir=mkdtempSync(join(tmpdir(),'granite-'));
     try {
         const binary=join(dir,'granite'),flags=['-o',binary,'-lEGL','-lGLESv2','-lwebp'];
@@ -1134,3 +1138,34 @@ void main(){
         rmSync(dir,{recursive:true,force:true});
     }
 });
+
+it.for([390,844].flatMap(w=>[0,1,2,3].flatMap(phase=>
+    (['empty','road','detail'] as const).map(mode=>[w,phase,mode] as const))))(
+    'jardin at %i part %i checks %s',{timeout:60000},async([w,phase,mode],ctx)=>{
+        const {composite}=await import('./derapage-composite');
+        const dir=mkdtempSync(join(tmpdir(),'jardin-'));
+        try {
+            const flags=['-o',join(dir,'composite'),'-lEGL','-lGLESv2'];
+            const reason=missingGles(dir,flags);
+            if(reason) return ctx.skip(reason);
+            execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
+            const stations=Array.from({length:24},(_,i)=>4*i+phase);
+            if(mode==='road') {
+                expect(composite(dir,5,w,stations)).toEqual([]);
+                return;
+            }
+            if(mode==='detail') {
+                const report=composite(dir,5,w,stations,mode);
+                expect(report.count).toBeGreaterThan(100000);
+                expect(report.peak).toBeLessThanOrEqual(2);
+                return;
+            }
+            const report=composite(dir,5,w,stations,mode);
+            console.log({w,phase,mode,...report});
+
+            expect(report.mean).toBeLessThanOrEqual(.09);
+            expect(report.peak).toBeLessThanOrEqual(.17);
+        } finally {
+            rmSync(dir,{recursive:true,force:true});
+        }
+    });

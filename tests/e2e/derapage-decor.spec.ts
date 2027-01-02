@@ -75,6 +75,7 @@ test('Z47-Z48 décors dessinés par David : barrière, caisse, panneaux, murs de
         [1,'musee','borneOr',['gauche','droite']],
         [8,'lavandes','gauche',['droite','soucheFleurie']],
         [27,'alpin','gauche',['droite','soucheAlpine']],
+        [5,'jardin','droite',['bacBuis']],
         [12,'regate','droite',['tonneauPort']],
         [13,'spis','droite',['tonneauSpi']],
         [11,'bocage','gauche',['droite','soucheBocage']],

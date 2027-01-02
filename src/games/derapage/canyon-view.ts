@@ -20,7 +20,7 @@ function axis(track:Track,index:number) {
 // Project each occupied rectangle on the same transverse plane. The two
 // posts and the hanging rope share a fade, even on an oblique approach.
 export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
-    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false,ribbon=false,frame=0,marsh=false,vineyard=false,spring=false,harbour=false,sunset=false) {
+    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false,ribbon=false,frame=0,marsh=false,vineyard=false,spring=false,harbour=false,sunset=false,garden=false) {
     const point=axis(track,index);
     const a=point(0),b=point(1);
     const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
@@ -86,7 +86,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
     if((ribbon && name!=='arrivee') || (cliff && name==='pavillons')) {
         // Keep the entire painted cable between its own posts. In the
         // harbour a detached sliver used to run across the waterline.
-        panel(name,0,0,sunset ? 36 : harbour ? 34 : ribbon ? 47 : 45,false);
+        panel(name,0,0,garden ? 38 : sunset ? 36 : harbour ? 34 : ribbon ? 47 : 45,false);
     } else if(lavender && name!=='arrivee') {
         // The quay carries flags on cables. At the hairpin the inner
         // bank folds behind the preceding wall, leaving no room for posts.
@@ -98,7 +98,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         // Keep the posts fixed clear of both shoulders. Extend only the
         // checked bunting and the straight wood below the two brackets.
         const {frame:f}=required(atlas.frames[name]);
-        const span=museum ? 38.15 : lavender ? 38.8 : 37.6,period=harbour ? 108 : spring ? 78 : marsh ? 32 : cliff ? 28 : museum ? 56 : lavender ? 62 : 150,repeats=harbour ? 14 : spring ? 28 : vineyard ? 40 : marsh ? 31 : ribbon ? 36 : cliff ? 52 : museum ? 16 : lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
+        const span=garden ? 40 : museum ? 38.15 : lavender ? 38.8 : 37.6,period=harbour ? 108 : spring ? 78 : marsh ? 32 : cliff ? 28 : museum ? 56 : lavender ? 62 : 150,repeats=harbour ? 14 : spring ? 28 : vineyard ? 40 : marsh ? 31 : ribbon ? 36 : cliff ? 52 : museum ? 16 : lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
         const beam=harbour ? 235 : spring ? 122 : ribbon ? 68 : lavender ? 88 : 106,shaft=cliff ? 8 : 14,sections=harbour ? 28 : spring || ribbon ? 39 : cliff ? 54 : museum ? 20 : lavender ? 14 : 18,extension=sections*shaft;
         const l=column(-span/2),r=column(span/2);
         if(!l || !r || l.x>=r.x) { batch.indices.length=0; return; }

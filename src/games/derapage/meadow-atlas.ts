@@ -37,6 +37,7 @@ interface FrameRect { x:number; y:number; w:number; h:number }
 export function residentScale(tour:Tour,page:string):number {
     if(tour.sand==='museum') return page==='lieu1' ? 1 : .76;
     if(tour.folder==='spis' && page==='lieu3') return .82;
+    if(tour.sand==='jardin') return page==='lieu1' || page==='obstacles' ? 1 : page==='lieu4' ? .82 : .75;
     if(tour.sand==='regate') return page==='lieu1' || page==='obstacles' ? 1 : .78;
     if(tour.sand==='bocage') return page==='lieu1' ? 1 : .78;
     if(tour.sand==='mountain') return page==='lieu1' ? 1 : page==='lieu2' || page==='lieu5' ? .86 : page==='lieu4' ? .765 : .73;
@@ -154,11 +155,11 @@ export class MeadowAtlas {
         else if(name==='obstacles') names=resident ? [resident.obstacle,resident.bonus] : tour?.painted ?? ['borne','futs','casiers'];
         else if(place) {
             names=frames(place);
-            if(tour?.sand==='museum' || (tour?.sand==='lavender' || tour?.sand==='cliff' || tour?.sand==='regate' || tour?.sand==='bocage' || tour?.sand==='mountain' || tour?.sand==='vineyard' || tour?.sand==='marsh' || tour?.sand==='ribbon') || tour?.sand==='alpine' || tour?.sand==='canyon' || tour?.sand==='gorges') names.push('boutG','boutD','socle'+String(tour.places.indexOf(place)));
+            if(tour?.sand==='museum' || (tour?.sand==='lavender' || tour?.sand==='cliff' || tour?.sand==='jardin' || tour?.sand==='regate' || tour?.sand==='bocage' || tour?.sand==='mountain' || tour?.sand==='vineyard' || tour?.sand==='marsh' || tour?.sand==='ribbon') || tour?.sand==='alpine' || tour?.sand==='canyon' || tour?.sand==='gorges') names.push('boutG','boutD','socle'+String(tour.places.indexOf(place)));
             if(tour?.passage?.posts) for(const [,name] of place.crossings) if(name!=='porte' && name!=='portes' && name!=='portail' && name!=='arrivee') names.push('pilier'+name,name+'Haut');
             for(const name of frames(place)) if(tour?.gables?.[name]) names.push(tour.gables[name][0]);
         }
-        else if((tour?.sand==='regate' || tour?.sand==='bocage' || tour?.sand==='mountain' || tour?.sand==='vineyard' || tour?.sand==='marsh') && name==='piste') names='bitume herbe vibreur ligne acceleration panorama galets grille eau ouvert or jade lattes'.split(' ');
+        else if((tour?.sand==='jardin' || tour?.sand==='regate' || tour?.sand==='bocage' || tour?.sand==='mountain' || tour?.sand==='vineyard' || tour?.sand==='marsh') && name==='piste') names='bitume herbe vibreur ligne acceleration panorama galets grille eau ouvert or jade lattes'.split(' ');
         else if(tour?.sand==='ribbon' && name==='piste') names='bitume herbe vibreur ligne acceleration panorama galets grille eau ouvert lime foin'.split(' ');
         else if((tour?.sand==='museum' || tour?.sand==='cliff') && name==='piste') names='bitume herbe vibreur ligne acceleration panorama galets grille eau ouvert dalles'.split(' ');
         else if(tour?.sand==='lavender' && name==='piste') names='bitume herbe vibreur ligne acceleration panorama galets grille eau ouvert rang ble pavot cep'.split(' ');
@@ -174,8 +175,8 @@ export class MeadowAtlas {
         else if(name==='variete') names=Object.keys(collections[this.kit].decor);
         else if(name==='arbres') names=[...new Set(paintedTrees[this.kit])];
         else names=(shared[name] ?? poses+(name.endsWith('-rival') ? turned : '')).split(' ');
-        if(tour?.folder==='spis' && name==='piste') for(let i=0;i<4;i++) names.push('brin'+String(i),'ponton'+String(i));
-        if(tour?.sand==='regate' && name==='piste') names.push('embruns');
+        if((tour?.folder==='spis' || tour?.sand==='jardin') && name==='piste') for(let i=0;i<4;i++) names.push('brin'+String(i),'ponton'+String(i));
+        if((tour?.sand==='jardin' || tour?.sand==='regate') && name==='piste') names.push('embruns');
         if(tour?.sand==='bocage' && name==='piste') names.push('petale');
         if(tour?.sand==='mountain') {
             if(name==='lieu5') names.push('voute','clairiere');

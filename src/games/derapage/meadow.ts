@@ -1,3 +1,5 @@
+import { FountainClock } from './jardin-view';
+import { FIXED_MS } from '../../engines/derapage/engine';
 import { liveries } from '../../characters/arcade-art';
 import { obstaclePlace } from './places';
 import { TourView, tourBatches } from './tour-view';
@@ -95,6 +97,7 @@ export class Meadow extends MeadowAtlas {
         this.frame=reduced ? 0 : frame;
         this.reduced=reduced;
     }
+    private readonly fountain=new FountainClock();
     private view?:TourView;
     private readonly pages:string[]=[];
     kartHalf(scale:number):number {
@@ -104,7 +107,13 @@ export class Meadow extends MeadowAtlas {
     paintTour(track:Track,camera:Camera,along:number,width:number,half:number,hudBottom?:number):void {
         if(!this.tour) return;
         this.view ??= new TourView(this.owner,this.tour);
-        this.view.draw(tourBatches(track,this.tour,this.sheets,camera,along,width,this.frame,this.reduced,this.zoom,half,hudBottom));
+        this.view.draw(tourBatches(track,this.tour,this.sheets,camera,along,width,this.frame,this.reduced,this.zoom,half,hudBottom,
+            this.tour.sand==='jardin' && !this.reduced ? this.fountain.sample(track,along,this.frame*FIXED_MS) : undefined));
+        if(this.tour.sand==='jardin' && !this.reduced) for(let i=0;i<8;i++) {
+            const t=(this.frame/320+i*.38)%1;
+            this.sprite('effets','petale',180+(i%2 ? 1 : -1)*width*(.42+.07*Math.sin(t*7+i)),
+                640*t,5+i%4,185,.5,.5).setRotation(11*t+i);
+        }
     }
     onReleaseLandscape?:()=>void;
     protected override releaseLandscape():void {
@@ -145,7 +154,7 @@ export class Meadow extends MeadowAtlas {
         if(page==='variete' || page==='arbres' || page==='decor' || (allowUpscale && (page==='obstacles' || this.tour?.facades))) {
             // Whatever stands by the road stays within two screen pixels per painted one.
             const source=(this.sheets.get(page)?.frames[name]?.frame.w ?? image.frame.width)/image.frame.width;
-            const scale=Math.min(width/image.frame.width,(height ?? Infinity)/image.frame.height,(allowUpscale ? this.tour ? (name==='tonneauPort' ? 1.99 : 2)*source : 2 : 1)/this.zoom);
+            const scale=Math.min(width/image.frame.width,(height ?? Infinity)/image.frame.height,(allowUpscale ? this.tour ? (name==='bacBuis' || name==='tonneauPort' ? 1.99 : 2)*source : 2 : 1)/this.zoom);
             return image.setDisplaySize(image.frame.width*scale,image.frame.height*scale);
         }
         // A rival beside the player and the panorama may reach twice their pixels.

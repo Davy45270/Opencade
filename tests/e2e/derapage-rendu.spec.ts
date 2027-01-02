@@ -15,9 +15,9 @@ async function open3d(page: Page): Promise<void> {
 }
 
 // Beyond the bridge and the third capsule, the gardens start at 63.
-// Le Grand détour retains the shared asphalt, clear of the pad at 42.
+// Le Serpent des joncs retains the shared asphalt; the straight at 71 is clear of its pad at 55.
 const gardens = { level: 0, index: 65, sky: 'pres' };
-const ordinary = { level: 5, index: 52, sky: 'lot1' };
+const ordinary = { level: 25, index: 71, sky: 'relief' };
 async function measure(page: Page, sample = gardens): Promise<Measures> {
     await page.evaluate(({ level, index }) => {
         const hook = window.requireDerapage();
@@ -85,8 +85,8 @@ async function skyBand(page: Page, level: number): Promise<{ text: number; top: 
 test('R03 ciel 3D : le dessin d\'horizon occupe la bande sous le HUD, à ses proportions, sans bande étirée', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile-chromium');
     await open3d(page);
-    // Circuits 6 (fast), 17 (forest) and 19 (autumn), portrait: they keep the shared sky, a painted circuit has its own.
-    for (const level of [5, 16, 18]) {
+    // Circuits 26 (cliffs), 17 (forest) and 19 (autumn), portrait: they keep the shared sky, a painted circuit has its own.
+    for (const level of [25, 16, 18]) {
         const band = await skyBand(page, level);
         await info.attach(`ciel-${String(level + 1)}`, { body: JSON.stringify(band), contentType: 'application/json' });
         // The HUD now sits over the panorama. Each copy is capped at native resolution.
@@ -101,7 +101,7 @@ test('R03 ciel 3D : le dessin d\'horizon occupe la bande sous le HUD, à ses pro
     await page.setViewportSize({ width: 844, height: 390 });
     await page.waitForFunction(() => { const c = document.querySelector('#game canvas'); return Boolean(c && c.getBoundingClientRect().width > 700); });
     await page.waitForTimeout(300);
-    const wide = await skyBand(page, 5);
+    const wide = await skyBand(page, 25);
     const box = await page.locator('#game canvas').boundingBox();
     expect(Math.abs(wide.top - (box?.y ?? 0))).toBeLessThanOrEqual(.5);
     expect(wide.horizon).toBeGreaterThan(wide.text);

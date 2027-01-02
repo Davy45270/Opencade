@@ -20,12 +20,12 @@ export function planting(point:number,d:number) {
     return 128;
 }
 
-export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false,vineyard=false,mountain=false,bocage=false,regatta=false,sunset=false) {
+export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false,vineyard=false,mountain=false,bocage=false,regatta=false,sunset=false,garden=false) {
     return `
 uniform vec4 uRotation,uPixel;
 uniform vec3 uDrift;
 
-${regatta ? harbourPaint(sunset) : bocage ? springPaint : mountain ? mountainPaint : vineyard ? `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+${garden ? gardenPaint : regatta ? harbourPaint(sunset) : bocage ? springPaint : mountain ? mountainPaint : vineyard ? `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     vec3 grain=atlas(uStone,w/2.3);
     vec3 gold=atlas(uSquare,w/16.+.18*grain.rg);
     vec3 litter=atlas(uRails,mat2(.12,.07,-.07,.12)*w+.09*gold.rg);
@@ -96,15 +96,15 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     }
     if(road>0.) {
         vec3 asphalt=uRoadMean;
-        ${regatta || bocage ? `if(aa<.45) {
+        ${garden || regatta || bocage ? `if(aa<.45) {
             // Fold at texel centres and cancel the painted corner light.
             // Two oblique waves keep adjacent folds from forming straight rows.
             vec2 grain=abs(2.*fract(mat2(.12,.09,-.09,.12)*w)-1.);
             vec2 jitter=texture2D(uRoad,uAsphalt.xy+grain*uAsphalt.zw).rg;
-            vec2 p=${regatta ? 'mat2(.38,.23,-.23,.38)*w' : 'w*.41'}+.045*jitter+.09*sin(mat2(.83,1.31,1.57,-.72)*w);
+            vec2 p=${garden || regatta ? 'mat2(.38,.23,-.23,.38)*w' : 'w*.41'}+.045*jitter+.09*sin(mat2(.83,1.31,1.57,-.72)*w);
             vec2 uv=abs(2.*fract(.5*p)-1.);
             vec3 stone=texture2D(uRoad,uAsphalt.xy+uv*uAsphalt.zw).rgb;
-            stone+=${regatta ? '.055*uv.x+.074*uv.y-.0645' : '.078*(uv.x+uv.y-1.)'};
+            stone+=${garden ? '.012*uv.x+.055*uv.y*uv.y-.185' : regatta ? '.055*uv.x+.074*uv.y-.0645' : '.078*(uv.x+uv.y-1.)'};
             asphalt=mix(stone,uRoadMean,smoothstep(.035,.45,aa));
         }` : 'if(aa<.45) asphalt=mix(atlas(uAsphalt,w/2.+.16*atlas(uAsphalt,w/3.61).rg),uRoadMean,smoothstep(.035,.45,aa));'}
         ${mountain ? `if(mark.g>.5) {
@@ -124,7 +124,7 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     ${cliff ? `color*=mix(vec3(.61,.62,.78),vec3(1.),max(smoothstep(.0,.48,mark.r),smoothstep(3.,7.,coarse)));
     vec2 local=mat2(-uPad0.w,-uPad0.z,uPad0.z,-uPad0.w)*(w-uPad0.xy);
     if(dot(local,local)<1.) color=atlas(uBoost,.5+local*.5);` : ''}
-    ${ribbon ? `vec4 pad=${regatta ? 'w.y>0. ? uPad2 : ' : bocage ? 'w.x< -55. ? uPad2 : ' : mountain ? 'w.x< -60. ? uPad2 : ' : ''}distance(w,uPad0.xy)<distance(w,uPad1.xy) ? uPad0 : uPad1;
+    ${ribbon ? `vec4 pad=${garden ? 'uPad0' : (regatta ? 'w.y>0. ? uPad2 : ' : bocage ? 'w.x< -55. ? uPad2 : ' : mountain ? 'w.x< -60. ? uPad2 : ' : '')+'distance(w,uPad0.xy)<distance(w,uPad1.xy) ? uPad0 : uPad1'};
     vec2 local=mat2(-pad.w,-pad.z,pad.z,-pad.w)*(w-pad.xy);
     if(dot(local,local)<1.) color=atlas(uBoost,.5+local*.5);` : ''}
     vec2 axis=normalize(uFinish.zw),offset=w-uFinish.xy;
@@ -139,7 +139,7 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     ${bocage ? `// Blend distant fields into the painted hedgerows along the
     // viewing radius, keeping the full road beneath the barriers.
     depth+=smoothstep(2.,9.,coarse)*max(0.,distance(w,uCamera.xy)-depth+10.+5.*sin(.24*w.x+.31*w.y));` : ''}
-    float opacity=1.-smoothstep(${bocage || mountain ? '49.,96.' : '94.,135.'},depth);
+    float opacity=1.-smoothstep(${garden ? '55.,97.' : bocage || mountain ? '49.,96.' : '94.,135.'},depth);
     ${mountain ? `if(d>1.26) {
         float bank=smoothstep(.15,.83,mark.g+.19*color.g);
         opacity*=1.-bank;
@@ -259,4 +259,19 @@ vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     sea=mix(sea,offshore,.83*smoothstep(.045,.094,aa));
     sea=mix(sea,vec3(.10,.31,.57),.47*smoothstep(.19,.62,aa));
     return mix(sea,surf,.35*(1.-smoothstep(1.,3.,d)));`}
+}`;
+
+const gardenPaint=`
+vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+    vec3 gravel=atlas(uStone,w/2.1);
+    vec3 leaves=atlas(uGrass,mat2(.31,.18,-.18,.31)*w+.04*gravel.rg);
+    vec3 path=mix(gravel,atlas(uWood,w*.53+.07*leaves.gb),smoothstep(.36,.54,mark.g));
+    vec3 base=mix(leaves,path,smoothstep(.04,.29,mark.g));
+    if(mark.g<.59) return base;
+    vec2 wave=w+.46*sin(mat2(.43,.29,-.28,.53)*w);
+    vec2 uv=mat2(.075,.031,-.031,.075)*wave;
+    vec3 tide=mix(atlas(uWater,uv+vec2(uDrift.x,0.)),atlas(uWater,uv+vec2(uDrift.y,0.)),uDrift.z);
+    vec3 pool=atlas(uRails,mat2(.046,-.024,.024,.046)*wave+.07*tide.gb);
+    vec3 stone=atlas(uSquare,w*.51);
+    return mix(mix(base,stone,smoothstep(.59,.68,mark.g)),mix(tide,pool,.21),smoothstep(.69,.78,mark.g));
 }`;

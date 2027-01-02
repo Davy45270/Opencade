@@ -1,3 +1,4 @@
+import { at } from '../src/engines/derapage/track';
 import { regateShift } from '../src/games/derapage/regate';
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -105,4 +106,23 @@ test.each([390,844])('the fleet stays alongside through the bend at %i and stops
     expect(names.size).toBe(5);
     expect(view(51,0,true)).toEqual(view(51,120,true));
     expect(view(51,0)).not.toEqual(view(51,120));
+});
+
+test('the flagship crosses the hundred-unit boundary without a cut on segment 37',()=>{
+    const width=390*640/844;
+    tourCamera(width,course.camera);
+    const atlas=required(pages.get('lieu4')),f=required(atlas.frames.regate).frame;
+    const heights=[37.108,37.109].map(i=>{
+        const along=station(track,i),eye={...camera(37),...at(track,along),shift:regateShift(i,width)};
+        const batch=required(tourBatches(track,course,pages,eye,along,width,0,false,3*844/640).find(b=>{
+            if(b.page!=='lieu4' || !b.indices.length) return false;
+            const x=required(b.vertices[2])*1500,y=required(b.vertices[3])*747;
+            return x>=f.x && y>=f.y && x<f.x+f.w && y<f.y+f.h;
+        }));
+        expect(batch.alpha ?? 1).toBe(1);
+        const ys=batch.vertices.filter((_,k)=>k%4===1);
+        return (Math.max(...ys)-Math.min(...ys))*844/640;
+    });
+    expect(heights[0]).toBeCloseTo(91.402,2);
+    expect(heights[1]).toBeCloseTo(91.412,2);
 });

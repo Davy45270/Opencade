@@ -1,4 +1,5 @@
 import { museumSky } from './museum';
+import { gardenBand } from './jardin-view';
 import { inlet } from './spis-view';
 import { marshBanks } from './marsh-ground';
 import { cliffMark } from './cliff-ground';
@@ -121,7 +122,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
                 const index = j * size + k;
                 if (d >= required(best[index])) continue;
                 let fraction=u;
-                if(turns && d<(tour?.sand==='regate' || tour?.sand==='bocage' || tour?.sand==='mountain' || tour?.sand==='vineyard' || tour?.sand==='marsh' || tour?.sand==='ribbon' || tour?.sand==='cliff' || tour?.sand==='museum' || tour?.sand==='lavender' ? 28 : tour?.coast || smoothWidth ? 14 : 3)) {
+                if(turns && d<(tour?.sand==='jardin' || tour?.sand==='regate' || tour?.sand==='bocage' || tour?.sand==='mountain' || tour?.sand==='vineyard' || tour?.sand==='marsh' || tour?.sand==='ribbon' || tour?.sand==='cliff' || tour?.sand==='museum' || tour?.sand==='lavender' ? 28 : tour?.coast || smoothWidth ? 14 : 3)) {
                     const side=(dx*ry-dy*rx)/length;
                     const first=side*required(turns[i]),last=length-side*required(turns[(i+1)%n]);
                     const projected=((x-a.x)*dx+(y-a.y)*dy)/length;
@@ -185,7 +186,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
             const surface=materials?.[segment];
             mark[index+2]=surface==='stone' ? 128 : surface==='wood' ? 255 : 0;
         }
-        if(tour?.sand==='regate' || tour?.sand==='bocage' || tour?.sand==='mountain' || tour?.sand==='marsh' || tour?.sand==='vineyard') {
+        if(tour?.sand==='jardin' || tour?.sand==='regate' || tour?.sand==='bocage' || tour?.sand==='mountain' || tour?.sand==='marsh' || tour?.sand==='vineyard') {
             const s=required(along[(j*4+2)*size+k*4+2]);
             const phase=s*2*Math.PI*58/t.length;
             // The angle follows the planks. The radius distinguishes
@@ -194,6 +195,11 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
             const radius=(tour.sand==='mountain' ? bridge : materials?.[segment]==='wood') ? 1 : t.walls[segment] ? .24 : .45;
             mark[index]=(tour.sand==='mountain' ? segment>=67 && segment<71 : tour.sand==='vineyard' ? segment>=12 && segment<16 : segment>=49 && segment<56) ? 0 : 128;
             mark[index+1]=bridge ? 255 : 0;
+            if(tour.sand==='jardin') {
+                mark[index]=128;
+                mark[index+1]=gardenBand(t,segment,s,x0+(k*4+2)*texel,y0+(j*4+2)*texel,
+                    required(best[(j*4+2)*size+k*4+2]));
+            }
             if(tour.sand==='regate') {
                 // The harbour lies inside the loop. Extend the quay to
                 // the middle of the town, even beyond the distance field.
@@ -323,7 +329,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
         plantBanks(t,tour,mark,markSize,x0,y0,extent/markSize);
     }
     if(tour?.coast) paintCoast(t,tour,mark,markSize,x0,y0,extent,owner,best,size);
-    else if(tour && tour.sand!=='regate' && tour.sand!=='bocage' && tour.sand!=='mountain' && tour.sand!=='vineyard' && tour.sand!=='marsh' && tour.sand!=='ribbon' && tour.sand!=='cliff' && tour.sand!=='museum' && tour.sand!=='alpine') {
+    else if(tour && tour.sand!=='jardin' && tour.sand!=='regate' && tour.sand!=='bocage' && tour.sand!=='mountain' && tour.sand!=='vineyard' && tour.sand!=='marsh' && tour.sand!=='ribbon' && tour.sand!=='cliff' && tour.sand!=='museum' && tour.sand!=='alpine') {
         // Preserve the actual obstacle positions on small planted banks.
         for(const tree of t.trees) {
             const x=(tree.x-x0)*markSize/extent-.5,y=(tree.y-y0)*markSize/extent-.5;
@@ -407,7 +413,7 @@ export function meadowMaterials(frame: (name: string) => AtlasCut,tour:boolean|T
     };
     const base={uAsphalt:rect('bitume'),uGrass:rect('herbe'),uStripe:rect('vibreur'),uChecks:rect('ligne'),uBoost:rect('acceleration')};
     if(!tour) return base;
-    if(typeof tour!=='boolean' && (tour.sand==='regate' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh')) return {...base,uWood:rect('lattes'),uWater:rect('eau'),
+    if(typeof tour!=='boolean' && (tour.sand==='jardin' || tour.sand==='regate' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh')) return {...base,uWood:rect('lattes'),uWater:rect('eau'),
         uStone:rect('galets'),uSquare:rect(tour.folder==='spis' ? 'panorama' : 'or'),uRails:rect('jade'),uChalk:rect('grille')};
     if(typeof tour!=='boolean' && tour.sand==='ribbon') return {...base,uWood:rect('galets'),uWater:rect('eau'),
         uStone:rect('grille'),uSquare:rect('lime'),uRails:rect('foin'),uChalk:rect('grille')};
@@ -790,7 +796,7 @@ export class Ground3d {
             const {lava,jumps,gap}=t.circuit;
             return 'derapage-hazards-'+[lava?.length ?? 0,jumps.length,gap?.length ?? 0,t.boosts.length].join('-');
         }
-        const prefix=tour.sand==='regate' ? 'derapage-'+tour.folder+'-' : tour.sand==='bocage' ? 'derapage-bocage-' : tour.sand==='mountain' ? 'derapage-mountain-' : tour.sand==='vineyard' ? 'derapage-vineyard-' : tour.sand==='marsh' ? 'derapage-marsh-' : tour.sand==='ribbon' ? 'derapage-ribbon-' : tour.sand==='cliff' ? 'derapage-cliff-' : tour.sand==='museum' ? 'derapage-museum-' : tour.sand==='lavender' ? 'derapage-lavender-' : tour.sand==='alpine' ? 'derapage-alpine-' : tour.sand==='rain' ? 'derapage-rain-' : tour.sand==='gorges' ? 'derapage-gorges-' : tour.sand==='canyon' ? 'derapage-canyon-' : tour.sand==='fair' ? 'derapage-fair-' : tour.sand==='beach' ? 'derapage-arches-' : tour.sand ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
+        const prefix=tour.sand==='jardin' || tour.sand==='regate' ? 'derapage-'+tour.folder+'-' : tour.sand==='bocage' ? 'derapage-bocage-' : tour.sand==='mountain' ? 'derapage-mountain-' : tour.sand==='vineyard' ? 'derapage-vineyard-' : tour.sand==='marsh' ? 'derapage-marsh-' : tour.sand==='ribbon' ? 'derapage-ribbon-' : tour.sand==='cliff' ? 'derapage-cliff-' : tour.sand==='museum' ? 'derapage-museum-' : tour.sand==='lavender' ? 'derapage-lavender-' : tour.sand==='alpine' ? 'derapage-alpine-' : tour.sand==='rain' ? 'derapage-rain-' : tour.sand==='gorges' ? 'derapage-gorges-' : tour.sand==='canyon' ? 'derapage-canyon-' : tour.sand==='fair' ? 'derapage-fair-' : tour.sand==='beach' ? 'derapage-arches-' : tour.sand ? 'derapage-park-' : tour.canals ? 'derapage-canals-' : tour.frost ? 'derapage-frost-' : tour.coast ? 'derapage-coast-' : 'derapage-tour-';
         return prefix+String(t.boosts.length);
     }
     private track?: Track;
@@ -828,7 +834,7 @@ export class Ground3d {
                 const disk=tour && tour.folder!=='pres' && !tour.sand && !tour.hazards ? scene.textures.get(meadowKey('disque')) : texture;
                 const frames=meadowMaterials(name => (name==='acceleration' ? disk : texture).get(name),tour);
                 const tiles=tour?.hazards;
-                const means=tour?.sand==='regate' || tour?.sand==='bocage' || tour?.sand==='mountain' || tour?.sand==='vineyard' ? {bitume:[52,57,73],vibreur:[220,132,86]} : tour?.sand==='marsh' ? {bitume:[34,43,59],vibreur:[220,132,86]} : tour?.sand==='ribbon' ? {bitume:[52,57,73],vibreur:[220,132,86]} : tour?.sand==='cliff' ? {bitume:[59,60,74],vibreur:[220,132,86]} : tour?.sand==='museum' ? {bitume:[52,57,73],vibreur:[133,139,159]} : tour?.sand==='lavender' ? {bitume:[43,48,62],vibreur:[217,132,90]} : tour?.sand==='rain' ? {bitume:[43,48,74],vibreur:[156,140,165]} : tour?.sand==='gorges' || tour?.sand==='canyon' ? {bitume:[65,54,69],vibreur:[221,113,80]} : tour?.sand==='fair' ? {bitume:[40,49,73],vibreur:[224,103,103]} : tour?.sand==='beach' ? {bitume:[54,53,71],vibreur:[226,113,77]} : tour?.sand ? {bitume:[91,71,80],vibreur:[229,121,94]} : materials;
+                const means=tour?.sand==='jardin' || tour?.sand==='regate' || tour?.sand==='bocage' || tour?.sand==='mountain' || tour?.sand==='vineyard' ? {bitume:[52,57,73],vibreur:[220,132,86]} : tour?.sand==='marsh' ? {bitume:[34,43,59],vibreur:[220,132,86]} : tour?.sand==='ribbon' ? {bitume:[52,57,73],vibreur:[220,132,86]} : tour?.sand==='cliff' ? {bitume:[59,60,74],vibreur:[220,132,86]} : tour?.sand==='museum' ? {bitume:[52,57,73],vibreur:[133,139,159]} : tour?.sand==='lavender' ? {bitume:[43,48,62],vibreur:[217,132,90]} : tour?.sand==='rain' ? {bitume:[43,48,74],vibreur:[156,140,165]} : tour?.sand==='gorges' || tour?.sand==='canyon' ? {bitume:[65,54,69],vibreur:[221,113,80]} : tour?.sand==='fair' ? {bitume:[40,49,73],vibreur:[224,103,103]} : tour?.sand==='beach' ? {bitume:[54,53,71],vibreur:[226,113,77]} : tour?.sand ? {bitume:[91,71,80],vibreur:[229,121,94]} : materials;
                 Object.assign(this.uniforms,frames,padUniforms(t,tour ? t.boosts.length : undefined),{
                     ...(tiles ? {...hazardUniforms(t),uRockMean:tiles.rock.map(v=>v/255),uLavaMean:tiles.lava.map(v=>v/255)} : tour && !tour.coast ? {uBridge:bridgeAxis(t,tour)} : {}),
                     uLift:tiles || tour?.sand ? [0,0,0] : contrastLift(materials),uRoadMean:(tiles?.asphalt ?? means.bitume).map(v=>v/255),uStripeMean:(tiles?.stripe ?? means.vibreur).map(v=>v/255),
@@ -913,7 +919,7 @@ export class Ground3d {
         const top=this.tour ? view.horizon+PANORAMA_OVERLAP-1 : this.theme==='meadow' ? view.horizon-1 : 0;
         if(this.tour) {
             const bridge=this.uniforms.uBridge;
-            if(this.tour.sand==='regate' || this.tour.sand==='bocage' || this.tour.sand==='mountain' || this.tour.sand==='vineyard' || this.tour.sand==='marsh' || this.tour.sand==='ribbon' || this.tour.sand==='museum' || this.tour.sand==='cliff') {
+            if(this.tour.sand==='jardin' || this.tour.sand==='regate' || this.tour.sand==='bocage' || this.tour.sand==='mountain' || this.tour.sand==='vineyard' || this.tour.sand==='marsh' || this.tour.sand==='ribbon' || this.tour.sand==='museum' || this.tour.sand==='cliff') {
                 const {uDrift,uPixel,uRotation}=alpineView(t,camera,view,field.period);
                 Object.assign(this.uniforms,{uDrift,uPixel,uRotation});
                 if(this.tour.folder==='spis') {
