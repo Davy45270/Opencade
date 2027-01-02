@@ -23,7 +23,7 @@ export function riverView([x=0,y=0,dx=0,dy=0]:number[],camera:Vec):number[] {
 
 // Only the six-place renderer uses this field layout. The panorama covers
 // the sky and all depths beyond 99 units, including the old haze transition.
-export function tourFragment(pads:string[],padFunction:string,projection:string,range:number,relief:number,coast=false,frost=false,canals=false,zones:{kind:string}[]=[],park:boolean|Tour['sand']=false,sunset:boolean|'tesselles'|'brumes'=false):string {
+export function tourFragment(pads:string[],padFunction:string,projection:string,range:number,relief:number,coast=false,frost=false,canals=false,zones:{kind:string}[]=[],park:boolean|Tour['sand']=false,sunset:boolean|'tesselles'|'brumes'|'clairiere'=false):string {
     const lavender=park==='lavender';
     const alpine=park==='alpine';
     const wet=park==='rain';

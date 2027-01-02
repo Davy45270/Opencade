@@ -13,15 +13,16 @@ import { probe } from './derapage-ground3d-checks';
 
 const graniteDir=probe('granite');
 
-it.for(['bocage','regate','spis','jardin','tesselles','brumes'] as const)('%s granite has no periodic luminance bands on either world axis',(surface,ctx)=>{
+it.for(['bocage','regate','spis','jardin','tesselles','brumes','clairiere'] as const)('%s granite has no periodic luminance bands on either world axis',(surface,ctx)=>{
     const dir=graniteDir(ctx),binary=join(dir,'granite');
     // Flatten perspective on a 16 × 16 patch to compare equal world distances.
-    const mixed=surface==='tesselles' || surface==='brumes';
-    const sand=surface==='brumes' ? 'jardin' : surface==='spis' || surface==='tesselles' ? 'regate' : surface;
-    const input=tourShader(mixed ? 4 : 3,false,false,false,[],sand,mixed ? surface : surface==='spis').replace(/vec2 screen=[\s\S]*?mark=texture2D\(uMark,uv\);/,
+    const autumn=surface==='clairiere';
+    const mixed=autumn || surface==='tesselles' || surface==='brumes';
+    const sand=autumn || surface==='brumes' ? 'jardin' : surface==='spis' || surface==='tesselles' ? 'regate' : surface;
+    const input=tourShader(autumn ? 5 : mixed ? 4 : 3,false,false,false,[],sand,mixed ? surface : surface==='spis').replace(/vec2 screen=[\s\S]*?mark=texture2D\(uMark,uv\);/,
         'vec2 w=8.*outTexCoord,screen=vec2(180.,400.);float y=400.,depth=10.,aa=.03;vec4 field=vec4(0.),mark=vec4(.5,0.,.5,.5);');
     const shader=join(dir,'granite.frag');
-    writeFileSync(shader,surface==='brumes' ? input.replace('void main()', '#define uAsphalt vec4(3.5/2048.,731.5/1085.,301./2048.,301./1085.)\nvoid main()') :
+    writeFileSync(shader,autumn || surface==='brumes' ? input.replace('void main()', '#define uAsphalt vec4(3.5/2048.,731.5/1085.,301./2048.,301./1085.)\nvoid main()') :
         surface==='tesselles' ? input.replace('void main()', '#define uAsphalt vec4(795.5/2048.,731.5/1332.,301./2048.,301./1332.)\nvoid main()') : input);
     const fd=openSync(shader,'r');
     const pixels=execFileSync(binary,['public/derapage/'+surface+'/piste.webp'],{stdio:[fd,'pipe','pipe'],maxBuffer:2**21,

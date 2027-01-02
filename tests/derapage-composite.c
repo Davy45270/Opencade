@@ -1,6 +1,25 @@
 // Replay the Phaser ground and the projected background triangles in display order.
 #include "derapage-egl.h"
 #include <string.h>
+#ifdef VINEYARD
+#include <webp/decode.h>
+static unsigned char *painting(const char *key,int *w,int *h){
+    char path[128];
+    snprintf(path,sizeof path,"public/derapage/clairiere/%s.webp",key);
+    FILE *f=fopen(path,"rb");
+    if(!f) exit(18);
+    fseek(f,0,SEEK_END);
+    size_t size=ftell(f);
+    rewind(f);
+    unsigned char *data=malloc(size);
+    if(fread(data,1,size,f)!=size) exit(19);
+    fclose(f);
+    unsigned char *rgba=WebPDecodeRGBA(data,size,w,h);
+    free(data);
+    if(!rgba) exit(20);
+    return rgba;
+}
+#endif
 
 static void linkProgram(const char *vertex,const char *fragment) {
     program=glCreateProgram();
@@ -27,9 +46,10 @@ static void texture(int unit,int size) {
     free(data);
 }
 int main(int argc,char **argv) {
-    int shore=argc==5 && !strcmp(argv[4],"shore");
+    int clipped=argc==6,vineyard=clipped && !strcmp(argv[5],"vines");
+    int shore=(clipped && strcmp(argv[5],"road")) || (argc==5 && !strcmp(argv[4],"shore"));
     int sharp=argc==5 && !shore;
-    if(!sharp && !shore && argc!=4) return 1;
+    if(!sharp && !shore && !clipped && argc!=4) return 1;
     int w=atoi(argv[1]),h=atoi(argv[2]),status=start(w,h);
     if(status) return status;
     char fragment[65536]={0};
@@ -37,14 +57,14 @@ int main(int argc,char **argv) {
     if(!source || !fread(fragment,1,sizeof fragment-1,source)) return 6;
     fclose(source);
     char walls[32768]={0};
-    if(sharp) {
+    if(sharp || clipped) {
         source=fopen(argv[4],"r");
         if(!source || !fread(walls,1,sizeof walls-1,source)) return 14;
         fclose(source);
     }
     linkProgram("attribute vec4 p;attribute float z;varying vec2 uv;"
         "void main(){uv=p.zw;gl_Position=z==0.?vec4(p.xy,0.,1.):vec4(p.xy*z,z-4.,z);}",
-        sharp ? walls : "precision highp float; varying vec2 uv; uniform vec4 ink; uniform sampler2D mask;"
+        sharp || clipped ? walls : "precision highp float; varying vec2 uv; uniform vec4 ink; uniform sampler2D mask;"
         "void main(){if(texture2D(mask,uv).a<.5)discard;gl_FragColor=ink;}");
     GLuint mesh=program;
     linkProgram("attribute vec2 p; uniform float uTop; varying vec2 outTexCoord;"
@@ -53,6 +73,17 @@ int main(int argc,char **argv) {
     texture(5,256);
     texture(1,16);
     int pages=getchar();
+#ifdef VINEYARD
+    if(vineyard){
+        int x,y;
+        unsigned char *data=painting("piste",&x,&y);
+        unsigned char *flip=malloc(x*y*4);
+        for(int j=0;j<y;j++) memcpy(flip+4*x*j,data+4*x*(y-1-j),4*x);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,x,y,0,GL_RGBA,GL_UNSIGNED_BYTE,flip);
+        free(flip);
+        WebPFree(data);
+    }
+#endif
     glActiveTexture(GL_TEXTURE2);
     for(int id=0;id<=pages;id++) {
         unsigned char header[4]={1,0,1,0};
@@ -67,6 +98,14 @@ int main(int argc,char **argv) {
         glPixelStorei(GL_UNPACK_ALIGNMENT,1);
         glTexImage2D(GL_TEXTURE_2D,0,GL_ALPHA,x,y,0,GL_ALPHA,GL_UNSIGNED_BYTE,mask);
         free(mask);
+#ifdef VINEYARD
+        if(vineyard && id){
+            const char *names[]={"","piste","lieu1","lieu2","lieu3","lieu4","lieu5","lieu6","obstacles"};
+            unsigned char *data=painting(names[id],&x,&y);
+            glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,x,y,0,GL_RGBA,GL_UNSIGNED_BYTE,data);
+            WebPFree(data);
+        }
+#endif
     }
     glEnableVertexAttribArray(0);
     glEnable(GL_BLEND);
@@ -80,6 +119,7 @@ int main(int argc,char **argv) {
     int n;
     while(scanf("%63s%d",name,&n)==2) {
         if(!strcmp(name,"frame")) {
+            glColorMask(1,1,1,1);
             glDepthMask(GL_TRUE);
             glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
             glDepthFunc(GL_LEQUAL);
@@ -95,6 +135,7 @@ int main(int argc,char **argv) {
                     glUseProgram(program);
                     glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,quad);
                     glDrawArrays(GL_TRIANGLE_STRIP,0,4);
+                    if(vineyard) glColorMask(0,1,1,1);
                 } else {
                     if(sharp) {
                         float x,y,z,a,b,c,d,left,right,width,height;
@@ -107,15 +148,16 @@ int main(int argc,char **argv) {
                         glUniform4f(glGetUniformLocation(mesh,"rockLimits"),left,right,width/3,height/3);
                         glUniform1i(glGetUniformLocation(mesh,"sheet"),2);
                     }
-                    glBindTexture(GL_TEXTURE_2D,20+id);
+                    glBindTexture(GL_TEXTURE_2D,20+abs(id));
                     GLfloat *points=malloc(5*count*sizeof(float));
                     if(fread(points,sizeof(float),count*5,stdin)!=(size_t)count*5) return 10;
                     if(sharp) for(int j=3;j<count*5;j+=5) points[j]=1-points[j];
                     glUseProgram(mesh);
-                    glUniform4f(glGetUniformLocation(mesh,"ink"),0,0,1,alpha);
+                    glUniform4f(glGetUniformLocation(mesh,"ink"),id<0,0,1,alpha);
                     if(points[4]>0) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
                     glDepthMask(alpha>=1);
                     glUniform1i(glGetUniformLocation(mesh,"mask"),2);
+                    if(clipped) glUniform1i(glGetUniformLocation(mesh,"sheet"),2);
                     glEnableVertexAttribArray(1);
                     glVertexAttribPointer(1,1,GL_FLOAT,GL_FALSE,20,points+4);
                     glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,20,points);
@@ -132,6 +174,13 @@ int main(int argc,char **argv) {
             float v[4];
             if(n>4 || n<1) return 11;
             for(int j=0;j<n;j++) if(scanf("%f",v+j)!=1) return 12;
+            if(clipped){
+                glUseProgram(mesh);
+                GLint m=glGetUniformLocation(mesh,name);
+                if(n==4) glUniform4fv(m,1,v);
+                glUniform2f(glGetUniformLocation(mesh,"resolution"),w,h);
+                glUseProgram(program);
+            }
             if(n==4) glUniform4fv(location,1,v);
             else if(n==3) glUniform3fv(location,1,v);
             else if(n==2) glUniform2fv(location,1,v);

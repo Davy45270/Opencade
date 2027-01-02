@@ -9,7 +9,7 @@ import { sailing } from '../src/games/derapage/regate-view';
 import { billboards, tourBatches } from '../src/games/derapage/tour-view';
 import { tourCamera } from '../src/games/derapage/view3d';
 
-test.each([12,13,5,15,16])('course %i brings distant silhouettes into view below 24 pixels',level=>{
+test.each([12,13,5,15,16,18])('course %i brings distant silhouettes into view below 24 pixels',level=>{
     const track=new Engine(level,28).track,tour=required(tours[level]);
     const pages=new Map(['piste',...tour.places.map(place=>place.page)].map(page=>
         [page,JSON.parse(readFileSync('public/derapage/'+tour.folder+'/'+page+'.json','utf8')) as Atlas]));
@@ -28,7 +28,7 @@ test.each([12,13,5,15,16])('course %i brings distant silhouettes into view below
                 const subject=sail ?? item.world;
                 for(let d=181;d>=90;d--) {
                     const camera={x:subject.x-d,y:subject.y,angle:0};
-                    const batch=tourBatches(track,tour,pages,camera,tour.folder==='brumes' ? station(track,item.index) : along,width,0,false,rows*3/640).find(b=>{
+                    const batch=tourBatches(track,tour,pages,camera,tour.autumn || tour.folder==='brumes' ? station(track,item.index) : along,width,0,false,rows*3/640).find(b=>{
                         if(b.page!==place.page || !b.indices.length) return false;
                         const x=required(b.vertices[2])*w,y=required(b.vertices[3])*h;
                         return x>=f.x && y>=f.y && x<f.x+f.w && y<f.y+f.h;

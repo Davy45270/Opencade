@@ -28,7 +28,7 @@ const topCases: TreeCase[] = [
 ];
 const rearCases: TreeCase[] = [
     [11, 'bocage', ['soucheBocage']], [10, 'chevres', ['soucheMontagne']], [4, 'rocher', []], [6, 'rubans', ['soucheCol']], [7, 'roseaux', ['soucheMarais']], [8, 'lavandes', ['soucheFleurie']], [12, 'regate', ['tonneauPort']], [13, 'spis', ['tonneauSpi']], [15, 'tesselles', ['bacFleurs']], [5, 'jardin', ['bacBuis']], [25, 'relief', ['sapin', 'epicea', 'meleze']],
-    [16, 'brumes', ['bacFleurs']], [27, 'alpin', ['soucheAlpine']],
+    [18, 'automne', ['bacFleurs']], [16, 'brumes', ['bacFleurs']], [27, 'alpin', ['soucheAlpine']],
 ];
 test('Z44 arbres dessinés par David : essences selon l’ambiance, vue de dessus d’en haut, vue de côté en 3D', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop-chromium');

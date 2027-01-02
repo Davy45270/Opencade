@@ -118,7 +118,7 @@ test.each([390,844])('dry cargo and floating plants at all 96 stations at %i',co
     expect(seen.size).toBeGreaterThan(18);
 });
 
-test.each([12,13,15,16])('open quay %i has spaced posts on paving with a continuous rope',level=>{
+test.each([12,13,15,16,18])('open quay %i has spaced posts on paving with a continuous rope',level=>{
     const route=new Engine(level,28).track,tour=required(tours[level]);
     const cols=844,rows=390,width=cols*640/rows;
     tourCamera(width,tour.camera);
@@ -126,6 +126,7 @@ test.each([12,13,15,16])('open quay %i has spaced posts on paving with a continu
     const signatures:Record<number,string>={
         12:'6e4f45a5afc5ed25b21b987a15e98e77bce3c2bd6bb11a773347569d40eb9763',
         13:'7daf9baab3012d80a408e50c992f568fafae76bacef28bcaa7ba253549dc4f8e',
+        18:'33ef1acdc7888e83260ecbb0aea72431e2ddf2130d61dcfa9f3dd22280c113ed',
         16:'c9344bf31fa7774459d35aaf3ca6db65dd9485f401f4ace5997c9300a911ed06',
         15:'f55edc0beade676886f1ae03035c3f805985945a606b1b8480f9bf4cf41c5802',
     };

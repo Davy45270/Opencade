@@ -26,8 +26,9 @@ async function sky(page: Page, level: number, angle: number): Promise<Sky | null
 const cases: [number, string][] = [[25, 'relief'], [16, 'bambou'], [18, 'automne']];
 test('Z45 horizon dessiné par David dans le ciel 3D : celui de la coupe, raccordé, qui défile avec le cap', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop-chromium');
-    // Both bamboo tracks have paintings. Exercise their common backup.
+    // Exercise the shared skies when the bamboo and vineyard paintings fail to load.
     await page.route('**/derapage/brumes/piste.webp',route=>route.fulfill({status:200,body:'incomplete'}));
+    await page.route('**/derapage/clairiere/piste.webp',route=>route.fulfill({status:200,body:'incomplete'}));
     await page.goto('/?test=1#/derapage');
     await page.waitForFunction(() => Boolean(window.__DERAPAGE_TEST__));
     await page.locator('#resume').click();

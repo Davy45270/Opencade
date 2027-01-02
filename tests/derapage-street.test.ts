@@ -1,3 +1,4 @@
+import { clairiereShift } from '../src/games/derapage/clairiere';
 import { brumesShift } from '../src/games/derapage/brumes';
 import { tessellesShift } from '../src/games/derapage/tesselles';
 import { gardenHorizon, jardinShift } from '../src/games/derapage/jardin';
@@ -78,6 +79,7 @@ function raster({sheets,masks,track,tour}:ReturnType<typeof course>,cols:number,
                 const cx=w*(v(2)+v(16))/2,cy=h*(v(3)+v(10))/2;
                 const name=page+(boxes.find(([,{frame:f}])=>cx>=f.x && cx<f.x+f.w && cy>=f.y && cy<f.y+f.h)?.[0] ?? '');
                 if(!testing || (write ? alpha<1 || submitted>0 : alpha!==fades[submitted++])) ordered=false;
+                if(v(6)>110) continue; // Procedural cloud coordinates repeat outside the atlas.
                 // The inner arris and the two exit slopes have oblique
                 // edges. Rasterize the submitted triangles individually.
                 if(v(6)<0 || ((tour.sand==='cliff' || tour.sand==='jardin' || tour.sand==='regate' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon' || tour.sand==='museum') && (v(0)!==v(7) || v(14)!==v(28)))) {
@@ -155,7 +157,7 @@ function raster({sheets,masks,track,tour}:ReturnType<typeof course>,cols:number,
                 const page=local?.page ?? 'obstacles',sheet=required(sheets.get(page));
                 const {w,h}=sheet.meta.size;
                 const f=local?.obstacle ? required(sheet.frames[local.obstacle]).frame : base;
-                const [foot,pivot]=tour.folder==='brumes' ? [125,81.5] as const : local?.obstacle==='bacFleurs' ? [118,81] as const : local?.obstacle==='bacBuis' ? [77,61.5] as const :
+                const [foot,pivot]=tour.autumn ? [103,83.5] as const : tour.folder==='brumes' ? [125,81.5] as const : local?.obstacle==='bacFleurs' ? [118,81] as const : local?.obstacle==='bacBuis' ? [77,61.5] as const :
                     local?.obstacle==='tonneauSpi' ? [141,81.5] as const :
                     local?.obstacle==='tonneauPort' ? [129,77.5] as const :
                     local?.obstacle==='soucheBocage' ? [153,80.5] as const :
@@ -250,7 +252,7 @@ test.each([[0,17,-6.392,0],[0,95,14.12,0],[26,45,-40,0],[26,45,-40,1],[26,45,-40
         expect(worst).toBeLessThanOrEqual(.03);
     },20000);
 
-test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,28,29])('all spans fade continuously on course %i',level=>{
+test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,23,24,26,27,28,29])('all spans fade continuously on course %i',level=>{
     const c=course(level);
     const {draw,check}=raster(c,211,98);
     let peak=0;
@@ -407,14 +409,14 @@ test.each([3,14])('course %i keeps stalls and a second row visible after the dep
     pass.check();
 },20000);
 
-test.each([1,3,4,5,6,7,8,9,10,11,12,13,14,15,16,21,24,27,29])('course %i crowds survive depth testing in the six approaches',level=>{
+test.each([1,3,4,5,6,7,8,9,10,11,12,13,14,15,16,18,21,24,27,29])('course %i crowds survive depth testing in the six approaches',level=>{
     const c=town(level);
     for(const [cols,rows,half] of [[844,390,2.565],[390,844,4.311]] as const) {
         const view=640*cols/rows,pass=raster(c,cols,rows,view,true);
         tourCamera(view,c.tour.camera);
-        for(const [j,i] of (c.tour.folder==='brumes' ? [2,11,23,40,64,77] : c.tour.folder==='tesselles' ? [4,15,30,41,57,76] : level===5 ? [16,31,41,49,61,75] : level===13 ? [4,19,36,47,66,91] : level===12 ? [3,15,32,51,68,91] : level===11 ? [5,26,40,53,68,82] : level===10 ? [2,17,31,47,66,78] : level===9 ? [11,22,40,49,67,85] : level===7 ? [6,24,36,45,59,81] : level===6 ? [5,25,38,46,64,82] : level===4 ? [0,18,31,44,69,91] : level===1 ? [0,19,33,44,62,77] : level===8 ? [5,18,33,51,65,77] : level===27 ? [5,18,38,51,64,81] : level===21 ? [5,22,40,51,58,77] : level===29 ? [0,18,38,52,56,86] : level===24 ? [0,17,28,45,53,80] : level===3 ? [1,16,32,46,62,82] : [1,19,35,44,60,80]).entries()) {
+        for(const [j,i] of (c.tour.autumn ? [3,15,29,41,64,84] : c.tour.folder==='brumes' ? [2,11,23,40,64,77] : c.tour.folder==='tesselles' ? [4,15,30,41,57,76] : level===5 ? [16,31,41,49,61,75] : level===13 ? [4,19,36,47,66,91] : level===12 ? [3,15,32,51,68,91] : level===11 ? [5,26,40,53,68,82] : level===10 ? [2,17,31,47,66,78] : level===9 ? [11,22,40,49,67,85] : level===7 ? [6,24,36,45,59,81] : level===6 ? [5,25,38,46,64,82] : level===4 ? [0,18,31,44,69,91] : level===1 ? [0,19,33,44,62,77] : level===8 ? [5,18,33,51,65,77] : level===27 ? [5,18,38,51,64,81] : level===21 ? [5,22,40,51,58,77] : level===29 ? [0,18,38,52,56,86] : level===24 ? [0,17,28,45,53,80] : level===3 ? [1,16,32,46,62,82] : [1,19,35,44,60,80]).entries()) {
             const place=required(c.tour.places[j]),p=required(c.track.points[i]),q=required(c.track.points[i+1]);
-            const camera={...p,shift:c.tour.folder==='brumes' ? brumesShift(i,view) : c.tour.folder==='tesselles' ? tessellesShift(i,view) : level===5 ? jardinShift(i,view) : level===13 ? spisShift(i,view) : level===12 ? regateShift(i,view) : level===11 ? bocageShift(i,view) : level===10 ? mountainShift(i,view) : level===9 ? vineyardShift(i,view) : level===7 ? marshShift(i,view) : 0,angle:Math.atan2(q.y-p.y,q.x-p.x)};
+            const camera={...p,shift:c.tour.autumn ? clairiereShift(i,view) : c.tour.folder==='brumes' ? brumesShift(i,view) : c.tour.folder==='tesselles' ? tessellesShift(i,view) : level===5 ? jardinShift(i,view) : level===13 ? spisShift(i,view) : level===12 ? regateShift(i,view) : level===11 ? bocageShift(i,view) : level===10 ? mountainShift(i,view) : level===9 ? vineyardShift(i,view) : level===7 ? marshShift(i,view) : 0,angle:Math.atan2(q.y-p.y,q.x-p.x)};
             for(const frame of [0,20]) {
                 pass.draw(tourBatches(c.track,c.tour,c.sheets,camera,station(c.track,i),view,frame,false,rows*3/640,half).filter(b=>b.depth>3),camera);
                 const {names,alpha}=pass.owners();
@@ -614,14 +616,14 @@ test.each(phones)('course 29 reveals the town at the slot exit at %i × %i',(col
     pass.check();
 },20000);
 
-test.each([1,4,5,6,7,8,9,10,11,12,13,15,16,21,24,27,29])('course %i keeps the painted finish in sight on approach and looking back',level=>{
+test.each([1,4,5,6,7,8,9,10,11,12,13,15,16,18,21,24,27,29])('course %i keeps the painted finish in sight on approach and looking back',level=>{
     const c=town(level);
     for(const [cols,rows,half] of phones) {
         const view=640*cols/rows,pass=raster(c,cols,rows,view,true);
         tourCamera(view,c.tour.camera);
         for(const i of c.tour.resident?.obstacle==='bacFleurs' || level===1 || level===4 || level===6 || level===7 || level===5 || level===13 || level===12 || level===11 || level===10 || level===9 || level===8 ? [88,89,90,91,92,93,94,95,9] : level===27 ? [85,86,87,88,89,90,91,92,93,94,95,9] : [89,90,level===24 ? 92 : 91,8]) {
             const p=required(c.track.points[i]),q=required(c.track.points[(i+1)%c.track.points.length]);
-            const camera={...p,shift:c.tour.folder==='brumes' ? brumesShift(i,view) : c.tour.folder==='tesselles' ? tessellesShift(i,view) : level===5 ? jardinShift(i,view) : level===13 ? spisShift(i,view) : level===12 ? regateShift(i,view) : level===11 ? bocageShift(i,view) : level===10 ? mountainShift(i,view) : level===9 ? vineyardShift(i,view) : level===7 ? marshShift(i,view) : 0,angle:Math.atan2(q.y-p.y,q.x-p.x)+(i<10 ? Math.PI : 0)};
+            const camera={...p,shift:c.tour.autumn ? clairiereShift(i,view) : c.tour.folder==='brumes' ? brumesShift(i,view) : c.tour.folder==='tesselles' ? tessellesShift(i,view) : level===5 ? jardinShift(i,view) : level===13 ? spisShift(i,view) : level===12 ? regateShift(i,view) : level===11 ? bocageShift(i,view) : level===10 ? mountainShift(i,view) : level===9 ? vineyardShift(i,view) : level===7 ? marshShift(i,view) : 0,angle:Math.atan2(q.y-p.y,q.x-p.x)+(i<10 ? Math.PI : 0)};
             const batches=tourBatches(c.track,c.tour,c.sheets,camera,station(c.track,i),view,0,false,rows*3/640,half);
             pass.draw(batches.filter(b=>b.depth>3),camera);
             const {names,alpha}=pass.owners(),key=meadowKey('lieu1')+'arrivee';
@@ -699,7 +701,7 @@ test('course 27 shows the opaque mill above the last bend in both poses',()=>{
     }
 },20000);
 
-test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,28,29].flatMap(level=>[390,844].map(cols=>[level,cols] as const)))(
+test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,23,24,26,27,28,29].flatMap(level=>[390,844].map(cols=>[level,cols] as const)))(
     'opaque roadside paintings survive composition on course %i at width %i',(level,cols)=>{
         const c=course(level),{track,tour,sheets,masks}=c;
         const rows=1234-cols,scale=rows/640,width=cols/scale;
@@ -1146,6 +1148,27 @@ test.each([390,844])('brumes landmarks after depth testing at %i',cols=>{
     pass.check();
 });
 
+test.each([390,844])('clairiere landmarks after depth testing at %i',cols=>{
+    const c=town(18),{track,tour,sheets}=c;
+    const rows=1234-cols,view=640*cols/rows;
+    const pass=raster(c,cols,rows,view,true);
+    const landmarks=['voute','tour','cep','vernisse','vis','roue'];
+    for(const [j,i] of [3,15,29,41,64,84].entries()) {
+        const p=required(track.points[i]),q=required(track.points[i+1]);
+        const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x),shift:clairiereShift(i,view)};
+        tourCamera(view,tour.camera);
+        const batches=tourBatches(track,tour,sheets,camera,station(track,i),view,36,false,rows*3/640,cols===390 ? 4.311 : 2.565)
+            .filter(b=>b.depth>3 && b.depth<100);
+        pass.draw(batches,camera);
+        const {names,alpha}=pass.owners();
+        const key=meadowKey('lieu'+String(j+1))+required(landmarks[j]);
+        const pixels=names.filter((name,k)=>name===key && required(alpha[k])>.99).length;
+        console.log({cols,i,pixels});
+        expect.soft(pixels,key).toBeGreaterThan(cols===390 ? 9000 : 2100);
+    }
+    pass.check();
+});
+
 test.each([390,844])('jardin landmarks after depth testing at %i',cols=>{
     const c=town(5),{track,tour,sheets}=c;
     const rows=1234-cols,view=640*cols/rows;
@@ -1290,3 +1313,79 @@ test.each([390,844])('brumes animal pairs clear the foreground at %i',cols=>{
     console.log({cols,heights});
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(cols===844 ? 90 : 65);
 },60000);
+test.each([390,844])('clairiere animal pairs clear the foreground at %i',cols=>{
+    const c=town(18),{track,tour,sheets}=c;
+    const rows=1234-cols,view=640*cols/rows;
+    const pass=raster(c,cols,rows,view,true);
+    tourCamera(view,tour.camera);
+    const pairs=['blaireaux','chouettes','ecureuils','faons','herissons','canards'];
+    const heights=pairs.map(()=>0);
+    for(const [i,p] of track.points.entries()) {
+        const q=required(track.points[(i+1)%96]);
+        const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x),shift:clairiereShift(i,view)};
+        const batches=tourBatches(track,tour,sheets,camera,station(track,i),view,36,false,rows*3/640,cols===390 ? 4.311 : 2.565);
+        pass.draw(batches.filter(b=>b.depth>3 && b.depth<100),camera);
+        const {names,alpha}=pass.owners();
+        const lines=pairs.map(()=>new Set<number>());
+        const ids=new Map<string,Set<number>>();
+        for(const [j,key] of pairs.entries()) for(const pose of [1,2])
+            ids.set(meadowKey('lieu'+String(j+1))+key+String(pose),required(lines[j]));
+        names.forEach((name,k)=>{
+            if(required(alpha[k])>.99) ids.get(name)?.add(Math.floor(k/cols));
+        });
+        lines.forEach((set,j)=>{ heights[j]=Math.max(required(heights[j]),set.size); });
+    }
+    pass.check();
+    console.log({cols,heights});
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(cols===844 ? 90 : 65);
+},60000);
+
+test.each([390,844])('the entire glazed granary emerges and stays in frame at %i',cols=>{
+    const c=town(18),{track,tour,sheets}=c;
+    const rows=1234-cols,view=640*cols/rows;
+    const pass=raster(c,cols,rows,view,true),isolated=raster(c,cols,rows,view);
+    tourCamera(view,tour.camera);
+    const key=meadowKey('lieu4')+'vernisse';
+    for(const i of [40,41,42]) {
+        const p=required(track.points[i]),q=required(track.points[i+1]);
+        const camera={...p,angle:Math.atan2(q.y-p.y,q.x-p.x),shift:clairiereShift(i,view)};
+        const scene=tourBatches(track,tour,sheets,camera,station(track,i),view,36,false,rows*3/640,cols===390 ? 4.311 : 2.565);
+        const sheet=required(sheets.get('lieu4')),f=required(sheet.frames.vernisse).frame;
+        const granary=required(scene.find(b=>{
+            if(b.page!=='lieu4' || b.depth<=3 || b.plane) return false;
+            const x=required(b.vertices[2])*sheet.meta.size.w,y=required(b.vertices[3])*sheet.meta.size.h;
+            return x>=f.x && x<f.x+f.w && y>=f.y && y<f.y+f.h;
+        }));
+        const v=granary.vertices,ys=v.filter((_,k)=>k%4===1);
+        const base=Math.max(...ys),height=base-Math.min(...ys);
+        for(const b of scene) if(b.fog && b.depth>granary.depth && (b.alpha ?? 1)>.5)
+            expect.soft(b.vertices[1]).toBeGreaterThan(base);
+        // Compare the wall below the eaves and the roof separately after
+        // depth testing, including the flower tubs at their collision feet.
+        const wall=(k:number)=>Math.floor(k/cols)*640/rows>base-height*.27;
+        function counts(render:typeof pass) {
+            const {names}=render.owners();
+            let roof=0,facade=0;
+            names.forEach((name,k)=>{
+                if(name===key) {
+                    if(wall(k)) facade++;
+                    else roof++;
+                }
+            });
+            return {roof,facade};
+        }
+        isolated.draw([granary]);
+        const all=counts(isolated);
+        pass.draw(scene.filter(b=>b.depth>3 && b.depth<100 && !b.fog),camera);
+        const seen=counts(pass);
+        console.log({cols,i,all,seen});
+        expect.soft(seen.roof).toBeGreaterThan(all.roof*.94);
+        expect.soft(seen.facade).toBeGreaterThan(all.facade*.7);
+        expect.soft(seen.facade).toBeGreaterThan(cols===390 ? 10000 : 2800);
+        const xs=v.filter((_,k)=>k%4===0);
+        expect.soft(Math.min(...xs)).toBeGreaterThanOrEqual(180-view/2);
+        expect.soft(Math.max(...xs)).toBeLessThanOrEqual(180+view/2);
+    }
+    pass.check();
+    isolated.check();
+});

@@ -5,6 +5,7 @@ import type { Batch } from './street-view';
 import type { Atlas } from './meadow-atlas';
 import { street } from './street';
 import { layout, type Tour, halfWidth, offset, station } from './places';
+import { autumnGroves } from './clairiere-view';
 import { banks } from './brumes-blocks';
 import { roadClearance } from './scenery';
 
@@ -97,7 +98,8 @@ export function groundCover(name:string) {
 // Anchor the moss in the same depth plane as the flowers. Sample a
 // continuous patch of turf in screen space, including the curved ends.
 export function mossBed(layer:Batch,atlas:Atlas,plant:Vec & {width:number;near?:boolean},p:{x:number;y:number;scale:number},detail:number,zoom:number) {
-    const f=required(atlas.frames.herbe).frame,{w,h}=atlas.meta.size;
+    const key='herbe';
+    const f=required(atlas.frames[key]).frame,{w,h}=atlas.meta.size;
     const span=detail*Math.min(plant.width*(plant.near ? 1.08 : 1.18)*p.scale,1.88*(f.w-1)/zoom);
     const rise=span*((plant.near ? .335 : .25)+.07*Math.sin(plant.y));
     const column=(u:number)=>{
@@ -126,22 +128,23 @@ export function gardenView(track:Track,tour:Tour,camera:Camera,width:number) {
     }
     const banksInView:Plant[]=[];
     const chosen=new Map<string,{plant:Plant;score:number}>();
-    for(const plant of groves(track)) {
+    for(const plant of tour.autumn ? autumnGroves(track) : groves(track)) {
         const p=projectPoint(plant,camera);
         if(!p || p.depth>(plant.near ? width<640 ? 40 : 22 : 69)) continue;
         const r=plant.width*p.scale/2;
         if(p.y>640+r || Math.abs(p.x-180)>width/2+r) continue;
-        if(pairs.some(q=>p.depth<q.depth && p.y-q.y<r*.88 && Math.abs(q.x-p.x)<q.scale*4.5+r*.88)) continue;
+        if((!tour.autumn || p.y<(width<640 ? 445 : 422)) && pairs.some(q=>p.depth<q.depth && p.y-q.y<r*.88 && Math.abs(q.x-p.x)<q.scale*4.5+r*.88)) continue;
         const bed=groundCover(plant.name);
-        if((bed && p.y<365) || plant.name.startsWith('massif')) {
+        if(tour.autumn ? !plant.near : (bed && p.y<365) || plant.name.startsWith('massif')) {
             banksInView.push(plant);
             continue;
         }
 
         // The foreground keeps one flowering clump per drawing. The
-        // intervening roots still carry their continuous carpet of moss.
-        const target=plant.page!=='piste' ? 413 : bed ? 475 : 522;
-        const score=Math.abs(p.y-target)+.13*Math.abs(p.x-180);
+        // lower ground cover on the bamboo banks stays continuous.
+        const target=tour.autumn ? 609 : plant.page!=='piste' ? 413 : bed ? 475 : 522;
+        const score=Math.abs(p.y-target)+.13*Math.abs(p.x-180)+
+            (tour.autumn ? 3*Math.max(0,Math.abs(p.x-180)+r*.45-width/2) : 0);
         const previous=chosen.get(plant.name);
         if(!previous || score<previous.score) {
             if(bed && previous) banksInView.push({...previous.plant,name:'herbe'});
@@ -211,5 +214,5 @@ export function dryFeet(track:Track,tour:Tour,mark:Uint8Array,n:number,x0:number
         else island(p,Math.min(7,Math.max(2,p.width*.29)));
     }
     for(const tree of track.trees) island(tree,tree.radius);
-    for(const plant of groves(track)) island(plant,plant.near ? .75 : .48);
+    for(const plant of tour.autumn ? autumnGroves(track) : groves(track)) island(plant,tour.autumn ? (plant.near ? 1.65 : 1.99) : plant.near ? .75 : .48);
 }

@@ -37,6 +37,7 @@ interface FrameRect { x:number; y:number; w:number; h:number }
 export function residentScale(tour:Tour,page:string):number {
     if(tour.sand==='museum') return page==='lieu1' ? 1 : .76;
     if(tour.folder==='spis' && page==='lieu3') return .82;
+    if(tour.autumn && page==='lieu4') return .95;
     if(tour.folder==='brumes' && page==='lieu2') return .92;
     if(tour.sand==='jardin') return page==='lieu1' || page==='obstacles' ? 1 : page==='lieu4' ? .82 : .75;
     if(tour.sand==='regate') return page==='lieu1' || page==='obstacles' ? 1 : .78;
@@ -176,11 +177,13 @@ export class MeadowAtlas {
         else if(name==='variete') names=Object.keys(collections[this.kit].decor);
         else if(name==='arbres') names=[...new Set(paintedTrees[this.kit])];
         else names=(shared[name] ?? poses+(name.endsWith('-rival') ? turned : '')).split(' ');
+        if(tour?.autumn && name==='piste') names.push('bordSable');
         if(tour?.folder==='brumes' && name==='piste') names.push('bordSable','massif0','massif3',...['mousse','iris','canne','oyat','azalee','fougere'].flatMap(key=>[key+'0',key+'1']),...Array.from({length:8},(_,i)=>'ilot'+String(i)));
         if(tour?.folder==='tesselles' && name==='piste') names.push('piedTurquoise','brasTurquoise','piedCorail','brasCorail','piedCitron','brasCitron','chalutier0','chalutier1','balise');
         if((tour?.folder==='tesselles' || tour?.folder==='spis' || tour?.sand==='jardin') && name==='piste') for(let i=0;i<4;i++) {
             names.push('brin'+String(i));
-            if(tour.folder!=='brumes') names.push('ponton'+String(i));
+            if(tour.autumn) names.push('massif'+String(i));
+            else if(tour.folder!=='brumes') names.push('ponton'+String(i));
         }
         if((tour?.sand==='jardin' || tour?.sand==='regate') && name==='piste') names.push('embruns');
         if(tour?.sand==='bocage' && name==='piste') names.push('petale');

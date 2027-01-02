@@ -1,3 +1,4 @@
+import { orchardTub } from './clairiere-view';
 import { sprays } from './brumes-view';
 import { FountainClock } from './jardin-view';
 import { FIXED_MS } from '../../engines/derapage/engine';
@@ -109,7 +110,7 @@ export class Meadow extends MeadowAtlas {
         if(!this.tour) return;
         this.view ??= new TourView(this.owner,this.tour);
         this.view.draw(tourBatches(track,this.tour,this.sheets,camera,along,width,this.frame,this.reduced,this.zoom,half,hudBottom,
-            this.tour.sand==='jardin' && !this.reduced ? this.fountain.sample(track,along,this.frame*FIXED_MS,this.tour.folder==='brumes' ? sprays : undefined) : undefined));
+            this.tour.sand==='jardin' && !this.tour.autumn && !this.reduced ? this.fountain.sample(track,along,this.frame*FIXED_MS,this.tour.folder==='brumes' ? sprays : undefined) : undefined));
         if(this.tour.folder==='brumes' && !this.reduced) for(let i=0;i<12;i++) {
             const t=this.frame*.021+i*7.4;
             this.sprite('effets','petale',180+width*Math.sin(i*31.7+t*.09)*.46,
@@ -248,7 +249,12 @@ export class Meadow extends MeadowAtlas {
     private settle(first:number,z:number):void {
         for(let i=first;i<this.count;i++) this.view?.settle(required(this.pool[i]),required(this.pages[i]),z);
     }
-    obstacle(tree:Vec & Pick<Scenery,'radius'|'obstacle'|'paint'>,a:Screen,depth:number):string {
+    obstacle(tree:Vec & Pick<Scenery,'radius'|'obstacle'|'paint'>,a:Screen,depth:number,track?:Track):string {
+        // The contour mesh already includes the solid ends of the rows.
+        if(track && this.tour?.autumn) {
+            const tub=orchardTub(track);
+            if(tree.x!==tub?.x || tree.y!==tub.y) return '';
+        }
         const first=this.count,name=this.plant(tree,a,depth);
         this.settle(first,a.depth);
         return name;
@@ -263,7 +269,7 @@ export class Meadow extends MeadowAtlas {
             const place=this.tour && obstaclePlace(this.tour,this.sheets,tree.obstacle.segment);
             if(place?.obstacle) {
                 const {page,obstacle:name}=place;
-                const {width,origin}=tourFoot(this.tour?.folder==='brumes' ? 'brumes' : page,name,tree.radius);
+                const {width,origin}=tourFoot(this.tour?.autumn ? 'clairiere' : this.tour?.folder==='brumes' ? 'brumes' : page,name,tree.radius);
                 this.sprite(page,name,a.x,a.y,width*a.scale,depth,origin,1,undefined,true);
                 return name;
             }

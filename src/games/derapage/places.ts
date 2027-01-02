@@ -1,3 +1,4 @@
+import { clairiere } from './clairiere';
 import { brumes } from './brumes';
 import { tesselles } from './tesselles';
 import { spis } from './spis';
@@ -65,6 +66,7 @@ export interface Tour {
     plans?:Record<string,[number,number,number,number]>;
     relief?:string[];
     panels?:boolean;
+    autumn?:boolean;
     streetRange?:number;
     portraitProps?:Map<Site,[page:string,pose:string]>;
     portraitLots?:Record<number,Lot>;
@@ -154,7 +156,7 @@ function meadow():Tour {
 }
 
 // By circuit name: a tour follows its circuit through the catalogue.
-const factories={'La Côte des Ardennes':brumes,'Le Triangle arrondi':tesselles,'Le Grand détour':jardin,'Le Bol incliné':spis,'La Grande ellipse':regate,'Les Coudes de cuivre':bocage,'Le Ruban plié':mountain,'La Clef des champs':vineyard,'Le Vent des plaines':marsh,'Les Deux horizons':ribbon,'Le Rocher':cliff,'Autour des Invalides':museum,'Les Trois replis':lavender,'Les Sept lacets':alpine,'La Terrasse des quais':rain,'Le Petit guidon':gorges,'La Combe des échos':canyon,'L’Anneau des vents':fair,'La Cour des arches':arches,'Bambou Express':park,'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
+const factories={'La Clairière brisée':clairiere,'La Côte des Ardennes':brumes,'Le Triangle arrondi':tesselles,'Le Grand détour':jardin,'Le Bol incliné':spis,'La Grande ellipse':regate,'Les Coudes de cuivre':bocage,'Le Ruban plié':mountain,'La Clef des champs':vineyard,'Le Vent des plaines':marsh,'Les Deux horizons':ribbon,'Le Rocher':cliff,'Autour des Invalides':museum,'Les Trois replis':lavender,'Les Sept lacets':alpine,'La Terrasse des quais':rain,'Le Petit guidon':gorges,'La Combe des échos':canyon,'L’Anneau des vents':fair,'La Cour des arches':arches,'Bambou Express':park,'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
 export const tours:Partial<Record<number,Tour>>={};
 for(const [name,create] of Object.entries(factories)) {
     const level=circuits.findIndex(c=>c.name===name);

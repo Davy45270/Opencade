@@ -13,6 +13,8 @@ export type Batch={page:string;vertices:number[];indices:number[];depth:number;a
     floorDepths?:number[];
     waterEffect?:boolean;
     sun?:number;
+    fog?:boolean;
+    vegetation?:boolean;
     rail?:boolean;
     curtain?:boolean;
     /** Depth of each corner on a sloped face (rock, tunnel or roof). */
@@ -60,7 +62,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
     const shared=tour.facadeAtlas?.page;
     for(const house of street(track,tour,width<640)) {
         const range=tour.streetRange;
-        if(tour.folder==='brumes' && along!==undefined) {
+        if((tour.autumn || tour.folder==='brumes') && along!==undefined) {
             // Opposite bends can be closer across the water than along the road.
             const gap=Math.abs(station(track,house.site[0])-along);
             if(Math.min(gap,track.length-gap)>110) continue;
@@ -97,7 +99,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
                 if(tour.sand==='jardin' || tour.sand==='regate') {
                     // Lay courses of slates at a fixed world pitch. Interpolate
                     // in homogeneous space to keep both eaves on the gables.
-                    const mosaic=tour.folder==='tesselles' || tour.folder==='brumes';
+                    const mosaic=tour.folder==='tesselles' || (tour.autumn || tour.folder==='brumes');
                     const across=mosaic ? 15 : width<640 ? 6 : 10,down=mosaic ? 12 : width<640 ? 5 : 8;
                     if(depths.every((_,j)=>required(vertices[4*j+1])<0)) continue;
                     const panels:Batch={page,vertices:[],indices:[],rockDepths:[],depth:3+100/(1+z)};
@@ -123,7 +125,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
                         start=next;
                     }
                     if(panels.indices.length) {
-                        if(tour.folder==='brumes') panels.roofSite=house.site;
+                        if((tour.autumn || tour.folder==='brumes')) panels.roofSite=house.site;
                         batches.push(panels);
                     }
                     continue;
@@ -363,7 +365,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
         }
         if(batch.indices.length) batches.push(batch);
     }
-    if(tour.folder==='brumes') return separateHouses(batches,left,width);
+    if((tour.autumn || tour.folder==='brumes')) return separateHouses(batches,left,width);
     return batches;
 }
 

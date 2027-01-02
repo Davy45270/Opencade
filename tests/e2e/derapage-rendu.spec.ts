@@ -86,7 +86,8 @@ test('R03 ciel 3D : le dessin d\'horizon occupe la bande sous le HUD, à ses pro
     test.skip(info.project.name !== 'mobile-chromium');
     await open3d(page);
     await page.route('**/derapage/brumes/piste.webp',route=>route.fulfill({status:200,body:'incomplete'}));
-    // Circuits 26 (cliffs), 17 (forest) and 19 (autumn), portrait: they keep the shared sky, a painted circuit has its own.
+    await page.route('**/derapage/clairiere/piste.webp',route=>route.fulfill({status:200,body:'incomplete'}));
+    // Circuits 26 (cliffs), 17 (forest) and 19 (autumn), in portrait with the shared sky fallback.
     for (const level of [25, 16, 18]) {
         const band = await skyBand(page, level);
         await info.attach(`ciel-${String(level + 1)}`, { body: JSON.stringify(band), contentType: 'application/json' });

@@ -2293,7 +2293,7 @@ test('a suspended renderer frees the batch once without retiring the next course
     expect(pool.live.size).toBe(0);
 });
 
-test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,28,29])('resident lap %i fits with the ground and all textures awaiting postrender',async level=>{
+test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,23,24,26,27,28,29])('resident lap %i fits with the ground and all textures awaiting postrender',async level=>{
     const pool=await deferredTextures(level);
     const art=pool.course(level);
     await art.load(0);
@@ -2309,7 +2309,7 @@ test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,28,29])('r
     console.log({level,peak:pool.peak()});
     expect(pool.uploads()).toBe(2);
     const bytes=pool.peak()+2*StreetPass.bufferBytes;
-    if(tour.folder==='brumes' || level===15 || level===1 || level===4 || level===6 || level===7 || level===5 || level===13 || level===12 || level===11 || level===10 || level===9 || level===8 || level===27 || level===21 || level===29) expect(bytes).toBeLessThan(73_000_000);
+    if(tour.autumn || tour.folder==='brumes' || level===15 || level===1 || level===4 || level===6 || level===7 || level===5 || level===13 || level===12 || level===11 || level===10 || level===9 || level===8 || level===27 || level===21 || level===29) expect(bytes).toBeLessThan(73_000_000);
     else expect(bytes).toBeLessThanOrEqual(74_000_000);
     art.destroy();
     pool.ground.destroy();
@@ -2388,7 +2388,7 @@ test.each(['replay','place','course'])('peak with deferred postrender on %s',asy
     expect(pool.live.size).toBe(0);
 },20000);
 
-describe.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,28,29])('streamed course at index %i',level=>{
+describe.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,23,24,26,27,28,29])('streamed course at index %i',level=>{
     const tour=required(tours[level]),second=required(tour.places[1]).start;
     const resident=['piste',...tour.places.map(p=>p.page)].sort();
     test('one lap keeps every place, including the wrap, within the texture budget',async()=>{
@@ -2605,7 +2605,7 @@ describe.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,28,29]
     });
 });
 
-test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,28,29])('obstacles retain their exact page and frame across boundaries on course %i',async level=>{
+test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,23,24,26,27,28,29])('obstacles retain their exact page and frame across boundaries on course %i',async level=>{
     const {art}=loader('',level);
     await art.load(0);
     const image={setFlipX(){return this;},setTint(){return this;}};
@@ -2653,7 +2653,7 @@ test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,28,29])('o
 });
 
 // Bounds of the lowest tenth at alpha >= 90, measured on the shipped frames.
-test.each([28,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,29])('painted feet are centred and match collision diameters on course %i',async level=>{
+test.each([28,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,23,24,26,27,29])('painted feet are centred and match collision diameters on course %i',async level=>{
     const {art}=loader('',level);
     await art.load(0);
     const image={setFlipX(){return this;},setTint(){return this;}};
@@ -2787,7 +2787,7 @@ test('a late place response cannot repaint a closed scene or replace the new cou
 
 // Compare both endpoints even when the renderer has nothing to submit.
 // A change of atlas membership must not hide an object from the oracle.
-test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,28,29])('roadside transitions every 0.4 units across seven lanes on course %i',async level=>{
+test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,23,24,26,27,28,29])('roadside transitions every 0.4 units across seven lanes on course %i',async level=>{
     const {groundField}=await import('../src/games/derapage/ground3d');
     const {billboards}=await import('../src/games/derapage/tour-view');
     const {halfWidth,offset}=await import('../src/games/derapage/places');
@@ -2922,4 +2922,43 @@ test('canopy heights are three to 3.6 karts in world units',()=>{
     // The reference kart is 3.68 world units high.
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(11.04);
     expect(Math.max(...heights)).toBeLessThanOrEqual(13.248);
+});
+
+test('the autumn fallback joins at the centre and the painted bend uses flower tubs',async()=>{
+    const {art}=loader('clairiere/piste.webp',18);
+    await art.load(0);
+    expect(art.tour).toBeUndefined();
+    expect(art.ready).toBe(true);
+    vi.spyOn(art,'sprite').mockImplementation(()=>({}) as never);
+    const width=640*390/844;
+    art.begin(3*844/640,0,false);
+    const a=art.sky(width,0),b=art.sky(width,.5);
+    expect(a.key).toBe('automne');
+    expect(a.width/a.height).toBeCloseTo(2044/724,9);
+    expect(a.top+a.height).toBe(212);
+    expect(a.height).toBe(212);
+    const origin=180-width/2-(.28+18*.381966)*a.width;
+    const copies=(a.x-origin)/a.width;
+    expect(copies).toBeCloseTo(Math.round(copies),6);
+    const join=art.sky(width,(a.x+a.width-180)*Math.PI/a.width);
+    expect(join.x+a.width).toBeCloseTo(180,3);
+    const delta=((a.x-b.x)%a.width+a.width)%a.width;
+    expect(delta).toBeCloseTo(.5*a.width/Math.PI,3);
+    art.destroy();
+    const painted=loader('',18).art;
+    await painted.load(0);
+    expect(painted.tour?.folder).toBe('clairiere');
+    vi.spyOn(painted,'sprite').mockImplementation(()=>({}) as never);
+    const track=new Engine(18,28).track,tree=required(track.trees[Math.floor(track.trees.length/2)]);
+    const camera={x:tree.x-14,y:tree.y,angle:0};
+    const keys=[];
+    for(const item of meadowScenery(track)) {
+        const p=projectPoint(item,camera);
+        if(!item.obstacle || !p || Math.abs(p.x-180)>width/2 || p.y>=640) continue;
+        keys.push(painted.obstacle(item,p,162));
+    }
+    console.log({a,delta,keys});
+    expect(keys.length).toBeGreaterThan(0);
+    expect(new Set(keys)).toEqual(new Set(['bacFleurs']));
+    painted.destroy();
 });

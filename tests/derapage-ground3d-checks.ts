@@ -1,3 +1,4 @@
+import { tours } from '../src/games/derapage/places';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,7 +27,7 @@ export function missingGles(dir:string,flags:string[]) {
 
 // Cases run sequentially within a file. Each worker owns its executable
 // and scratch files, including the frame stream rewritten by composite().
-export function probe(program:'composite'|'granite') {
+export function probe(program:'composite'|'granite'|'vines') {
     let dir='',reason:string|undefined;
     afterAll(()=>{
         if(dir) rmSync(dir,{recursive:true,force:true});
@@ -34,10 +35,12 @@ export function probe(program:'composite'|'granite') {
     return (ctx:TestContext)=>{
         if(!dir) {
             dir=mkdtempSync(join(tmpdir(),'derapage-'+program+'-'));
-            const flags=['-o',join(dir,program),'-lEGL','-lGLESv2'];
+            const binary=program==='vines' ? 'composite' : program;
+            const flags=['-o',join(dir,binary),'-lEGL','-lGLESv2'];
+            if(program==='vines') flags.push('-DVINEYARD','-lwebp');
             if(program==='granite') flags.push('-lwebp');
             reason=missingGles(dir,flags);
-            if(!reason) execFileSync('cc',['tests/derapage-'+program+'.c',...flags],{stdio:['ignore','pipe','pipe']});
+            if(!reason) execFileSync('cc',['tests/derapage-'+binary+'.c',...flags],{stdio:['ignore','pipe','pipe']});
         }
         if(reason) ctx.skip(reason);
         return dir;
@@ -51,15 +54,15 @@ export function edges(...levels:number[]) {
         const cases=levels.flatMap(level=>[390,844].flatMap(width=>{
             const rows:[number,number,'kerbs'|'wall sharpness',number][]=[];
             if([1,4,7,8,9,21,24,27,29].includes(level)) rows.push([level,width,'kerbs',0]);
-            const phases=level===24 ? 0 : level===29 ? 1 : level===16 ? 3 : 4;
+            const phases=level===24 ? 0 : level===29 ? 1 : level===16 ? 3 : tours[level]?.autumn ? 1 : 4;
             for(let phase=0;phase<phases;phase++) rows.push([level,width,'wall sharpness',phase]);
             return rows;
         }));
         it.for(cases)('course %i at width %i checks %s',{timeout:60000},([course,w,checkName,phase],ctx)=>{
             const dir=compositeDir(ctx);
             if(checkName==='wall sharpness') {
-                // The bamboo slopes have fewer walls. Sample a third of the lap per pass.
-                const stride=course===16 ? 3 : 4;
+                // Sample sparse vineyard walls over a full lap and bamboo slopes over a third.
+                const stride=course===16 ? 3 : tours[course]?.autumn ? 1 : 4;
                 const walls=composite(dir,course,w,Array.from({length:96/stride},(_,i)=>course!==29 ? i*stride+phase : 10+i),true);
                 expect(walls.count).toBeGreaterThan(100_000);
                 if(course!==29) {
@@ -178,10 +181,14 @@ export function port(level=15) {
 
             expect(report.mean).toBeLessThanOrEqual(.12);
             expect(report.peak).toBeLessThanOrEqual(.22);
+            if(tours[level]?.autumn) {
+                expect(report.mean).toBeLessThanOrEqual(w===390 ? .003 : .005);
+                expect(report.peak).toBeLessThanOrEqual(w===390 ? .023 : .037);
+            }
         });
 }
 
-export function surfaces(folder:'spis'|'jardin'|'tesselles'|'brumes',level:number) {
+export function surfaces(folder:'spis'|'jardin'|'tesselles'|'brumes'|'clairiere',level:number) {
     it.for([390,844].flatMap(w=>[0,1,2,3].flatMap(phase=>
         (['empty','road','detail'] as const).map(mode=>[w,phase,mode] as const))))(
         folder+' at %i part %i checks %s',{timeout:60000},([w,phase,mode],ctx)=>{
@@ -202,6 +209,11 @@ export function surfaces(folder:'spis'|'jardin'|'tesselles'|'brumes',level:numbe
 
             expect(report.mean).toBeLessThanOrEqual(.09);
             expect(report.peak).toBeLessThanOrEqual(.17);
+            if(folder==='clairiere') {
+                // Upper bounds for each interleaved set of 24 views.
+                expect(report.mean).toBeLessThanOrEqual(w===390 ? .080 : .072);
+                expect(report.peak).toBeLessThanOrEqual(w===390 ? .138 : .099);
+            }
         });
 }
 

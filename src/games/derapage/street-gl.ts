@@ -1,3 +1,4 @@
+import { groundKey, groundViews, vergeMask } from './verge-mask';
 import type Phaser from 'phaser';
 import { required } from '../../engines/derapage/access';
 import { meadowKey } from './meadow-atlas';
@@ -22,6 +23,7 @@ varying vec2 uv;
 varying vec2 paint;
 uniform vec4 rockMap;
 uniform vec4 rockLimits;
+${vergeMask}
 
 // Continuous along a bank and across the join with its overhang.
 float hash(vec2 p){
@@ -108,7 +110,35 @@ vec4 eclaircie(vec4 initial, float point) {
     return mix(initial,mix(fond,rayon,poids),clamp(bord/5.,0.,1.));
 }
 void main(){
+    // Drift the painted wisps on a rolling crest. Continue their shade
+    // into the opaque body, with a soft trailing edge at ground level.
+    if(paint.y>110.) {
+        float swell=sin(3.1*uv.x)+.55*sin(6.7*uv.x+.6);
+        float wash=stone(vec2(uv.x*4.,uv.y*8.))+.4*stone(vec2(uv.x*15.,uv.y*31.));
+        float y=uv.y+.055*swell+.08*wash;
+        float x=.5+.36*sin(3.9*uv.x+.7*sin(uv.x));
+        vec2 st=(vec2(1376.5,53.5)+vec2(x,clamp((y-.19)*1.95,.08,1.))*vec2(189.,66.))/vec2(2048.,1085.);
+        vec4 plume=texture2D(sheet,st);
+        float crest=mix(1.,plume.a,smoothstep(.21,.41,y));
+        float density=crest*smoothstep(.0,.19,uv.y-.06-.05*swell+.09*wash)*(1.-smoothstep(.56,.73,y));
+        vec3 cloud=mix(vec3(.69,.73,.77),vec3(1.,.945,.84),smoothstep(.03,.49,y)+.26*wash);
+        cloud=mix(cloud,plume.rgb/max(.01,plume.a),.42*plume.a*smoothstep(.22,.38,y));
+        gl_FragColor=vec4(cloud,1.)*density*paint.x;
+        return;
+    }
     vec4 c=texture2D(sheet,uv);
+    if(paint.y>100.) {
+        if(c.a<.5 || onTrack()) discard;
+        // Warm the gold leaves of the orchard, preserving pale bark and stone.
+        float light=paint.y-100.;
+        if(light>5.) {
+            light-=5.;
+            float gold=smoothstep(.08,.52,(c.r-c.b)/c.a);
+            c.rgb*=mix(vec3(1.),vec3(.99,.62,.47),gold);
+        }
+        gl_FragColor=vec4(c.rgb*light/c.a,1.)*paint.x;
+        return;
+    }
     if(paint.y>=5.) {
         c=eclaircie(c,paint.y-5.);
         if(c.a<.5) discard;
@@ -179,8 +209,10 @@ function pipeline(gl:WebGLRenderingContext) {
         throw new Error(error ?? 'Street program');
     }
     const buffer=gl.createBuffer();
-    return {program,buffer,horizon:gl.getUniformLocation(program,'horizon'),rockMap:gl.getUniformLocation(program,'rockMap'),
-        rockLimits:gl.getUniformLocation(program,'rockLimits'),viewport:gl.getUniformLocation(program,'viewport'),gl};
+    const location=(name:string)=>gl.getUniformLocation(program,name);
+    const lens=['uCamera','uView','uLens','uBox','uRotation'].map(name=>[name,location(name)] as const);
+    return {program,buffer,lens,field:location('uField'),resolution:location('resolution'),horizon:location('horizon'),
+        rockMap:location('rockMap'),rockLimits:location('rockLimits'),viewport:location('viewport'),gl};
 }
 
 // A single Extern shares Phaser's depth attachment and the resident pages.
@@ -205,7 +237,7 @@ export class StreetPass {
                 this.detach=()=>{ renderer.off('losewebgl',this.lost); };
             }
             this.resources ??= pipeline(gl);
-            const {program,buffer,viewport,rockMap,rockLimits}=this.resources;
+            const {program,buffer,viewport,rockMap,rockLimits,lens,field,resolution}=this.resources;
             // YieldContext selects normal premultiplied blending. Leave it
             // untouched for both the cutouts and the translucent pass.
             const groups=new Map<string,Batch[]>();
@@ -230,14 +262,14 @@ export class StreetPass {
                     n=0;
                 };
                 for(let k=start;k<end;k++) {
-                    const {vertices,plane,rockDepths:rock,rockFootprint,rockMap:map,rockLimits:limits,edgeDepths,floorDepths,depth,alpha,warm,sun,light:shade=1}=required(list[k]);
+                    const {vertices,plane,rockDepths:rock,rockFootprint,rockMap:map,rockLimits:limits,edgeDepths,floorDepths,depth,alpha,warm,sun,fog,vegetation,light:shade=1}=required(list[k]);
                     if(map && limits) {
                         if(n) flush();
                         gl.uniform4f(rockMap,...map);
                         gl.uniform4f(rockLimits,...limits);
                     }
                     const z=100/(depth-3)-1,depths=plane?.z ?? edgeDepths;
-                    const opacity=alpha ?? 1,light=sun!==undefined ? 5+sun : rockFootprint ? -rockFootprint : plane?.wall ? .72 : warm ? shade+2 : shade;
+                    const opacity=alpha ?? 1,light=fog ? 120 : vegetation ? (warm ? 105 : 100)+shade : sun!==undefined ? 5+sun : rockFootprint ? -rockFootprint : plane?.wall ? .72 : warm ? shade+2 : shade;
                     const data=this.data;
                     for(let i=0;i<vertices.length;i+=16) {
                         if(n===data.length) flush();
@@ -264,8 +296,19 @@ export class StreetPass {
                 if(n) flush();
             };
             const sunset=this.batches.some(b=>b.sun!==undefined);
+            const ground=this.batches.some(b=>b.vegetation) && groundViews.get(scene);
             try {
                 gl.useProgram(program);
+                if(ground) {
+                    gl.activeTexture(gl.TEXTURE1);
+                    gl.bindTexture(gl.TEXTURE_2D,scene.textures.get(groundKey).source[0]?.glTexture?.webGLTexture ?? null);
+                    gl.uniform1i(field,1);
+                    gl.uniform2f(resolution,context.width,context.height);
+                    for(const [name,uniform] of lens) {
+                        const value=ground[name];
+                        if(Array.isArray(value)) gl.uniform4fv(uniform,value);
+                    }
+                }
                 gl.uniform2f(viewport,2/context.width,-2/context.height);
                 if(sunset) {
                     gl.activeTexture(gl.TEXTURE1);
@@ -304,8 +347,9 @@ export class StreetPass {
                 gl.disableVertexAttribArray(1);
                 gl.bindBuffer(gl.ARRAY_BUFFER,null);
                 gl.bindTexture(gl.TEXTURE_2D,null);
-                if(sunset) {
+                if(sunset || ground) {
                     gl.uniform1i(this.resources.horizon,0);
+                    gl.uniform1i(field,0);
                     gl.activeTexture(gl.TEXTURE1);
                     gl.bindTexture(gl.TEXTURE_2D,null);
                     gl.activeTexture(gl.TEXTURE0);
