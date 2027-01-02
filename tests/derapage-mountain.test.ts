@@ -120,3 +120,34 @@ test('each stop has three animal groups standing on the ground',()=>{
         expect(animals.map(item=>item.lift),place.name).toEqual([0,0,0]);
     }
 });
+
+test.each(['river','piers'])('bridge %s stays within two screen pixels per resident texel',part=>{
+    const peaks=[];
+    for(const cols of [390,844]) {
+        const width=cols*640/(1234-cols),zoom=(1234-cols)*3/640;
+        tourCamera(width,course.camera);
+        let peak=0,at=0,approach=0;
+        for(let i=58;i<95;i++) {
+            const eye={...camera(i),shift:mountainShift(i,width)};
+            for(const b of tourBatches(track,course,pages,eye,station(track,i),width,0,true,zoom)) {
+                if(part==='river' ? b.depth!==.2 : b.depth<=.3 || b.depth>=.4) continue;
+                const sheet=required(pages.get(b.page)),{w,h}=sheet.meta.size,ratio=sheet.resident ?? 1;
+                const v=b.vertices;
+                for(let j=0;j<v.length;j+=16) {
+                    const delta=(k:number,t:number)=>required(v[j+k+t])-required(v[j+t]);
+                    for(const k of [4,8]) {
+                        const src=Math.hypot(delta(k,2)*Math.floor(w*ratio),delta(k,3)*Math.floor(h*ratio));
+                        const scale=zoom*Math.hypot(delta(k,0),delta(k,1))/src;
+                        if(i===78) approach=Math.max(approach,scale);
+                        if(scale>peak) { peak=scale; at=i; }
+                    }
+                }
+            }
+        }
+        console.log({part,cols,peak,at,approach});
+        expect(approach).toBeGreaterThan(0);
+        expect(peak).toBeGreaterThan(0);
+        peaks.push(peak);
+    }
+    expect(Math.max(...peaks)).toBeLessThanOrEqual(2);
+});

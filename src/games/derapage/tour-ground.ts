@@ -217,10 +217,11 @@ float cover(float edge,float d,float aa) { return clamp((edge-d)/aa+.5,0.,1.); }
 vec3 atlas(vec4 rect,vec2 p) {
     return texture2D(uRoad,rect.xy+fract(p)*rect.zw).rgb;
 }
-${park==='mountain' || park==='vineyard' || park==='marsh' || park==='ribbon' || park==='cliff' || park==='museum' || lavender || alpine ? '' : `vec3 mirrored(vec4 rect,vec2 p) {
+${park==='bocage' || park==='mountain' || park==='vineyard' || park==='marsh' || park==='ribbon' || park==='cliff' || park==='museum' || lavender || alpine ? '' : `vec3 mirrored(vec4 rect,vec2 p) {
     return texture2D(uRoad,rect.xy+abs(2.*fract(.5*p)-1.)*rect.zw).rgb;
 }
 `}${pads.map(name=>'uniform vec4 '+name+';').join('\n')}`;
+    if(park==='bocage') return header+museumFragment(projectedField,range,false,true,true,false,false,true);
     if(park==='mountain') return header+museumFragment(projectedField,range,false,true,true,false,true);
     if(park==='vineyard') return header+museumFragment(projectedField,range,false,true,true,true);
     if(park==='marsh') return header+museumFragment(projectedField,range,false,true,true);

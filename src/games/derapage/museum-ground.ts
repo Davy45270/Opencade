@@ -20,12 +20,12 @@ export function planting(point:number,d:number) {
     return 128;
 }
 
-export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false,vineyard=false,mountain=false) {
+export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false,vineyard=false,mountain=false,bocage=false) {
     return `
 uniform vec4 uRotation,uPixel;
 uniform vec3 uDrift;
 
-${mountain ? mountainPaint : vineyard ? `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+${bocage ? springPaint : mountain ? mountainPaint : vineyard ? `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     vec3 grain=atlas(uStone,w/2.3);
     vec3 gold=atlas(uSquare,w/16.+.18*grain.rg);
     vec3 litter=atlas(uRails,mat2(.12,.07,-.07,.12)*w+.09*gold.rg);
@@ -96,7 +96,17 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     }
     if(road>0.) {
         vec3 asphalt=uRoadMean;
-        if(aa<.45) asphalt=mix(atlas(uAsphalt,w/2.+.16*atlas(uAsphalt,w/3.61).rg),uRoadMean,smoothstep(.035,.45,aa));
+        ${bocage ? `if(aa<.45) {
+            // Fold at texel centres and cancel the painted corner light.
+            // Two oblique waves keep adjacent folds from forming straight rows.
+            vec2 grain=abs(2.*fract(mat2(.12,.09,-.09,.12)*w)-1.);
+            vec2 jitter=texture2D(uRoad,uAsphalt.xy+grain*uAsphalt.zw).rg;
+            vec2 p=w*.41+.045*jitter+.09*sin(mat2(.83,1.31,1.57,-.72)*w);
+            vec2 uv=abs(2.*fract(.5*p)-1.);
+            vec3 stone=texture2D(uRoad,uAsphalt.xy+uv*uAsphalt.zw).rgb;
+            stone+=.078*(uv.x+uv.y-1.);
+            asphalt=mix(stone,uRoadMean,smoothstep(.035,.45,aa));
+        }` : 'if(aa<.45) asphalt=mix(atlas(uAsphalt,w/2.+.16*atlas(uAsphalt,w/3.61).rg),uRoadMean,smoothstep(.035,.45,aa));'}
         ${mountain ? `if(mark.g>.5) {
             vec2 path=mark.ba*2.-1.;
             float plank=atan(path.y,path.x)/PI2;
@@ -114,7 +124,7 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     ${cliff ? `color*=mix(vec3(.61,.62,.78),vec3(1.),max(smoothstep(.0,.48,mark.r),smoothstep(3.,7.,coarse)));
     vec2 local=mat2(-uPad0.w,-uPad0.z,uPad0.z,-uPad0.w)*(w-uPad0.xy);
     if(dot(local,local)<1.) color=atlas(uBoost,.5+local*.5);` : ''}
-    ${ribbon ? `vec4 pad=${mountain ? 'w.x< -60. ? uPad2 : ' : ''}distance(w,uPad0.xy)<distance(w,uPad1.xy) ? uPad0 : uPad1;
+    ${ribbon ? `vec4 pad=${bocage ? 'w.x< -55. ? uPad2 : ' : mountain ? 'w.x< -60. ? uPad2 : ' : ''}distance(w,uPad0.xy)<distance(w,uPad1.xy) ? uPad0 : uPad1;
     vec2 local=mat2(-pad.w,-pad.z,pad.z,-pad.w)*(w-pad.xy);
     if(dot(local,local)<1.) color=atlas(uBoost,.5+local*.5);` : ''}
     vec2 axis=normalize(uFinish.zw),offset=w-uFinish.xy;
@@ -126,7 +136,10 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     }
     // The highest visible feet sit just in front of the skyline. Keep
     // paving beneath them on both lenses, including the far side of a bend.
-    float opacity=1.-smoothstep(${mountain ? '49.,96.' : '94.,135.'},depth);
+    ${bocage ? `// Blend distant fields into the painted hedgerows along the
+    // viewing radius, keeping the full road beneath the barriers.
+    depth+=smoothstep(2.,9.,coarse)*max(0.,distance(w,uCamera.xy)-depth+10.+5.*sin(.24*w.x+.31*w.y));` : ''}
+    float opacity=1.-smoothstep(${bocage || mountain ? '49.,96.' : '94.,135.'},depth);
     ${mountain ? `if(d>1.26) {
         float bank=smoothstep(.15,.83,mark.g+.19*color.g);
         opacity*=1.-bank;
@@ -178,4 +191,27 @@ vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     turf*=mix(vec3(.94,1.12,.97),vec3(1.48,1.39,.94),sun);
     turf=mix(turf,litter,.68*smoothstep(.28,.61,fern.r+.2*rock.r));
     return mix(mix(rock,scree,.35),turf,smoothstep(1.35,2.4,d+1.2*moss.g));
+}`;
+
+// The green channel selects the local ground. Blend the two scales of
+// each painting in world space to break up streaks on the inside bends.
+const springPaint=`
+vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+    vec2 path=mark.ba*2.-1.;
+    float along=atan(path.y,path.x)/PI2;
+    vec3 grain=atlas(uGrass,w/2.7);
+    vec3 turf=atlas(uRails,mat2(.12,.06,-.06,.12)*w+.09*grain.gb);
+    vec3 field=mix(turf,grain,.42);
+    vec3 stones=atlas(uStone,w/3.2+.07*grain.rg);
+    field=mix(stones,field,smoothstep(1.35,2.4,d+1.1*turf.g));
+
+    if(mark.g>.8) {
+        vec2 uv=w/4.2+.013*grain.gb;
+        vec3 lake=atlas(uWater,uv-vec2(0.,.04*sin(uDrift.x*PI2/.16)));
+        vec3 ripples=atlas(uWater,w/1.94+.045*lake.gb);
+        return mix(field,mix(lake,ripples,.35),smoothstep(.8,.96,mark.g));
+    }
+    if(mark.g>.4) return mix(field,atlas(uSquare,w/6.+.15*turf.gb),smoothstep(.4,.6,mark.g));
+    vec3 boards=atlas(uWood,vec2(d/6.,along*2.));
+    return mix(field,boards,smoothstep(.15,.24,mark.g)*cover(1.7,abs(d-5.),aa));
 }`;

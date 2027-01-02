@@ -1,3 +1,4 @@
+import { clearings, hedges } from './bocage-view';
 import { chestnuts, herdPosition, understory } from './mountain-view';
 import { vineRows, trellis, terracesAlong } from './vineyard-view';
 import { reedBeds, willows } from './marsh-view';
@@ -111,7 +112,7 @@ function splitStrips(track:Track,strip:Strip,out:Strip[],margin:number,kartHalf:
             }
             const dx=b.x-a.x,dy=b.y-a.y;
             const f=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy)));
-            const joint={x,y,s:a.s+(b.s-a.s)*f,u:a.u+(b.u-a.u)*f,joint:true};
+            const joint={x,y,...(a.rise!==undefined && b.rise!==undefined ? {rise:a.rise+f*(b.rise-a.rise)} : {}),s:a.s+(b.s-a.s)*f,u:a.u+(b.u-a.u)*f,joint:true};
             // Avoid nearly radial slivers at width steps. At the exact
             // boundary use the fence side of the floating-point tie.
             const fence=wall ? prev : after;
@@ -216,7 +217,7 @@ export function ribbons(track:Track,tour:Tour,kartHalf=2,portrait=false) {
                     const n=Math.ceil((to-from)/.56);
                     for(let m:number=columns.length ? 1 : 0;m<=n;m++) {
                         const d=from+(to-from)*m/n,f=(d-lo)/(hi-lo);
-                        const point=tour.sand==='cliff' && f>1-1e-10 ? {x:b.x,y:b.y} :
+                        const point=(tour.sand==='bocage' || tour.sand==='cliff') && f>1-1e-10 ? {x:b.x,y:b.y} :
                             {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f};
                         if(margin!==undefined) {
                             // Round the outside of bends against the same finite
@@ -224,7 +225,7 @@ export function ribbons(track:Track,tour:Tour,kartHalf=2,portrait=false) {
                             // The inside of a hairpin can overlap several
                             // segments. Follow their outer envelope.
                             alignRail(track,point,margin,kartHalf);
-                            if(tour.sand==='museum' || tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') {
+                            if(tour.sand==='museum' || tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') {
                                 // On the outside of a joint, projection onto either
                                 // segment can round to the same vertex. Move off
                                 // the tie before fitting the width a second time.
@@ -236,7 +237,13 @@ export function ribbons(track:Track,tour:Tour,kartHalf=2,portrait=false) {
                                 }
                             }
                         }
-                        columns.push({...point,s:station(track,j+f),joint:m===n,u:(d-start)/period});
+                        const column={...point,s:station(track,j+f),joint:m===n,u:(d-start)/period};
+                        if(tour.sand==='bocage') {
+                            const i=j+f;
+                            const rise=i<45 ? 2.9 : i<48 ? 2.9+1.1*(i-45) : i<50 ? 6.2-.6*(i-48) :
+                                i<53 ? 5-4.25*(i-50)/3 : i<=57 ? .75 : 2.9;
+                            columns.push({...column,rise});
+                        } else columns.push(column);
                     }
                 }
                 const strip={period,side,page:place.page,name:'bord'+String(order[k%order.length]),columns};
@@ -245,7 +252,7 @@ export function ribbons(track:Track,tour:Tour,kartHalf=2,portrait=false) {
             }
         }
     }
-    if((tour.sand==='museum' || tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon' || tour.sand==='alpine') || tour.sand==='rain' || tour.sand==='canyon' || tour.sand==='gorges') for(const [i,strip] of strips.entries()) {
+    if((tour.sand==='museum' || tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon' || tour.sand==='alpine') || tour.sand==='rain' || tour.sand==='canyon' || tour.sand==='gorges') for(const [i,strip] of strips.entries()) {
         if(strip.page==='piste') continue;
         const neighbour=(d:number)=>strips[(i+d+strips.length)%strips.length];
         if(neighbour(-1)?.page==='piste') strip.name='boutG';
@@ -316,9 +323,11 @@ function paintings(track:Track,tour:Tour,place:Place,atlas:Atlas,portrait:boolea
             {...foot,...offset(track,foot.along,Math.sign(foot.lateral)*(halfWidth(track,index)+(name==='chats' ? 9.5 : 7.6)))} : undefined;
         const hollow=tour.sand==='mountain' && !portrait && name==='doyen' && foot ?
             {...foot,...offset(track,station(track,67),28),width:38} : undefined;
-        const herd=tour.sand==='mountain' && foot && place.crowd.includes(name) && index<76 ?
+        const herd=(tour.sand==='bocage' || tour.sand==='mountain' && index<76) && foot && place.crowd.includes(name) ?
             {...foot,...herdPosition(track,index,foot.lateral)} : undefined;
-        const world=herd ?? hollow ?? troupe ?? boat ?? rooster ?? swan ?? foot ?? hills?.get(site) ?? pasture?.get(site);
+        const landmark=tour.sand==='bocage' && !portrait && foot && tour.landmarks?.includes(name) ?
+            {...foot,...offset(track,foot.along,Math.sign(foot.lateral)*Math.max(31,Math.abs(foot.lateral)*halfWidth(track,index)*.8)),width:26} : undefined;
+        const world=landmark ?? herd ?? hollow ?? troupe ?? boat ?? rooster ?? swan ?? foot ?? hills?.get(site) ?? pasture?.get(site);
         if(!world) continue;
         if(hills && foot && tour.relief?.includes(name)) {
             if(rocks.some(p=>p.name===name && Math.hypot(p.x-world.x,p.y-world.y)<4)) continue;
@@ -330,18 +339,18 @@ function paintings(track:Track,tour:Tour,place:Place,atlas:Atlas,portrait:boolea
         const mirror=tour.sand && /T[0-5]$/.test(name) && Math.floor(index*10)%2===0;
         const stretch=tour.sand ? 1 : hills?.has(site) && !tour.relief?.includes(name) ? 1 : tour.stretch?.[name] ?? (tour.facades && tour.landmarks?.includes(name) ? 1.65 :
             tour.facades?.includes(name) ? 1.06 : 1);
-        const grass=((tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh') && !!pasture?.has(site)) || tour.sand==='ribbon' && (name.startsWith('touffe') || name==='avoine' || name==='prairieVerte');
+        const grass=((tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh') && !!pasture?.has(site)) || tour.sand==='ribbon' && (name.startsWith('touffe') || name==='avoine' || name==='prairieVerte');
         const low=pasture?.get(site)?.low ?? ( tour.sand==='museum' && name==='jet' ? false : boat ? name!=='barge' && world.width<7 : !hills?.has(site) && lowPainting(tour,site));
         // The small volcanic outcrops must pass below the bottom row at depth two.
-        const lowHeight=((tour.sand==='museum' || tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon' || tour.sand==='alpine') || tour.sand==='rain' || tour.sand==='canyon' || tour.sand==='gorges') && !portrait ? 6.1 : tour.sand ? (portrait ? 16 : tour.sand==='beach' ? 6.2 : 6.7) : tour.relief?.includes(name) || swaps?.has(site) ? 15.8 : tour.hazards ? 11 : 6;
-        const cap=people && (tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') ? (portrait ? 10 : 6.1) : people && tour.sand==='museum' ? (portrait ? 8.6 : 6.1) : people && ((tour.sand==='lavender' || tour.sand==='cliff') || tour.sand==='alpine') ? (portrait ? 7.8 : 6) : people ? (tour.sand==='canyon' || tour.sand==='gorges' ? 5.95 : tour.canals ? 4 : tour.facades ? 4.8 : 6) :
-            name==='lampe' && tour.sand!=='rain' ? ((tour.sand==='museum' || tour.sand==='cliff' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') && !portrait ? 6.1 : 8) : low && tour.camera ? lowHeight/stretch : Infinity;
+        const lowHeight=((tour.sand==='museum' || tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon' || tour.sand==='alpine') || tour.sand==='rain' || tour.sand==='canyon' || tour.sand==='gorges') && !portrait ? 6.1 : tour.sand ? (portrait ? 16 : tour.sand==='beach' ? 6.2 : 6.7) : tour.relief?.includes(name) || swaps?.has(site) ? 15.8 : tour.hazards ? 11 : 6;
+        const cap=people && (tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') ? (portrait ? 10 : 6.1) : people && tour.sand==='museum' ? (portrait ? 8.6 : 6.1) : people && ((tour.sand==='lavender' || tour.sand==='cliff') || tour.sand==='alpine') ? (portrait ? 7.8 : 6) : people ? (tour.sand==='canyon' || tour.sand==='gorges' ? 5.95 : tour.canals ? 4 : tour.facades ? 4.8 : 6) :
+            name==='lampe' && tour.sand!=='rain' ? ((tour.sand==='museum' || tour.sand==='cliff' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') && !portrait ? 6.1 : 8) : low && tour.camera ? lowHeight/stretch : Infinity;
         const ridge=tour.sand==='gorges' && (name==='crete' || name.startsWith('dune') || name==='gres');
-        const size=tour.sand==='marsh' && (name==='barque' || name==='plate' || name==='ponton') ? 1.38 :
-            (tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh') && people ? 1.94 : tour.sand==='marsh' && name==='cygne' ? 1 :
+        const size=tour.sand==='bocage' && tour.landmarks?.includes(name) ? 1 : tour.sand==='marsh' && (name==='barque' || name==='plate' || name==='ponton') ? 1.38 :
+            (tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh') && people ? 1.94 : tour.sand==='marsh' && name==='cygne' ? 1 :
             tour.sand==='ribbon' && people ? 1.65 : tour.sand==='museum' && tour.landmarks?.includes(name) ?
             (name==='jet' || name==='cascade' || portrait ? 1 : .35) :
-            (tour.sand==='lavender' || tour.sand==='cliff') && people ? 1.24 : (tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') && tour.landmarks?.includes(name) ? (portrait ? 1 : .35) :
+            (tour.sand==='lavender' || tour.sand==='cliff') && people ? 1.24 : (tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') && tour.landmarks?.includes(name) ? (portrait ? 1 : .35) :
             tour.sand==='alpine' && people ? 1.32 : tour.sand==='alpine' && name===place.animated ? 1 :
             tour.sand==='alpine' && tour.landmarks?.includes(name) ? (portrait ? 1.09 : .45) : ridge ? 1 : tour.sand && !portrait && !low && tour.landmarks?.includes(name) ? .45 :
             tour.sand==='gorges' && !portrait && !low && !people ? .85 : 1;
@@ -350,7 +359,7 @@ function paintings(track:Track,tour:Tour,place:Place,atlas:Atlas,portrait:boolea
         // along every straight section of the centre line.
         // The town crowds use the same per-frame uniform cap as the
         // stalls. A remote hairpin must not shrink them for the whole lap.
-        const pixels=(tour.sand==='museum' || tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon' || tour.sand==='alpine') || tour.sand==='rain' || tour.sand==='gorges' || tour.sand==='canyon' || tour.sand==='fair' || tour.sand==='beach' || (tour.sand && !people) ? Infinity : people ? 89*f.w/f.h : tour.landmarks?.includes(name) ? Infinity : 2*(f.w-1)/stretch;
+        const pixels=(tour.sand==='museum' || tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon' || tour.sand==='alpine') || tour.sand==='rain' || tour.sand==='gorges' || tour.sand==='canyon' || tour.sand==='fair' || tour.sand==='beach' || (tour.sand && !people) ? Infinity : people ? 89*f.w/f.h : tour.landmarks?.includes(name) ? Infinity : 2*(f.w-1)/stretch;
         if(Number.isFinite(pixels)) for(const [j,a] of track.points.entries()) {
             const b=required(track.points[(j+1)%track.points.length]);
             const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
@@ -684,7 +693,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
         return {quad,cut,edge:repeatEdge,finish,f};
     }
     // The canyon fills the frame behind the ground shader (depth .5).
-    const mountain=tour.sand==='mountain',vineyard=mountain || tour.sand==='vineyard',marsh=tour.sand==='marsh',museum=tour.sand==='museum',lavender=tour.sand==='lavender',cliff=tour.sand==='cliff',ribbon=tour.sand==='ribbon',terraces=museum || lavender || cliff || vineyard || marsh || ribbon,alpine=terraces || tour.sand==='alpine',wet=tour.sand==='rain',red=tour.sand==='gorges',canyon=alpine || wet || red || tour.sand==='canyon';
+    const bocage=tour.sand==='bocage',mountain=tour.sand==='mountain',vineyard=bocage || mountain || tour.sand==='vineyard',marsh=tour.sand==='marsh',museum=tour.sand==='museum',lavender=tour.sand==='lavender',cliff=tour.sand==='cliff',ribbon=tour.sand==='ribbon',terraces=museum || lavender || cliff || vineyard || marsh || ribbon,alpine=terraces || tour.sand==='alpine',wet=tour.sand==='rain',red=tour.sand==='gorges',canyon=alpine || wet || red || tour.sand==='canyon';
     const sky=batch('piste',canyon ? .1 : 1.5);
     const portrait=width<640;
     const shore=tour.sand==='beach',fair=tour.sand==='fair';
@@ -701,7 +710,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
     // A heading always looks at the same clouds, even across a lap.
     const phase=alpine ? -.095 : red ? .1 : fair ? .19 : 0;
     const start=180-span/2-(turn*(alpine ? 1 : 2)+phase)*span;
-    const bottom=mountain ? Math.min(required(gorge).tall,335) : vineyard || ribbon || marsh ? Math.min(required(gorge).tall,HORIZON+(portrait ? 56 : 80)) : gorge?.bottom ?? HORIZON+PANORAMA_OVERLAP;
+    const bottom=bocage || mountain ? Math.min(required(gorge).tall,335) : vineyard || ribbon || marsh ? Math.min(required(gorge).tall,HORIZON+(portrait ? 56 : 80)) : gorge?.bottom ?? HORIZON+PANORAMA_OVERLAP;
     // Keep the proportions of the painting: a wide view crops the top of its sky.
     const waterline=vineyard ? Math.max(bottom/required(gorge).tall,portrait ? .82 : .68) : fair && !portrait ? .805 : 1;
     const tall=gorge?.tall ?? span*skyPaint.f.h/skyPaint.f.w,high=Math.min(bottom,tall*waterline);
@@ -712,7 +721,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
     // Map each ray onto the cylindrical painting. Split exactly at the
     // wrap so interpolation never crosses the whole texture in one triangle.
     if(museum || cliff || vineyard || marsh || ribbon) {
-        const heading=turn+(mountain ? .033 : vineyard ? .46 : cliff || marsh || ribbon ? .15 : .545);
+        const heading=turn+(bocage || mountain ? .033 : vineyard ? .46 : cliff || marsh || ribbon ? .15 : .545);
         // Beyond the lens's resolution limit continue at the tangent,
         // keeping two physical pixels per painted texel even at the edges.
         const limit=Math.sqrt(Math.max(0,span*FOCAL/(2*Math.PI)-FOCAL*FOCAL));
@@ -772,18 +781,69 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
         }
     }
     if(mountain && along>station(track,57) && along<station(track,95)) {
-        // Behind the cutout in the ground, below even the timber consoles.
-        // Limit the pan at the abutments so an oblique approach never
-        // stretches the last column of the river across the whole bank.
-        const layer=batch('piste',.2);
-        const gorge=painter(layer,'ravin');
+        // The panorama includes the same river at the foot of the valley.
+        // Follow its lower slopes into the cut, blending the first rows
+        // over the skyline. Keep one stream on the open side of the bend.
         const bearing=turn-.649-Math.round(turn-.649);
-        const sweep=Math.atan(width/(2*FOCAL))/(Math.PI*.414);
-        const centre=Math.max(sweep/2,Math.min(1-sweep/2,.453+bearing/.414));
-        const ray=(x:number)=>centre+(x-180)*sweep/width;
-        for(let l=left;l<right;l+=18) {
-            const r=Math.min(right,l+18);
-            gorge.quad({x:l,y:640,h:426},{x:r,y:640,h:426},ray(l),ray(r));
+        const pan=Math.max(-.035,Math.min(.035,bearing*.24));
+        const size=Math.min(426,1.98*(required(sheets.get('piste')?.frames.ravin).frame.w-1)/zoom);
+        const end=portrait ? Math.min(640,bottom+.71*size) : bottom;
+        if(portrait) {
+            // The foreground painting has its own transparent upper bank.
+            const gorge=painter(batch('piste',.2),'ravin');
+            const x=left-(.036+pan)*size;
+            for(let l=x,i=0;l<right;l+=size,i++) {
+                const u=i%2;
+                gorge.quad({x:l,y:end,h:size},{x:l+size,y:end,h:size},u,1-u);
+            }
+        }
+        const startY=end-(portrait ? 54 : 40);
+        const valleyWidth=Math.min(1.98*(skyPaint.f.w-1)/zoom,width*(portrait ? 3 : 1.48));
+        const valleyHeight=1.98*(skyPaint.f.h-1)/zoom;
+        // A foreground cliff hides the stream as it passes under the deck.
+        const origin=left+Math.min(0,(portrait ? 0 : width*.16)-valleyWidth*((portrait ? .615 : .575)+pan));
+        const panel=(a:number,b:number,alpha:number)=>{
+            const layer=batch('piste',.2);
+            if(alpha<1) layer.alpha=alpha;
+            const valley=painter(layer,skyName);
+            for(let x=origin;x<right;x+=valleyWidth) {
+                const l=Math.max(x,left),r=Math.min(x+valleyWidth,right);
+                valley.quad({x:l,y:b,h:b-a},{x:r,y:b,h:b-a},(l-x)/valleyWidth,(r-x)/valleyWidth,
+                    0,1,1-(640-a)/valleyHeight,1-(640-b)/valleyHeight);
+            }
+        };
+        const step=(end-startY)/16;
+        for(let i=0;i<16;i++) panel(startY+step*i,startY+step*(i+1),(i+.5)/16);
+        if(end<640) panel(end,640,1);
+    }
+    // Keep the tops still. A scalloped lower contour meets its compressed
+    // reflection, with broken arcs of light on the two outer ripples.
+    function pondEdge(layer:Batch,name:string,x:number,y:number,w:number,h:number) {
+        const leaves=painter(layer,name);
+        const mirror=batch(layer.page,layer.depth);
+        mirror.alpha=.34;
+        mirror.waterEffect=true;
+        const reflected=painter(mirror,name);
+        const foot=(u:number)=>y+h*(.01-.44*(u-.5)**2+.03*Math.sin(23*u)+.014*Math.cos(37*u));
+        const column=(u:number)=>({x:x+w*(u-.5),y:foot(u),h:foot(u)-y+h});
+        const reflection=(c:Column)=>({...c,y:c.y+.1*h,h:.1*h});
+        const steps=w*zoom>70 ? 14 : 6;
+        for(let j=0;j<steps;j++) {
+            const u=j/steps,v=(j+1)/steps,l=column(u),r=column(v);
+            leaves.quad(l,r,u,v);
+            reflected.quad(reflection(l),reflection(r),u,v,0,1,.965,.52);
+        }
+        if(w*zoom<80) return;
+        const rings=batch('piste',layer.depth+.0001);
+        rings.alpha=.52;
+        rings.waterEffect=true;
+        const glint=painter(rings,'ligne');
+        for(const radius of [.46,.55]) {
+            const point=(angle:number)=>({x:x+w*radius*Math.cos(angle),y:y+h*(.19*radius*Math.sin(angle)-.008),h:.011*h});
+            for(let j=0;j<16;j++) {
+                if(j===5 || j===6 || j===12 || (radius>.5 && j>8)) continue;
+                glint.quad(point(Math.PI*j/16),point(Math.PI*(j+1)/16),0,1);
+            }
         }
     }
     const petals=batch('piste',1.9);
@@ -898,15 +958,16 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
     }
     const {strips}=geometry;
     if(sheets.size<2) return batches;
-    if(mountain) {
-        batches.push(...chestnuts(track,sheets,camera,along,width,zoom));
-        for(const plant of understory(track,tour)) {
+    if(mountain || bocage) {
+        if(mountain) batches.push(...chestnuts(track,sheets,camera,along,width,zoom));
+        const clearing=bocage ? clearings(track,tour,sheets,camera,zoom) : undefined;
+        for(const plant of bocage ? hedges(track) : understory(track,tour)) {
             const atlas=sheets.get(plant.page);
             if(!atlas) continue;
             const p=projectPoint(plant,camera);
             if(!p || p.depth>125 || Math.abs(p.x-180)>width/2+plant.width*p.scale*.5) continue;
             const range=portrait ? 40 : 20.5;
-            const detail=plant.near ? Math.min(1,(range-p.depth)/10) : 1;
+            const detail=bocage ? Math.min(1,((plant.near ? (portrait ? 40 : 23.5) : portrait ? 68 : 54)-p.depth)/11) : plant.near ? Math.min(1,(range-p.depth)/10) : 1;
             if(detail<=0) continue;
             const layer=batch(plant.page,3+100/(1+p.depth));
             layer.light=plant.light;
@@ -915,22 +976,77 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             // for the herds. Cut around the transparent tops of the rocks.
             const ratio=atlas.resident ?? residentScale(tour,plant.page);
             const pixels=1.99*(plant.page==='lieu1' ? ratio : Math.min(.82,ratio))/zoom;
-            const w=detail*Math.min(plant.width*p.scale,pixels*(paint.f.w-1));
+            const full=detail*Math.min(plant.width*p.scale,pixels*(paint.f.w-1));
+            const w=clearing ? full*clearing(p.x,p.y,full,full*paint.f.h/paint.f.w) : full;
             const h=w*paint.f.h/paint.f.w;
+            if(bocage && 'pond' in plant && plant.pond && w>0) {
+                pondEdge(layer,plant.name,p.x,p.y,w,h);
+                continue;
+            }
+            if(bocage && plant.name==='rive8') {
+                paint.quad({x:p.x-w/2,y:p.y,h},{x:p.x+w/2,y:p.y,h},0,1);
+                continue;
+            }
             for(const [x,y,X,Y] of atlas.frames[plant.name]?.boxes ?? []) {
                 const u=x/paint.f.w,v=X/paint.f.w;
                 paint.quad({x:p.x+w*(u-.5),y:p.y,h},{x:p.x+w*(v-.5),y:p.y,h},u,v,y/paint.f.h,Y/paint.f.h);
             }
         }
-        // The narrow shelves are flush with the animal groups' feet.
+    }
+    if(mountain) {
+        // Cut beams from the deck painting. Its six individual boards have
+        // their own grain, edge shadow and nail heads. Rotate the whole
+        // board for the uprights and braces so the grain follows the load.
         const pier=(point:{x:number;y:number},name:string,span:number)=>{
             if(!sheets.has('lieu6')) return;
             const p=projectPoint(point,camera);
             if(!p || p.depth>100) return;
-            const block=painter(batch('lieu6',.3+.1/(1+p.depth)),name);
-            const w=span*p.scale,h=w*block.f.h/block.f.w;
-            const y=p.y+.95*h;
-            block.quad({x:p.x-w/2,y,h},{x:p.x+w/2,y,h},0,1);
+            const depth=.3+.1/(1+p.depth);
+            // Even the longest cap fits one 199-texel plank at full zoom.
+            const w=Math.min(span*p.scale,376/zoom);
+            if(p.x+w/2<left || p.x-w/2>right || p.y-.09*w>640) return;
+            const wood=batch('piste',depth);
+            const sheet=required(sheets.get('piste')),atlas=sheet.meta.size;
+            const board=required(sheet.frames.lattes).frame;
+            const beam=(x:number,y:number,X:number,Y:number,row:number)=>{
+                const dx=X-x,dy=Y-y,length=Math.hypot(dx,dy);
+                const radius=.066;
+                const count=Math.ceil(length*w*zoom/380);
+                for(let i=0;i<count;i++) {
+                    const u=i/count,v=(i+1)/count;
+                    const first=wood.vertices.length/4;
+                    for(const t of [u,v]) for(const sign of [-1,1]) {
+                        const side=sign*radius/length;
+                        const tx=board.x+.5+(t===u ? 0 : board.w-1);
+                        const ty=board.y+.5+(row+(sign+1)/2)*(board.h-1)/6;
+                        wood.vertices.push(p.x+w*(x+t*dx-side*dy),p.y+w*(y+t*dy+side*dx),tx/atlas.w,ty/atlas.h);
+                    }
+                    wood.indices.push(first,first+1,first+2,0,first+1,first+2,first+3,0);
+                }
+            };
+            const rock=painter(batch('piste',depth-.0001),'ouvert');
+            const base=(y:number,r:number)=>{
+                const h=2*r*w*rock.f.h/rock.f.w;
+                rock.quad({x:p.x-r*w,y:p.y+y*w+h,h},{x:p.x+r*w,y:p.y+y*w+h,h},0,1);
+            };
+            if(name==='pile0' || name==='pile3') {
+                base(.96,.43);
+                base(.39,.39);
+                base(.015,.31);
+                beam(-.35,.61,.35,.61,4);
+                beam(-.39,1.22,.39,1.22,5);
+            } else {
+                base(1.28,.41);
+                for(const y of [.12,.78]) {
+                    beam(-.29,y,.29,y+.66,2);
+                    beam(.29,y,-.29,y+.66,4);
+                }
+                for(const side of [-.29,.29]) beam(side,.04,side,1.49,1);
+                beam(-.38,.78,.38,.78,3);
+                beam(-.4,1.44,.4,1.44,5);
+            }
+            beam(-.4,.105,.4,.105,0);
+            beam(-.5,0,.5,0,3);
         };
         for(const [site,foot] of layout(track,tour)) {
             if(site[1]==='vigie') pier(foot,'pile0',portrait ? 29 : 14);
@@ -941,7 +1057,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             const i=nearest(track,tree).index;
             if(i>=76 && i<89) pier(tree,'pile3',tree.radius*3);
         }
-    } else if(vineyard) {
+    } else if(vineyard && !bocage) {
         batches.push(...trellis(track,sheets,camera,along,width,zoom));
         for(const row of terracesAlong(track,tour)) {
             const p=projectPoint(row,camera);
@@ -1043,7 +1159,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             const clearance=mill || (terraces && tour.landmarks?.includes(item.pose)) ? (p.y-(portrait ? 111 : terraces ? 82 : 48))/(item.height*p.scale) : 1;
             // The right-hand pedestal faces the previous bend. Let its arc
             // open up only on entering the square. Both feet stay fixed.
-            let framing=mountain && item.pose==='girouette' ? 1.24 : 1;
+            let framing=bocage && item.pose==='kiosque' ? 1.2 : mountain && item.pose==='girouette' ? 1.24 : 1;
             if(fountain) {
                 const spray=item.pose==='jet' ? 1.15 : Math.min(1.21,35/Math.max(1,approach));
                 framing=Math.max(1,Math.min(spray,p.depth/20));
@@ -1090,6 +1206,10 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
                 if(distance>80**2) base.alpha=(100-Math.sqrt(distance))/20;
             }
             const layer=batch(page,3+100/(1+p.depth));
+            if(bocage && page==='lieu5' && ['rive6','rive7','touffe4','bosquet8','bosquet9'].includes(item.pose)) {
+                pondEdge(layer,item.pose,p.x,y,w,h);
+                continue;
+            }
             if(ribbon && (item.pose==='moulinet' || item.pose==='signal1') && !reduced) {
                 spinWheel(layer,atlas,p.x,y,w,frame,item.pose);
                 continue;
@@ -1118,10 +1238,13 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
                 for(const box of runs) {
                     const l=p.x+box.l*w,r=p.x+box.r*w;
                     if(l>right || r<left) continue;
-                    const t=y+box.t*h,b=y+box.b*h;
+                    const swimming=bocage && item.pose==='canetons1';
+                    const foot=swimming ? y+h*.19 : y;
+                    const t=foot+box.t*h,b=foot+box.b*h;
                     if(b<0 || t>640) continue;
                     const {start,end}=cover.hidden(l,r);
                     function slice(a:number,d:number) {
+                        if(swimming) d=Math.min(d,y);
                         if(a>=d || a>640 || d<0) return;
                         // The laundry and windsock each occupy one rectangle.
                         // Subdivide it so the cloth can bow between fixed ends.
@@ -1146,6 +1269,16 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
                 if(vertices.length) seen?.add(item.pose);
                 if(!layer.alpha && !item.mirror && !item.second) cover.record(tour.folder+'/'+page+item.pose,p.x,y,w,h,item.f.w,item.f.h);
             }});
+            if(bocage && item.pose==='canetons1') {
+                const reflection=batch(page,3+100/(1+p.depth));
+                reflection.alpha=.31;
+                const paint=painter(reflection,!reduced && Math.floor(frame/20+item.index*1.7)%2 ? 'canetons2' : item.pose);
+                const drift=reduced ? 0 : .04*w*Math.sin(frame*.08);
+                for(let j=0;j<4;j++) {
+                    const x=p.x+(j%2 ? drift : -drift),foot=y+h*.045*j;
+                    paint.quad({x:x-w/2,y:foot,h:-.034*h},{x:x+w/2,y:foot,h:-.034*h},0,1,0,1,.81-j*.18,.67-j*.18);
+                }
+            }
             if(item.boat || (wet && ['aube','genette','lune','loutre','ambre','suie','kiosque','vigie'].includes(item.pose))) {
                 const mirror=batch(page,2);
                 mirror.alpha=.32*(layer.alpha ?? 1);
@@ -1195,10 +1328,10 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             if(!alpineFinish && belowMap && center.depth<=16) continue;
             const b=batch(place.page,3+100/(1+center.depth));
             b.arch=true;
-            if(alpha<1 && (!(vineyard || marsh || ribbon) || distance<=range)) b.alpha=alpha;
+            if(alpha<1 && (bocage || !(vineyard || marsh || ribbon) || distance<=range)) b.alpha=alpha;
             if(!alpineFinish && belowMap && center.depth<21) b.alpha=passage?.posts ? alpha*Math.min(1,(center.depth-16)/1.5) : alpha*(center.depth-16)/5;
             if(canyon) {
-                canyonSpan(track,camera,index,name,atlas,b,left,right,reserve,zoom,red,wet,alpine,terraces,museum || cliff || vineyard || marsh || ribbon,cliff || vineyard || marsh || ribbon,vineyard || marsh || ribbon,reduced || vineyard || marsh ? 0 : frame,marsh || vineyard,vineyard);
+                canyonSpan(track,camera,index,name,atlas,b,left,right,reserve,zoom,red,wet,alpine,terraces,museum || cliff || vineyard || marsh || ribbon,cliff || vineyard || marsh || ribbon,vineyard || marsh || ribbon,reduced || vineyard || marsh ? 0 : frame,marsh || vineyard,vineyard,bocage);
                 continue;
             }
             if(tour.sand && passage?.posts) {
@@ -1437,7 +1570,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
         }
         // Open shoulders use discrete stones. Project them upright at
         // their surveyed feet instead of stretching one along a whole bend.
-        if(mountain && slab) {
+        if((bocage || mountain) && slab) {
             b.rail=true;
             for(let j=1;j<strip.columns.length;j++) {
                 const a=required(strip.columns[j-1]),c=required(strip.columns[j]);
@@ -1520,13 +1653,19 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             else paint.cut(column);
         }
     }
-    const count=reduced ? 0 : tour.places.filter(p=>station(track,p.start)<=along).pop()?.petals ?? 0;
+    const count=reduced ? 0 : bocage && along>=station(track,39) && along<station(track,56) ? 48 : tour.places.filter(p=>station(track,p.start)<=along).pop()?.petals ?? 0;
     if(count) {
         const paint=painter(petals,'petale');
         for(let i=0;i<count;i++) {
             const t=(frame/470+i*.381966)%1;
             const x=left+width*((i*.75488)%1)+8*Math.sin(i+6*t);
             const y=640*t,w=2+i%5,h=w*.48;
+            if(bocage) {
+                const u=i%8/8,v=Math.floor(i/8)/6;
+                const drift=left+width*((1+i*.75488+.32*t+8*Math.sin(i+6*t)/width)%1);
+                paint.quad({x:drift,y,h:w},{x:drift+w,y:y+Math.sin(i+t*14),h:w},u,u+.125,0,1,v,v+1/6);
+                continue;
+            }
             if(vineyard) {
                 const drift=x+26*Math.sin(i+13*t),size=w*(.6+Math.abs(Math.cos(i+21*t)));
                 paint.quad({x:drift,y,h:w},{x:drift+size,y:y+3*Math.sin(i+t*14),h:w},0,1);
@@ -1572,7 +1711,7 @@ export class TourView {
     settle(image:Phaser.GameObjects.Image,page:string,z:number):void {
         // The barrels share the depth buffer with the town walls even
         // when there is no crossing between the camera and the barrel.
-        if(z<=this.arch && !((this.tour?.sand==='mountain' || this.tour?.sand==='vineyard' || this.tour?.sand==='marsh' || this.tour?.sand==='ribbon') && page.startsWith('lieu')) && !((this.tour?.sand==='museum' || this.tour?.sand==='lavender' || this.tour?.sand==='cliff' || this.tour?.sand==='mountain' || this.tour?.sand==='vineyard' || this.tour?.sand==='marsh' || this.tour?.sand==='ribbon' || this.tour?.sand==='alpine' || this.tour?.sand==='rain' || this.tour?.courtyards || this.tour?.sand==='canyon' || this.tour?.sand==='gorges') && page==='obstacles')) return;
+        if(z<=this.arch && !((this.tour?.sand==='bocage' || this.tour?.sand==='mountain' || this.tour?.sand==='vineyard' || this.tour?.sand==='marsh' || this.tour?.sand==='ribbon') && page.startsWith('lieu')) && !((this.tour?.sand==='museum' || this.tour?.sand==='lavender' || this.tour?.sand==='cliff' || this.tour?.sand==='bocage' || this.tour?.sand==='mountain' || this.tour?.sand==='vineyard' || this.tour?.sand==='marsh' || this.tour?.sand==='ribbon' || this.tour?.sand==='alpine' || this.tour?.sand==='rain' || this.tour?.courtyards || this.tour?.sand==='canyon' || this.tour?.sand==='gorges') && page==='obstacles')) return;
         const depth=3+100/(1+z);
         if(!this.street || !this.planted) { image.setDepth(depth); return; }
         const {u0,v0,u1,v1}=image.frame;

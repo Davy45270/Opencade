@@ -20,7 +20,7 @@ function axis(track:Track,index:number) {
 // Project each occupied rectangle on the same transverse plane. The two
 // posts and the hanging rope share a fade, even on an oblique approach.
 export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
-    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false,ribbon=false,frame=0,marsh=false,vineyard=false) {
+    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false,ribbon=false,frame=0,marsh=false,vineyard=false,spring=false) {
     const point=axis(track,index);
     const a=point(0),b=point(1);
     const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
@@ -98,8 +98,8 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         // Keep the posts fixed clear of both shoulders. Extend only the
         // checked bunting and the straight wood below the two brackets.
         const {frame:f}=required(atlas.frames[name]);
-        const span=museum ? 38.15 : lavender ? 38.8 : 37.6,period=marsh ? 32 : cliff ? 28 : museum ? 56 : lavender ? 62 : 150,repeats=vineyard ? 40 : marsh ? 31 : ribbon ? 36 : cliff ? 52 : museum ? 16 : lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
-        const beam=ribbon ? 68 : lavender ? 88 : 106,shaft=cliff ? 8 : 14,sections=ribbon ? 39 : cliff ? 54 : museum ? 20 : lavender ? 14 : 18,extension=sections*shaft;
+        const span=museum ? 38.15 : lavender ? 38.8 : 37.6,period=spring ? 78 : marsh ? 32 : cliff ? 28 : museum ? 56 : lavender ? 62 : 150,repeats=spring ? 28 : vineyard ? 40 : marsh ? 31 : ribbon ? 36 : cliff ? 52 : museum ? 16 : lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
+        const beam=spring ? 122 : ribbon ? 68 : lavender ? 88 : 106,shaft=cliff ? 8 : 14,sections=spring || ribbon ? 39 : cliff ? 54 : museum ? 20 : lavender ? 14 : 18,extension=sections*shaft;
         const l=column(-span/2),r=column(span/2);
         if(!l || !r || l.x>=r.x) { batch.indices.length=0; return; }
         const high=(f.h+extension)*unit;
@@ -140,17 +140,19 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
             const mid=(f.w-period)/2;
             piece(0,mid,0,beam,0,0);
             for(let j=0;j<=repeats;j++) {
-                piece(mid,mid+period,0,ribbon ? 68 : lavender ? 88 : 82,j*period,0);
-                if(marsh) {
+                piece(mid,mid+period,0,spring ? 96 : ribbon ? 68 : lavender ? 88 : 82,j*period,0);
+                if(spring) piece(mid,mid+period,24,90,j*period,66);
+                else if(marsh) {
                     for(const shift of [24,48]) piece(mid,mid+period,25,49,j*period,shift);
                 } else if(ribbon) piece(mid,mid+period,25,45,j*period,20);
                 else if(cliff) piece(mid,mid+period,32,58,j*period,26);
             }
             piece(mid+period,f.w,0,beam,extra,0);
-            for(const x of [0,f.w-76]) {
+            const post=spring ? 175 : 76;
+            for(const x of [0,f.w-post]) {
                 const dx=x ? extra : 0;
-                for(let j=0;j<sections;j++) piece(x,x+76,beam,beam+shaft,dx,j*shaft);
-                piece(x,x+76,beam,f.h,dx,extension);
+                for(let j=0;j<sections;j++) piece(x,x+post,beam,beam+shaft,dx,j*shaft);
+                piece(x,x+post,beam,f.h,dx,extension);
             }
         }
     } else if(alpine) panel(name,0,0,name==='branches' ? (right-left<640 ? 38 : 36) : 42,false);
@@ -161,7 +163,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         for(const d of [-20,20]) panel('pilier'+name,d,0,red ? 11.6 : 16.25,true);
         for(const x of [-15,-5,5,15]) panel(name+'Haut',x,red ? 10.6 : 14.7,10,false);
     }
-    if(fade<=0 || (ribbon && fade<1 && batch.depth<5)) batch.indices.length=0;
+    if(fade<=0 || (ribbon && fade<1 && batch.depth<5 && !spring)) batch.indices.length=0;
     else batch.alpha=fade;
 }
 

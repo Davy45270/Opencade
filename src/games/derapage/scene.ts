@@ -1,3 +1,4 @@
+import { bocageShift } from './bocage';
 import { mountainShift } from './mountain';
 import { drizzle } from './rain-view';
 import { canyonAir } from './canyon-view';
@@ -113,7 +114,7 @@ declare global {
         __DERAPAGE_TEST__?: DerapageHook;
     }
 }
-const paintedFoliage=new Set(['soucheMontagne','tonneauVigne','soucheMarais','soucheCol','soucheFleurie','soucheAlpine','topiaire','bouleau','bambous','pin','peuplier','cypres','saule','epicea','meleze']);
+const paintedFoliage=new Set(['soucheBocage','soucheMontagne','tonneauVigne','soucheMarais','soucheCol','soucheFleurie','soucheAlpine','topiaire','bouleau','bambous','pin','peuplier','cypres','saule','epicea','meleze']);
 
 export class DerapageScene extends Phaser.Scene {
     private view3d = false;
@@ -1338,7 +1339,7 @@ export class DerapageScene extends Phaser.Scene {
             const start=required(t.distances[edge.index]);
             const point=edge.index+(edge.along-start)/(required(t.distances[edge.index+1])-start);
             const ribbons=meadow?.tour?.sand==='ribbon';
-            const camera={x:p.x,y:p.y,angle:this.chase ?? p.angle,shift:meadow?.tour?.sand==='mountain' ? mountainShift(point,width) : meadow?.tour?.sand==='vineyard' ? vineyardShift(point,width) : meadow?.tour?.sand==='marsh' ? marshShift(point,width) : ribbons ? ribbonShift(point,width) : 0};
+            const camera={x:p.x,y:p.y,angle:this.chase ?? p.angle,shift:meadow?.tour?.sand==='bocage' ? bocageShift(point,width) : meadow?.tour?.sand==='mountain' ? mountainShift(point,width) : meadow?.tour?.sand==='vineyard' ? vineyardShift(point,width) : meadow?.tour?.sand==='marsh' ? marshShift(point,width) : ribbons ? ribbonShift(point,width) : 0};
             const dusty=(Boolean(meadow) || !reduced) && !t.circuit.theme.urban && !p.jumpMs && offRoad(t,p,edge)>0 && Math.hypot(p.vx,p.vy)>2;
             const tour=meadow?.tour;
             if(tour) tourCamera(width,tour.camera,ribbons ? ribbonHorizon(point,width) : undefined);
@@ -1455,8 +1456,8 @@ export class DerapageScene extends Phaser.Scene {
                 const height = treeHeight(tree) * a.scale;
                 this.drawnTree(treePanel(essence, height*this.zoom), a.x, a.y, treeShown(height,this.zoom), 0, depth, false);
                 return true;
-            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette,Boolean(tour),Boolean(tour?.hazards),tour?.sand==='park',tour?.sand==='museum' || (tour?.sand==='lavender' || tour?.sand==='cliff' || tour?.sand==='mountain' || tour?.sand==='vineyard' || tour?.sand==='marsh' || tour?.sand==='ribbon') || tour?.sand==='alpine' || tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon' || tour?.sand==='gorges',
-            tour?.sand==='museum' || (tour?.sand==='lavender' || tour?.sand==='cliff' || tour?.sand==='mountain' || tour?.sand==='vineyard' || tour?.sand==='marsh' || tour?.sand==='ribbon') || tour?.sand==='alpine' || tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon',camera.shift);
+            }, skyDrawn, rampReady ? RAMP_GROUND : undefined,width,camera.angle,this.hudTop,this.groundDrawn,Boolean(meadow),meadow?.palette,Boolean(tour),Boolean(tour?.hazards),tour?.sand==='park',tour?.sand==='museum' || (tour?.sand==='lavender' || tour?.sand==='cliff' || tour?.sand==='bocage' || tour?.sand==='mountain' || tour?.sand==='vineyard' || tour?.sand==='marsh' || tour?.sand==='ribbon') || tour?.sand==='alpine' || tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon' || tour?.sand==='gorges',
+            tour?.sand==='museum' || (tour?.sand==='lavender' || tour?.sand==='cliff' || tour?.sand==='bocage' || tour?.sand==='mountain' || tour?.sand==='vineyard' || tour?.sand==='marsh' || tour?.sand==='ribbon') || tour?.sand==='alpine' || tour?.sand==='rain' || tour?.sand==='fair' || tour?.sand==='canyon',camera.shift);
             if(meadow && this.groundDrawn) for(const pad of t.boosts) {
                 const q=projectPoint(pad,camera);
                 if(q && pad===t.boosts[0]) this.rampCenter={x:q.x,y:q.y};

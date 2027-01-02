@@ -429,7 +429,8 @@ it('uses the physical lava edges, jump and hole at the five bends and the launch
 
 function missingGles(dir:string,flags:string[]) {
     const checkFile=join(dir,'check.c');
-    writeFileSync(checkFile,'#include "derapage-egl.h"\nint main(void){return start(1,1);}');
+    const webp=flags.includes('-lwebp') ? '#include <webp/decode.h>\n' : '';
+    writeFileSync(checkFile,webp+'#include "derapage-egl.h"\nint main(void){return start(1,1);}');
     const check=spawnSync('cc',['-Itests',checkFile,...flags],{stdio:['ignore','pipe','pipe']});
     if(check.error && 'code' in check.error && check.error.code==='ENOENT') return 'cc indisponible';
     if(check.error) throw check.error;
@@ -744,6 +745,10 @@ it('course 24 spans the gorge on planks with two open flanks and a continuous pe
 
 describe('offscreen GLES composite',()=>{
     it.for([
+        [11,390,'wall sharpness',0],[11,844,'wall sharpness',0],
+        [11,390,'wall sharpness',1],[11,844,'wall sharpness',1],
+        [11,390,'wall sharpness',2],[11,844,'wall sharpness',2],
+        [11,390,'wall sharpness',3],[11,844,'wall sharpness',3],
         [10,390,'wall sharpness',0],[10,844,'wall sharpness',0],
         [10,390,'wall sharpness',1],[10,844,'wall sharpness',1],
         [10,390,'wall sharpness',2],[10,844,'wall sharpness',2],
@@ -787,9 +792,9 @@ describe('offscreen GLES composite',()=>{
             if(reason) return ctx.skip(reason);
             execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
             if(checkName==='wall sharpness') {
-                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===21 || course===27) ? i*4+phase : 10+i),true);
+                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===11 || course===21 || course===27) ? i*4+phase : 10+i),true);
                 expect(walls.count).toBeGreaterThan(100_000);
-                if((course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===21 || course===27)) {
+                if((course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===11 || course===21 || course===27)) {
                     console.log({course,w,phase,peak:walls.peak});
                     expect(walls.peak).toBeLessThanOrEqual(w===390 ? 9.67 : 25.88);
                     return;
@@ -918,6 +923,82 @@ it.for([390,844] as const)('empty mountain ground over all 96 views at %i',async
         console.log({w,...report});
         expect.soft(report.mean).toBeLessThanOrEqual(w===390 ? .110 : .121);
         expect(report.peak).toBeLessThanOrEqual(w===390 ? .16 : .199);
+    } finally {
+        rmSync(dir,{recursive:true,force:true});
+    }
+});
+
+it.for([390,844].flatMap(w=>[0,1,2,3].flatMap(phase=>
+    (['soil','empty','road'] as const).map(mode=>[w,phase,mode] as const))))(
+    'bocage at %i part %i checks %s',async([w,phase,mode],ctx)=>{
+        const {composite}=await import('./derapage-composite');
+        const dir=mkdtempSync(join(tmpdir(),'bocage-'));
+        try {
+            const flags=['-o',join(dir,'composite'),'-lEGL','-lGLESv2'];
+            const reason=missingGles(dir,flags);
+            if(reason) return ctx.skip(reason);
+            execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
+            const stations=Array.from({length:24},(_,i)=>4*i+phase);
+            if(mode==='road') {
+                expect(composite(dir,11,w,stations)).toEqual([]);
+                return;
+            }
+            const report=composite(dir,11,w,stations,mode);
+            console.log({w,phase,mode,...report});
+            if(mode==='soil') expect(report.peak).toBeLessThanOrEqual(.05);
+            else {
+                expect(report.mean).toBeLessThanOrEqual(.09);
+                expect(report.peak).toBeLessThanOrEqual(.17);
+            }
+        } finally {
+            rmSync(dir,{recursive:true,force:true});
+        }
+    });
+
+it('bocage granite has no periodic luminance bands on either world axis',ctx=>{
+    const dir=mkdtempSync(join(tmpdir(),'granite-'));
+    try {
+        const binary=join(dir,'granite'),flags=['-o',binary,'-lEGL','-lGLESv2','-lwebp'];
+        const reason=missingGles(dir,flags);
+        if(reason) return ctx.skip(reason);
+        execFileSync('cc',['tests/derapage-granite.c',...flags],{stdio:['ignore','pipe','pipe']});
+        // Flatten perspective on a 16 × 16 patch to compare equal world distances.
+        const input=tourShader(3,false,false,false,[],'bocage').replace(/vec2 screen=[\s\S]*?mark=texture2D\(uMark,uv\);/,
+            'vec2 w=8.*outTexCoord;float depth=10.,aa=.03;vec4 field=vec4(0.),mark=vec4(.5,0.,.5,.5);');
+        const shader=join(dir,'granite.frag');
+        writeFileSync(shader,input);
+        const fd=openSync(shader,'r');
+        const pixels=execFileSync(binary,{stdio:[fd,'pipe','pipe'],maxBuffer:2**21,
+            env:{...process.env,EGL_PLATFORM:'surfaceless',LIBGL_ALWAYS_SOFTWARE:'1'}});
+        closeSync(fd);
+        expect(pixels.length).toBe(512*512*4);
+        const axes=[new Float64Array(512),new Float64Array(512)];
+        let total=0,squares=0;
+        for(let i=0;i<512*512;i++) {
+            const l=.299*(pixels[4*i] ?? 0)+.587*(pixels[4*i+1] ?? 0)+.114*(pixels[4*i+2] ?? 0);
+            total+=l;
+            squares+=l*l;
+            axes.forEach((axis,j)=>{
+                const k=j ? i>>9 : i%512;
+                axis[k]=(axis[k] ?? 0)+l/512;
+            });
+        }
+        // Peak sinusoidal amplitude, 2 to 32 repetitions, including the 2 m grid.
+        const peaks=axes.map(axis=>Math.max(...Array.from({length:31},(_,k)=>{
+            let a=0,b=0;
+            for(const [i,l] of axis.entries()) {
+                const phase=2*Math.PI*(k+2)*i/512;
+                a+=l*Math.cos(phase);
+                b+=l*Math.sin(phase);
+            }
+            return Math.hypot(a,b)/256;
+        })));
+        const mean=total/512**2,deviation=Math.sqrt(squares/512**2-mean**2);
+        console.log({peaks,mean,deviation});
+        expect(Math.max(...peaks)).toBeLessThan(1);
+        expect(deviation).toBeGreaterThan(8);
+        expect(mean).toBeGreaterThan(45);
+        expect(mean).toBeLessThan(85);
     } finally {
         rmSync(dir,{recursive:true,force:true});
     }
