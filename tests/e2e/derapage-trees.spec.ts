@@ -9,16 +9,16 @@ async function shot(page: Page, name: string, x: number, y: number, width: numbe
     const s = (box?.height ?? 640) / 640;
     await page.screenshot({ path: `test-results/screenshots/derapage-trees-${name}.png`, clip: { x: (box?.x ?? 0) + (box?.width ?? 360)/2 + (x-180) * s, y: (box?.y ?? 0) + y * s, width: width * s, height: height * s } });
 }
-/** Loads a circuit and puts the player 14 units before its middle tree, facing it; returns the drawn tree keys. */
-async function nearTree(page: Page, level: number): Promise<string[]> {
+/** Loads a circuit and puts the player 14 units before its selected tree, facing it; returns the drawn tree keys. */
+async function nearTree(page: Page, level: number, treeIndex?: number): Promise<string[]> {
     await page.evaluate(lv=>{window.requireDerapage().loadLevel(lv,28);window.requireDerapage().advance(0);},level);
     await page.waitForFunction(()=>!window.requireDerapage().view().loading);
-    return page.evaluate(() => {
+    return page.evaluate(index => {
         const hook = window.requireDerapage();
-        const trees = hook.read().track.trees, tree = trees[Math.floor(trees.length / 2)];
+        const trees = hook.read().track.trees, tree = trees[index ?? Math.floor(trees.length / 2)];
         if (tree) hook.pose(0, tree.x - 14, tree.y, 0);
         return hook.read().treeViews;
-    });
+    },treeIndex);
 }
 const essence = (key: string): string => key.replace(/_(side|side_far|top)$/, '');
 type TreeCase = [number, string, string[]];
@@ -27,7 +27,7 @@ const topCases: TreeCase[] = [
     [16, 'ardennes', ['sapin', 'feuillu']], [27, 'alpin', ['sapin']],
 ];
 const rearCases: TreeCase[] = [
-    [4, 'rocher', []], [6, 'rubans', ['soucheCol']], [7, 'roseaux', ['soucheMarais']], [8, 'lavandes', ['soucheFleurie']], [12, 'anneaux', ['topiaire']], [5, 'pres', ['feuillu', 'cerisier', 'saule', 'cypres']],
+    [10, 'chevres', ['soucheMontagne']], [4, 'rocher', []], [6, 'rubans', ['soucheCol']], [7, 'roseaux', ['soucheMarais']], [8, 'lavandes', ['soucheFleurie']], [12, 'anneaux', ['topiaire']], [5, 'pres', ['feuillu', 'cerisier', 'saule', 'cypres']],
     [16, 'bambou', ['bambou', 'cerisier', 'bambous', 'pin']], [27, 'alpin', ['soucheAlpine']],
 ];
 test('Z44 arbres dessinés par David : essences selon l’ambiance, vue de dessus d’en haut, vue de côté en 3D', async ({ page }, info) => {
@@ -51,7 +51,7 @@ test('Z44 arbres dessinés par David : essences selon l’ambiance, vue de dessu
     if (mobile) await menu.click();
     await page.waitForFunction(() => window.requireDerapage().view().active === '3d');
     for (const [level, name, expected] of rearCases) {
-        const keys = await nearTree(page, level);
+        const keys = await nearTree(page, level, name==='chevres' ? 1 : undefined);
         if (name==='rocher') {
             expect(keys).toEqual([]);
             expect(await page.evaluate(()=>window.requireDerapage().read().decorViews)).toContain('bornePort');

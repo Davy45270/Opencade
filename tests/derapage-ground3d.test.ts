@@ -427,6 +427,22 @@ it('uses the physical lava edges, jump and hole at the five bends and the launch
     }
 });
 
+function missingGles(dir:string,flags:string[]) {
+    const checkFile=join(dir,'check.c');
+    writeFileSync(checkFile,'#include "derapage-egl.h"\nint main(void){return start(1,1);}');
+    const check=spawnSync('cc',['-Itests',checkFile,...flags],{stdio:['ignore','pipe','pipe']});
+    if(check.error && 'code' in check.error && check.error.code==='ENOENT') return 'cc indisponible';
+    if(check.error) throw check.error;
+    if(check.status!==0) return 'EGL/GLES indisponible — '+check.stderr.toString();
+    const binary=flags[1];
+    if(!binary) throw new Error('Missing probe path');
+    const context=spawnSync(binary,[],{stdio:['ignore','pipe','pipe'],
+        env:{...process.env,EGL_PLATFORM:'surfaceless',LIBGL_ALWAYS_SOFTWARE:'1'}});
+    if(context.error) throw context.error;
+    if(context.status===4 || context.status===5) return 'contexte EGL hors écran indisponible';
+    expect(context.status).toBe(0);
+}
+
 // Optional workstation probe. CI also checks the actual atlas in the canvas screenshot.
 describe('offscreen GLES pixels',()=>{
     const samples:number[][]=[],bridge:number[][]=[],hazards:number[][]=[];
@@ -435,12 +451,8 @@ describe('offscreen GLES pixels',()=>{
         try {
             const probe=join(dir,'pixels');
             const flags=['-o',probe,'-lEGL','-lGLESv2'];
-            const source=join(dir,'check.c');
-            writeFileSync(source,'#include <EGL/egl.h>\n#include <GLES2/gl2.h>\nint main(void){return 0;}');
-            const check=spawnSync('cc',[source,...flags],{stdio:['ignore','pipe','pipe']});
-            if(check.error && 'code' in check.error && check.error.code==='ENOENT') return 'cc indisponible';
-            if(check.error) throw check.error;
-            if(check.status!==0) return 'compilation EGL/GLES impossible — '+check.stderr.toString();
+            const reason=missingGles(dir,flags);
+            if(reason) return reason;
             execFileSync('cc',['tests/derapage-ground.c',...flags],{stdio:['ignore','pipe','pipe']});
             const shader=join(dir,'ground.frag');
             const track=new Engine(26,28).track;
@@ -732,6 +744,10 @@ it('course 24 spans the gorge on planks with two open flanks and a continuous pe
 
 describe('offscreen GLES composite',()=>{
     it.for([
+        [10,390,'wall sharpness',0],[10,844,'wall sharpness',0],
+        [10,390,'wall sharpness',1],[10,844,'wall sharpness',1],
+        [10,390,'wall sharpness',2],[10,844,'wall sharpness',2],
+        [10,390,'wall sharpness',3],[10,844,'wall sharpness',3],
         [9,390,'kerbs'],[9,844,'kerbs'],[9,390,'wall sharpness',0],[9,844,'wall sharpness',0],
         [9,390,'wall sharpness',1],[9,844,'wall sharpness',1],
         [9,390,'wall sharpness',2],[9,844,'wall sharpness',2],
@@ -767,15 +783,13 @@ describe('offscreen GLES composite',()=>{
         const dir=mkdtempSync(join(tmpdir(),'derapage-gl-'));
         try {
             const flags=['-o',join(dir,'composite'),'-lEGL','-lGLESv2'];
-            const checkFile=join(dir,'check.c');
-            writeFileSync(checkFile,'#include <EGL/egl.h>\n#include <GLES2/gl2.h>\nint main(void){return 0;}');
-            const check=spawnSync('cc',[checkFile,...flags]);
-            if(check.status!==0) return ctx.skip('EGL/GLES indisponible');
+            const reason=missingGles(dir,flags);
+            if(reason) return ctx.skip(reason);
             execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
             if(checkName==='wall sharpness') {
-                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===4 || course===7 || course===8 || course===9 || course===21 || course===27) ? i*4+phase : 10+i),true);
+                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===21 || course===27) ? i*4+phase : 10+i),true);
                 expect(walls.count).toBeGreaterThan(100_000);
-                if((course===1 || course===4 || course===7 || course===8 || course===9 || course===21 || course===27)) {
+                if((course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===21 || course===27)) {
                     console.log({course,w,phase,peak:walls.peak});
                     expect(walls.peak).toBeLessThanOrEqual(w===390 ? 9.67 : 25.88);
                     return;
@@ -840,10 +854,8 @@ it.for([[390,.085,.065],[844,.115,.065]] as const)('visible water and exposed ba
     const dir=mkdtempSync(join(tmpdir(),'marsh-'));
     try {
         const flags=['-o',join(dir,'composite'),'-lEGL','-lGLESv2'];
-        const checkFile=join(dir,'check.c');
-        writeFileSync(checkFile,'#include <EGL/egl.h>\n#include <GLES2/gl2.h>\nint main(void){return 0;}');
-        const check=spawnSync('cc',[checkFile,...flags]);
-        if(check.status!==0) return ctx.skip('EGL/GLES indisponible');
+        const reason=missingGles(dir,flags);
+        if(reason) return ctx.skip(reason);
         execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
         const report=composite(dir,7,w,Array.from({length:96},(_,i)=>i),'shore');
         console.log({w,...report});
@@ -859,22 +871,53 @@ it.for([390,844] as const)('maximum and mean bare soil across the vineyard lap a
     const dir=mkdtempSync(join(tmpdir(),'vineyard-'));
     try {
         const flags=['-o',join(dir,'composite'),'-lEGL','-lGLESv2'];
-        const checkFile=join(dir,'check.c');
-        writeFileSync(checkFile,'#include "derapage-egl.h"\nint main(void){return start(1,1);}');
-        const check=spawnSync('cc',['-Itests',checkFile,...flags],{stdio:['ignore','pipe','pipe']});
-        if(check.error && 'code' in check.error && check.error.code==='ENOENT') return ctx.skip('cc indisponible');
-        if(check.error) throw check.error;
-        if(check.status!==0) return ctx.skip('EGL/GLES indisponible — '+check.stderr.toString());
-        const context=spawnSync(join(dir,'composite'),[],{stdio:['ignore','pipe','pipe'],
-            env:{...process.env,EGL_PLATFORM:'surfaceless',LIBGL_ALWAYS_SOFTWARE:'1'}});
-        if(context.error) throw context.error;
-        if(context.status===4 || context.status===5) return ctx.skip('contexte EGL hors écran indisponible');
-        expect(context.status).toBe(0);
+        const reason=missingGles(dir,flags);
+        if(reason) return ctx.skip(reason);
         execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
         const report=composite(dir,9,w,Array.from({length:96},(_,i)=>i),'soil');
         console.log({w,...report});
         expect.soft(report.peak).toBeLessThanOrEqual(.12);
         expect.soft(report.mean).toBeLessThanOrEqual(.07);
+    } finally {
+        rmSync(dir,{recursive:true,force:true});
+    }
+});
+
+// Interleave four sets of tangents so each covers the entire route.
+it.for([390,844].flatMap(w=>[0,1,2,3].map(phase=>[w,phase] as const)))(
+    'mountain at %i checks bare soil and road part %i',async([w,phase],ctx)=>{
+        const {composite}=await import('./derapage-composite');
+        const dir=mkdtempSync(join(tmpdir(),'mountain-'));
+        try {
+            const flags=['-o',join(dir,'composite'),'-lEGL','-lGLESv2'];
+            const reason=missingGles(dir,flags);
+            if(reason) return ctx.skip(reason);
+            execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
+            const stations=Array.from({length:24},(_,i)=>4*i+phase);
+            const report=composite(dir,10,w,stations,'soil');
+            console.log({w,phase,...report});
+            expect.soft(report.peak).toBeLessThanOrEqual(.12);
+            expect.soft(report.mean).toBeLessThanOrEqual(.07);
+            expect(composite(dir,10,w,stations)).toEqual([]);
+        } finally {
+            rmSync(dir,{recursive:true,force:true});
+        }
+    });
+
+// Before planting, mean / peak were 18.378 / 24.648 % in portrait
+// and 20.244 / 30.671 % in landscape. Round the reduced limits down.
+it.for([390,844] as const)('empty mountain ground over all 96 views at %i',async(w,ctx)=>{
+    const {composite}=await import('./derapage-composite');
+    const dir=mkdtempSync(join(tmpdir(),'mountain-'));
+    try {
+        const flags=['-o',join(dir,'composite'),'-lEGL','-lGLESv2'];
+        const reason=missingGles(dir,flags);
+        if(reason) return ctx.skip(reason);
+        execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
+        const report=composite(dir,10,w,Array.from({length:96},(_,i)=>i),'empty');
+        console.log({w,...report});
+        expect.soft(report.mean).toBeLessThanOrEqual(w===390 ? .110 : .121);
+        expect(report.peak).toBeLessThanOrEqual(w===390 ? .16 : .199);
     } finally {
         rmSync(dir,{recursive:true,force:true});
     }

@@ -1,3 +1,4 @@
+import { mountainShift } from '../src/games/derapage/mountain';
 import { vineyardShift } from '../src/games/derapage/vineyard';
 import { marshShift } from '../src/games/derapage/marsh';
 import { streetFragment } from '../src/games/derapage/street-gl';
@@ -21,11 +22,11 @@ type WallReport={peak:number;over:number;count:number;stone:number;detail:number
 export function composite(dir:string,level:number,w:number,stations:number[],sharp:true):WallReport;
 export function composite(dir:string,level:number,w:number,stations:number[]):string[];
 export function composite(dir:string,level:number,w:number,stations:number[],mode:'shore'):{water:number;bank:number};
-export function composite(dir:string,level:number,w:number,stations:number[],mode:'soil'):{peak:number;mean:number};
-export function composite(dir:string,level:number,w:number,stations:number[],mode:boolean|'shore'|'soil'=false) {
-    const sharp=mode===true,soil=mode==='soil',shore=mode==='shore' || soil;
+export function composite(dir:string,level:number,w:number,stations:number[],mode:'soil'|'empty'):{peak:number;mean:number};
+export function composite(dir:string,level:number,w:number,stations:number[],mode:boolean|'shore'|'soil'|'empty'=false) {
+    const sharp=mode===true,soil=mode==='soil' || mode==='empty',shore=mode==='shore' || soil;
     const race=new Engine(level,28),track=race.track,course=required(tours[level]);
-    const full=level===1 || level===4 || level===7 || level===8 || level===9 || level===27 || level===21 || sharp || level===29 || level===24;
+    const full=level===10 || level===1 || level===4 || level===7 || level===8 || level===9 || level===27 || level===21 || sharp || level===29 || level===24;
     const keys=['piste',...course.places.map(p=>p.page),...(full ? ['obstacles'] : [])];
     const pages=new Map(keys.map(key=>{
         const atlas=JSON.parse(readFileSync('public/derapage/'+course.folder+'/'+key+'.json','utf8')) as Atlas;
@@ -41,12 +42,17 @@ export function composite(dir:string,level:number,w:number,stations:number[],mod
     const kartHalf=220*playerScale(w*3,h*3,3)*BEHIND/(FOCAL*zoom);
     const uploads:Uint8Array[]=[],atlas=Buffer.alloc(16*16*4);
     // The marsh grille is the start checker painted on the road.
-    const colors:Record<string,number[]>={bitume:[255,0,0],lattes:[255,255,0],or:[255,0,255],jade:[255,0,255],tablier:[255,255,0],vibreur:[0,255,0],rouge:[255,0,255],gravier:[255,0,255],braise:[255,0,255],bois:[255,0,255],dalles:[255,0,255],galets:[255,0,255],grille:level===7 || level===9 ? [255,0,0] : [255,0,255],eau:[255,0,255],herbe:[255,0,255]};
+    const colors:Record<string,number[]>={bitume:[255,0,0],lattes:[255,255,0],or:[255,0,255],jade:[255,0,255],tablier:[255,255,0],vibreur:[0,255,0],rouge:[255,0,255],gravier:[255,0,255],braise:[255,0,255],bois:[255,0,255],dalles:[255,0,255],galets:[255,0,255],grille:level===10 || level===7 || level===9 ? [255,0,0] : [255,0,255],eau:[255,0,255],herbe:[255,0,255]};
     // Cyan water, magenta exposed bank (including grass), blue scenery.
     if(shore && !soil) for(const key of ['or','jade','eau']) colors[key]=[0,255,255];
-    // Only the planted material is black. Both soil paintings and the
-    // gravel remain magenta even at the far end of the field.
-    if(soil) colors.herbe=[0,0,0];
+    // Empty ground includes moss, leaves and grass at every distance.
+    // Flat landing meshes do not count as upright cover in this pass.
+    if(mode==='empty') {
+        colors.eau=[0,0,0];
+    } else if(soil && level===10) {
+        // Gravel and paving count as bare. Moss, leaf litter and water do not.
+        colors.or=colors.jade=colors.eau=[0,0,0];
+    } else if(soil) colors.herbe=[0,0,0];
     let tile=0;
     const textures={
         exists:()=>false,addUint8Array:(_:string,data:Uint8Array)=>{uploads.push(data);},
@@ -69,7 +75,7 @@ export function composite(dir:string,level:number,w:number,stations:number[],mod
     const commands:string[]=[];
     const views=stations.map(i=>{
         const p=required(track.points[i]),q=required(track.points[(i+1)%96]);
-        const camera={...p,...(level===9 ? {shift:vineyardShift(i,width)} : level===7 ? {shift:marshShift(i,width)} : {}),angle:Math.atan2(q.y-p.y,q.x-p.x)};
+        const camera={...p,...(level===10 ? {shift:mountainShift(i,width)} : level===9 ? {shift:vineyardShift(i,width)} : level===7 ? {shift:marshShift(i,width)} : {}),angle:Math.atan2(q.y-p.y,q.x-p.x)};
         return {camera,along:required(track.distances[i])};
     });
     if(level===24) {
@@ -89,14 +95,17 @@ export function composite(dir:string,level:number,w:number,stations:number[],mod
         });
         const scene=tourBatches(track,course,pages,camera,along,width,0,false,zoom,kartHalf);
         if(full) {
-            const standard=level===9 ? ['tonneauVigne',43.5,63.5] as const : level===7 ? ['soucheMarais',55.5,66.5] as const : level===4 ? ['bornePort',62.5,70.5] as const : level===1 ? ['borneOr',39.5,40.5] as const : level===8 ? ['soucheFleurie',56,66] as const : level===27 ? ['soucheAlpine',69.5,69.5] as const : level===21 ? ['buisObstacle',67.5,67.5] as const : level===23 ? ['pot',147/.91,226] as const :
+            const standard=level===10 ? ['soucheMontagne',65,68] as const : level===9 ? ['tonneauVigne',43.5,63.5] as const : level===7 ? ['soucheMarais',55.5,66.5] as const : level===4 ? ['bornePort',62.5,70.5] as const : level===1 ? ['borneOr',39.5,40.5] as const : level===8 ? ['soucheFleurie',56,66] as const : level===27 ? ['soucheAlpine',69.5,69.5] as const : level===21 ? ['buisObstacle',67.5,67.5] as const : level===23 ? ['pot',147/.91,226] as const :
                 level===26 ? ['roche',67,79] as const : level===29 ? ['gresRouge',81,81] as const : ['bloc',80,81] as const;
             for(const tree of track.trees) {
                 const p=projectPoint(tree,camera);
                 if(!p) continue;
-                const prop=level===9 ? obstaclePlace(course,pages,nearest(track,tree).index) : undefined;
+                const prop=level===10 || level===9 ? obstaclePlace(course,pages,nearest(track,tree).index) : undefined;
                 const page=prop?.page ?? 'obstacles',sheet=required(pages.get(page)),{w,h}=sheet.meta.size;
-                const [name,base,centre]=prop?.obstacle==='foin' ? ['foin',46,50] as const :
+                const [name,base,centre]=prop?.obstacle==='cuivre' ? ['cuivre',45,52] as const :
+                    prop?.obstacle==='auge' ? ['auge',45.5,50.5] as const :
+                    prop?.obstacle==='hotte' ? ['hotte',37.5,39.5] as const :
+                    prop?.obstacle==='foin' ? ['foin',46,50] as const :
                     prop?.obstacle==='panier' ? ['panier',45,54] as const :
                     prop?.obstacle==='pommes' ? ['pommes',45.5,46.5] as const : standard;
                 const f=required(sheet.frames[name]).frame;
@@ -110,7 +119,7 @@ export function composite(dir:string,level:number,w:number,stations:number[],mod
         }
         // Perspective-correct UV and depth per corner. Use the actual
         // silhouettes so openings in arches and ledges remain transparent.
-        const layers=scene.filter(b=>(full || b.depth<1.9) && b.indices.length).map(b=>{
+        const layers=scene.filter(b=>(mode!=='empty' || !b.floorDepths) && (full || b.depth<1.9) && b.indices.length).map(b=>{
             const xy:number[]=[];
             for(let j=0;j<b.indices.length;j+=4) {
                 const tri=b.indices.slice(j,j+3);
@@ -165,7 +174,7 @@ export function composite(dir:string,level:number,w:number,stations:number[],mod
     if(result.status!==0) throw new Error('GLES '+String(result.status)+' '+result.stderr.toString());
     if(soil) {
         const pixels=w*h;
-        if(result.stdout.length!==views.length*pixels*4) throw new Error('incomplete vineyard frames');
+        if(result.stdout.length!==views.length*pixels*4) throw new Error('incomplete soil frames');
         const shares=views.map((_,frame)=>{
             let bare=0;
             for(let k=4*frame*pixels;k<4*(frame+1)*pixels;k+=4) {
@@ -173,6 +182,7 @@ export function composite(dir:string,level:number,w:number,stations:number[],mod
             }
             return bare/pixels;
         });
+
         return {peak:Math.max(...shares),mean:shares.reduce((a,b)=>a+b)/shares.length};
     }
     if(shore) {
@@ -214,7 +224,7 @@ export function composite(dir:string,level:number,w:number,stations:number[],mod
     if(result.stdout.length!==views.length*rows*w*4) throw new Error('incomplete GLES frames');
     for(const frame of views.keys()) {
         const i=stations[frame];
-        const bridge=i!==undefined && (level===9 ? i>=63 && i<=74 : level===7 ? i>=57 && i<=70 : level===24 && i>=54 && i<=61);
+        const bridge=i!==undefined && (level===10 ? i>=76 && i<=88 : level===9 ? i>=63 && i<=74 : level===7 ? i>=57 && i<=70 : level===24 && i>=54 && i<=61);
         let front=0,under=0,contact=0;
         const kerb=[0,0],rock=[0,0],voids=[0,0];
         let clear=0;

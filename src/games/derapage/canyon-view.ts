@@ -32,7 +32,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         const {frame:f,boxes}=required(atlas.frames[key]);
         // Extend the middle festoon in complete repeats. Do not scale
         // the timbers or move the ends of the painted feet independently.
-        const lengths=key==='frondes' ? 4 : 2;
+        const lengths=track.circuit.name==='Le Ruban plié' ? (key==='feuilles' ? 8 : 4) : key==='frondes' ? 4 : 2;
         const unit=vertical ? size/f.h : size/(ribbon ? f.w+lengths*Math.floor(f.w*.45) : f.w);
         const period=ribbon ? Math.floor(f.w*.45) : wet || alpine ? 0 : key==='portail' ? 48 : key==='arrivee' ? 72 : 0;
         const repeats=ribbon ? lengths : key==='arrivee' ? (red ? 11 : 6) : period ? Math.ceil(((index===54 ? 37 : 33)/unit-.30*f.w)/period) : 0;

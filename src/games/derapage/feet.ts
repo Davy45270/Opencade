@@ -22,6 +22,7 @@ export const treeBases={bambou:[0,94,94],cerisier:[8,129,135],erable:[6,126,136]
 const tourFeet:Record<string,Bounds>={
     buisson:[5,168,174],rocher:[4,141,144],foin:[3,136,138],...treeBases,
     'lieu1/bac':[11,93,123],'lieu4/bobines':[21,116,123],'lieu5/bottes':[2,105,109],
+    soucheMontagne:[3,133,134],'lieu3/cuivre':[7,97,98],'lieu4/auge':[5,96,105],'lieu5/hotte':[2,77,77],
     'obstacles/tonneauVigne':[20,107,121],'lieu3/panier':[9,99,100],'lieu4/foin':[4,96,105],'lieu5/pommes':[1,92,114],
     soucheMarais:[11,122,134],soucheCol:[11,120,134],bornePort:[8,133,142],borneOr:[1,80,81],soucheFleurie:[10,122,134],soucheAlpine:[0,139,139],buisObstacle:[0,135,135],gresRouge:[0,162,162],bloc:[1,161,162],tonneau:[9,129,139],souche:[3,159,162],roche:[12,146,157],pot:[79,373,468],casiers:[0,214,218],borne:[0,224,226],futs:[0,231,231],
     'lieu1/tonneaux':[2,153,175],'lieu2/sapin':[27,146,172],'lieu3/luge':[48,98,201],'obstacles/luge':[187,398,804],

@@ -20,12 +20,12 @@ export function planting(point:number,d:number) {
     return 128;
 }
 
-export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false,vineyard=false) {
+export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false,vineyard=false,mountain=false) {
     return `
 uniform vec4 uRotation,uPixel;
 uniform vec3 uDrift;
 
-${vineyard ? `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+${mountain ? mountainPaint : vineyard ? `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     vec3 grain=atlas(uStone,w/2.3);
     vec3 gold=atlas(uSquare,w/16.+.18*grain.rg);
     vec3 litter=atlas(uRails,mat2(.12,.07,-.07,.12)*w+.09*gold.rg);
@@ -97,7 +97,15 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     if(road>0.) {
         vec3 asphalt=uRoadMean;
         if(aa<.45) asphalt=mix(atlas(uAsphalt,w/2.+.16*atlas(uAsphalt,w/3.61).rg),uRoadMean,smoothstep(.035,.45,aa));
-        ${marsh ? `vec2 path=mark.ba*2.-1.;
+        ${mountain ? `if(mark.g>.5) {
+            vec2 path=mark.ba*2.-1.;
+            float plank=atan(path.y,path.x)/PI2;
+            float cut=floor((w.x-.57*w.y)/3.2);
+            float across=fract((w.x-.57*w.y)/3.2);
+            if(mod(cut,2.)>0.) across=1.-across;
+            asphalt=atlas(uWood,vec2(across,plank+.5));
+        }
+        asphalt*=mix(vec3(.58,.68,.62),vec3(1.),smoothstep(.0,.48,mark.r));` : marsh ? `vec2 path=mark.ba*2.-1.;
         if(dot(path,path)>.51) asphalt=atlas(uWood,vec2(w.y/6.,atan(path.y,path.x)/PI2));
         asphalt*=mix(vec3(.61,.7,.62),vec3(1.),smoothstep(.0,.48,mark.r));` : ''}
         color=mix(color,asphalt,road);
@@ -106,7 +114,7 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     ${cliff ? `color*=mix(vec3(.61,.62,.78),vec3(1.),max(smoothstep(.0,.48,mark.r),smoothstep(3.,7.,coarse)));
     vec2 local=mat2(-uPad0.w,-uPad0.z,uPad0.z,-uPad0.w)*(w-uPad0.xy);
     if(dot(local,local)<1.) color=atlas(uBoost,.5+local*.5);` : ''}
-    ${ribbon ? `vec4 pad=distance(w,uPad0.xy)<distance(w,uPad1.xy) ? uPad0 : uPad1;
+    ${ribbon ? `vec4 pad=${mountain ? 'w.x< -60. ? uPad2 : ' : ''}distance(w,uPad0.xy)<distance(w,uPad1.xy) ? uPad0 : uPad1;
     vec2 local=mat2(-pad.w,-pad.z,pad.z,-pad.w)*(w-pad.xy);
     if(dot(local,local)<1.) color=atlas(uBoost,.5+local*.5);` : ''}
     vec2 axis=normalize(uFinish.zw),offset=w-uFinish.xy;
@@ -118,7 +126,11 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     }
     // The highest visible feet sit just in front of the skyline. Keep
     // paving beneath them on both lenses, including the far side of a bend.
-    float opacity=1.-smoothstep(94.,135.,depth);
+    float opacity=1.-smoothstep(${mountain ? '49.,96.' : '94.,135.'},depth);
+    ${mountain ? `if(d>1.26) {
+        float bank=smoothstep(.15,.83,mark.g+.19*color.g);
+        opacity*=1.-bank;
+    }` : ''}
     gl_FragColor=vec4(color*opacity,opacity);
 }`;
 }
@@ -148,4 +160,22 @@ vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     vec3 water=mix(atlas(uWater,uv-vec2(0.,uDrift.x)),
                    atlas(uWater,uv-vec2(0.,uDrift.y)),uDrift.z);
     return mix(field,water,stream);
+}`;
+
+// Two scales of moss-covered schist under fallen leaves. Bare gravel
+// follows only the narrow, uneven lip beside the painted kerb.
+const mountainPaint=`
+vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+    vec3 scree=atlas(uGrass,w/2.6);
+    vec3 rock=atlas(uStone,w/5.2+.08*scree.rg);
+    vec3 moss=atlas(uRails,mat2(.19,.084,-.084,.19)*w+.09*rock.gb);
+    vec3 fern=atlas(uRails,w/11.+.18*moss.gb);
+    vec3 litter=atlas(uSquare,w/4.7+.13*fern.rg);
+    vec3 turf=mix(moss,fern,.48);
+    vec3 grove=atlas(uRails,mat2(.046,.015,-.015,.046)*w+.085*fern.rg);
+    turf=mix(turf,grove,smoothstep(.29,.64,grove.g));
+    float sun=smoothstep(.23,.59,grove.g+.32*fern.r);
+    turf*=mix(vec3(.94,1.12,.97),vec3(1.48,1.39,.94),sun);
+    turf=mix(turf,litter,.68*smoothstep(.28,.61,fern.r+.2*rock.r));
+    return mix(mix(rock,scree,.35),turf,smoothstep(1.35,2.4,d+1.2*moss.g));
 }`;

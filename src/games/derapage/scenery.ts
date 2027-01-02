@@ -406,7 +406,7 @@ export function meadowScenery(t:Track):readonly Scenery[] {
         (c.gates.length && i>=6 && i<=50) || (level===16 && Math.abs(i-summit)<=3) || (c.gap && i>=44 && i<=54) ||
         (c.shortcut && i>=c.shortcut.from-2 && i<=c.shortcut.to+2) ||
         [...c.jumps,...c.berms,...c.leaves ?? [],...c.lava ?? []].some(j=>Math.abs(i-j)<=2);
-    const wideSigns=c.name==='La Clef des champs' || c.name==='Le Vent des plaines' || c.name==='Les Deux horizons' || c.name==='Le Rocher' || c.name==='Autour des Invalides' || c.name==='Les Trois replis' || c.name==='Les Sept lacets' || c.name==='La Terrasse des quais' || c.theme.kart==='bamboo' || c.name==='La Combe des échos' || c.name==='Le Petit guidon';
+    const wideSigns=c.name==='Le Ruban plié' || c.name==='La Clef des champs' || c.name==='Le Vent des plaines' || c.name==='Les Deux horizons' || c.name==='Le Rocher' || c.name==='Autour des Invalides' || c.name==='Les Trois replis' || c.name==='Les Sept lacets' || c.name==='La Terrasse des quais' || c.theme.kart==='bamboo' || c.name==='La Combe des échos' || c.name==='Le Petit guidon';
     const signMargin=wideSigns || c.theme.kart==='volcano' ? 8 : ['La Cour des arches','L’Anneau des vents'].includes(c.name) ? 7.3 :
         ['La Descente en ruban','Les Balcons de pierre','Les Docks clairs'].includes(c.name) ? 6 : 1;
     const turns=bends(t);
