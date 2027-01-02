@@ -81,3 +81,11 @@ export function jardinShift(index:number,width:number) {
     }
     return 0;
 }
+
+// Tilt towards the top of the cascade on the long outside bend.
+// The kerbs, pool, shadows and sky all use the same lens.
+export function gardenHorizon(index:number,width:number) {
+    if(width<640) return 212;
+    const t=Math.max(0,Math.min(1,(index-37)/6,(59-index)/6));
+    return 212+118*t*t*(3-2*t);
+}

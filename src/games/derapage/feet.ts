@@ -23,6 +23,7 @@ const tourFeet:Record<string,Bounds>={
     buisson:[5,168,174],rocher:[4,141,144],foin:[3,136,138],...treeBases,
     'lieu1/bac':[11,93,123],'lieu4/bobines':[21,116,123],'lieu5/bottes':[2,105,109],
     bacFleurs:[22,140,162],
+    'brumes/bacFleurs':[19,144,162],
     tonneauSpi:[11,152,162],
     bacBuis:[23,100,125],
     tonneauPort:[13,142,157],

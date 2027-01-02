@@ -5,7 +5,7 @@ import { required } from '../src/engines/derapage/access';
 import { Engine } from '../src/engines/derapage/engine';
 import { FountainClock, jets } from '../src/games/derapage/jardin-view';
 import type { Atlas } from '../src/games/derapage/meadow-atlas';
-import { station, tours } from '../src/games/derapage/places';
+import { castShadows, layout, station, tours } from '../src/games/derapage/places';
 import { meadowScenery } from '../src/games/derapage/scenery';
 import { billboards, tourBatches } from '../src/games/derapage/tour-view';
 import { projectPoint, setCameraHeight, tourCamera } from '../src/games/derapage/view3d';
@@ -97,4 +97,36 @@ test.each([390,844])('the garden water moves and reduced motion freezes both ban
     expect(draw(0,false,0)).not.toEqual(draw(0,false,1));
     const foam=(frame:number)=>draw(frame,false,0).filter(b=>b.page==='lieu4' && b.light!==undefined && b.indices.length>0);
     expect(foam(0)).not.toEqual(foam(36));
+});
+
+test('the steps stay at the shadow caster throughout the bend',()=>{
+    const width=390*640/844;
+    tourCamera(width,course.camera);
+    const [site,foot]=required([...layout(track,course)].find(([site])=>site[1]==='escalier'));
+    expect(site[0]).toBe(55);
+    const mark=new Uint8Array(64*64*4);
+    castShadows(track,course,{escalier:required(pages.get('piste')?.shadows?.escalier)},
+        {mark,markSize:64,x:foot.x-4,y:foot.y-4,extent:8});
+    expect(mark.some(value=>value>128)).toBe(true);
+    const sheet=required(pages.get('lieu4')),f=required(sheet.frames.escalier).frame;
+    for(let i=44;i<=52;i++) {
+        const eye={...camera(i),shift:jardinShift(i,width)};
+        const p=required(projectPoint(foot,eye) ?? undefined);
+        const steps=required(tourBatches(track,course,pages,eye,station(track,i),width,0,true,844*3/640).find(b=>{
+            if(b.page!=='lieu4' || !b.indices.length) return false;
+            const x=required(b.vertices[2])*sheet.meta.size.w,y=required(b.vertices[3])*sheet.meta.size.h;
+            return x>=f.x && x<f.x+f.w && y>=f.y && y<f.y+f.h;
+        }));
+        expect(steps.depth).toBeCloseTo(3+100/(1+p.depth),7);
+    }
+});
+
+test('the garden panorama keeps square texels on a 320 by 900 phone',()=>{
+    const width=320*640/900;
+    tourCamera(width,course.camera);
+    const sky=required(tourBatches(track,course,pages,camera(0),0,width,0,true,900*3/640)[0]);
+    const v=sky.vertices,{w,h}=required(pages.get('piste')).meta.size;
+    const dx=(required(v[8])-required(v[0]))/((required(v[10])-required(v[2]))*w);
+    const dy=(required(v[5])-required(v[1]))/((required(v[7])-required(v[3]))*h);
+    expect(dx/dy).toBeCloseTo(1,2);
 });

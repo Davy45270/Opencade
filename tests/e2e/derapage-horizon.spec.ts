@@ -11,18 +11,23 @@ async function shot(page: Page, name: string, band: Sky | null): Promise<Buffer>
 }
 /** Loads a circuit, turns the camera to `angle` and returns the horizon drawn in the sky. */
 async function sky(page: Page, level: number, angle: number): Promise<Sky | null> {
-    return page.evaluate(([level, angle]) => {
+    // A track whose painting is missing shows the shared sky once that painting has failed.
+    await page.evaluate(level => { const hook = window.requireDerapage(); hook.loadLevel(level, 28); hook.advance(0); }, level);
+    await page.waitForFunction(() => Boolean(window.requireDerapage().read().horizon));
+    return page.evaluate(angle => {
         const hook = window.requireDerapage();
-        hook.loadLevel(level, 28); hook.advance(0);
+        hook.advance(0);
         const p = hook.read().karts[0];
         if (p) hook.pose(0, p.x, p.y, angle);
         return hook.read().horizon ?? null;
-    }, [level, angle] as const);
+    }, angle);
 }
 // Circuit index -> horizon of its cup: cliffs, Ardennes forest, autumn wood.
 const cases: [number, string][] = [[25, 'relief'], [16, 'bambou'], [18, 'automne']];
 test('Z45 horizon dessiné par David dans le ciel 3D : celui de la coupe, raccordé, qui défile avec le cap', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop-chromium');
+    // Both bamboo tracks have paintings. Exercise their common backup.
+    await page.route('**/derapage/brumes/piste.webp',route=>route.fulfill({status:200,body:'incomplete'}));
     await page.goto('/?test=1#/derapage');
     await page.waitForFunction(() => Boolean(window.__DERAPAGE_TEST__));
     await page.locator('#resume').click();

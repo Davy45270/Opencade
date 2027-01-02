@@ -51,14 +51,16 @@ export function edges(...levels:number[]) {
         const cases=levels.flatMap(level=>[390,844].flatMap(width=>{
             const rows:[number,number,'kerbs'|'wall sharpness',number][]=[];
             if([1,4,7,8,9,21,24,27,29].includes(level)) rows.push([level,width,'kerbs',0]);
-            const phases=level===24 ? 0 : level===29 ? 1 : 4;
+            const phases=level===24 ? 0 : level===29 ? 1 : level===16 ? 3 : 4;
             for(let phase=0;phase<phases;phase++) rows.push([level,width,'wall sharpness',phase]);
             return rows;
         }));
         it.for(cases)('course %i at width %i checks %s',{timeout:60000},([course,w,checkName,phase],ctx)=>{
             const dir=compositeDir(ctx);
             if(checkName==='wall sharpness') {
-                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course!==29) ? i*4+phase : 10+i),true);
+                // The bamboo slopes have fewer walls. Sample a third of the lap per pass.
+                const stride=course===16 ? 3 : 4;
+                const walls=composite(dir,course,w,Array.from({length:96/stride},(_,i)=>course!==29 ? i*stride+phase : 10+i),true);
                 expect(walls.count).toBeGreaterThan(100_000);
                 if(course!==29) {
                     console.log({course,w,phase,peak:walls.peak});
@@ -165,13 +167,13 @@ export function regate() {
         });
 }
 
-export function port() {
+export function port(level=15) {
     it.for([390,844].flatMap(w=>[0,1,2,3].flatMap(phase=>
         (['sea'] as const).map(mode=>[w,phase,mode] as const))))(
         'port at %i part %i checks %s',{timeout:60000},([w,phase,mode],ctx)=>{
             const dir=compositeDir(ctx);
             const stations=Array.from({length:24},(_,i)=>4*i+phase);
-            const report=composite(dir,15,w,stations,mode);
+            const report=composite(dir,level,w,stations,mode);
             console.log({w,phase,mode,...report});
 
             expect(report.mean).toBeLessThanOrEqual(.12);
@@ -179,7 +181,7 @@ export function port() {
         });
 }
 
-export function surfaces(folder:'spis'|'jardin'|'tesselles',level:number) {
+export function surfaces(folder:'spis'|'jardin'|'tesselles'|'brumes',level:number) {
     it.for([390,844].flatMap(w=>[0,1,2,3].flatMap(phase=>
         (['empty','road','detail'] as const).map(mode=>[w,phase,mode] as const))))(
         folder+' at %i part %i checks %s',{timeout:60000},([w,phase,mode],ctx)=>{

@@ -1,3 +1,4 @@
+import { streetFragment } from '../src/games/derapage/street-gl';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { readFileSync, writeFileSync, openSync, closeSync } from 'node:fs';
@@ -12,13 +13,16 @@ import { probe } from './derapage-ground3d-checks';
 
 const graniteDir=probe('granite');
 
-it.for(['bocage','regate','spis','jardin','tesselles'] as const)('%s granite has no periodic luminance bands on either world axis',(surface,ctx)=>{
+it.for(['bocage','regate','spis','jardin','tesselles','brumes'] as const)('%s granite has no periodic luminance bands on either world axis',(surface,ctx)=>{
     const dir=graniteDir(ctx),binary=join(dir,'granite');
     // Flatten perspective on a 16 × 16 patch to compare equal world distances.
-    const input=tourShader(surface==='tesselles' ? 4 : 3,false,false,false,[],surface==='spis' || surface==='tesselles' ? 'regate' : surface,surface==='tesselles' ? surface : surface==='spis').replace(/vec2 screen=[\s\S]*?mark=texture2D\(uMark,uv\);/,
-        'vec2 w=8.*outTexCoord;float depth=10.,aa=.03;vec4 field=vec4(0.),mark=vec4(.5,0.,.5,.5);');
+    const mixed=surface==='tesselles' || surface==='brumes';
+    const sand=surface==='brumes' ? 'jardin' : surface==='spis' || surface==='tesselles' ? 'regate' : surface;
+    const input=tourShader(mixed ? 4 : 3,false,false,false,[],sand,mixed ? surface : surface==='spis').replace(/vec2 screen=[\s\S]*?mark=texture2D\(uMark,uv\);/,
+        'vec2 w=8.*outTexCoord,screen=vec2(180.,400.);float y=400.,depth=10.,aa=.03;vec4 field=vec4(0.),mark=vec4(.5,0.,.5,.5);');
     const shader=join(dir,'granite.frag');
-    writeFileSync(shader,surface==='tesselles' ? input.replace('void main()', '#define uAsphalt vec4(795.5/2048.,731.5/1332.,301./2048.,301./1332.)\nvoid main()') : input);
+    writeFileSync(shader,surface==='brumes' ? input.replace('void main()', '#define uAsphalt vec4(3.5/2048.,731.5/1085.,301./2048.,301./1085.)\nvoid main()') :
+        surface==='tesselles' ? input.replace('void main()', '#define uAsphalt vec4(795.5/2048.,731.5/1332.,301./2048.,301./1332.)\nvoid main()') : input);
     const fd=openSync(shader,'r');
     const pixels=execFileSync(binary,['public/derapage/'+surface+'/piste.webp'],{stdio:[fd,'pipe','pipe'],maxBuffer:2**21,
         env:{...process.env,EGL_PLATFORM:'surfaceless',LIBGL_ALWAYS_SOFTWARE:'1'}});
@@ -172,4 +176,46 @@ void main(){
     console.log({bay,near});
     expect.soft(Math.abs(near.hue-bay.hue)).toBeLessThan(6);
     expect(Math.abs(near.luminance-bay.luminance)).toBeLessThan(12);
+});
+
+it('sunlight crosses the opening without moving the pavilion',(ctx)=>{
+    const dir=graniteDir(ctx),file=join(dir,'sun.frag');
+    function sample(point:number) {
+        // The probe uploads rows from the top, Phaser uploads them from the bottom.
+        const source=streetFragment.replaceAll('texture2D(', 'samplePage(')
+            .replace('varying vec2 uv;',`varying vec2 outTexCoord;
+vec4 samplePage(sampler2D page,vec2 p){return texture2D(page,vec2(p.x,1.-p.y));}
+#define uv (vec2(2.5/1160.,1.-2.5/727.)+(.5+.5*outTexCoord)*vec2(401./1160.,-413./727.))`)
+            .replace('varying vec2 paint;',`const vec2 paint=vec2(1.,${(5+point).toFixed(2)});`);
+        writeFileSync(file,source);
+        const fd=openSync(file,'r');
+        try {
+            return execFileSync(join(dir,'granite'),['public/derapage/brumes/lieu6.webp','public/derapage/brumes/piste.webp'],
+                {stdio:[fd,'pipe','pipe'],maxBuffer:2**21,env:{...process.env,EGL_PLATFORM:'surfaceless',LIBGL_ALWAYS_SOFTWARE:'1'}});
+        } finally { closeSync(fd); }
+    }
+    const centred=sample(77);
+    const centres=[76,76.65,77,77.65,78].map(point=>{
+        const frame=point===77 ? centred : sample(point);
+        let xSum=0,count=0,changed=0;
+        for(let i=0;i<512*512;i++) {
+            const x=(i%512+.5)*487/512,y=(Math.floor(i/512)+.5)*501/512;
+            if(x<155 || x>340 || y<162 || y>288) {
+                if(frame.readUInt32LE(4*i)!==centred.readUInt32LE(4*i)) changed++;
+            } else if(required(frame[4*i])>245 && required(frame[4*i+1])>240 && required(frame[4*i+2])>185) {
+                xSum+=x;
+                count++;
+            }
+        }
+        expect(changed).toBe(0);
+        return {count,x:Math.round(xSum/Math.max(1,count))};
+    });
+    expect(required(centres[0]).count).toBeLessThan(100);
+    expect(required(centres[4]).count).toBeLessThan(100);
+    expect(required(centres[2]).count).toBeGreaterThan(5000);
+    for(const [j,x] of [205,247,310].entries()) {
+        const sample=required(centres[j+1]);
+        expect(sample.count).toBeGreaterThan(2500);
+        expect(Math.abs(sample.x-x)).toBeLessThan(3);
+    }
 });

@@ -13,7 +13,7 @@ int main(int argc,char **argv) {
     glBindAttribLocation(program,0,"p");
     glLinkProgram(program);
     glUseProgram(program);
-    FILE *file=fopen(argc==2 ? argv[1] : "public/derapage/bocage/piste.webp","rb");
+    FILE *file=fopen(argc>=2 ? argv[1] : "public/derapage/bocage/piste.webp","rb");
     if(!file) return 7;
     static unsigned char data[4000000];
     int w,h;
@@ -25,6 +25,20 @@ int main(int argc,char **argv) {
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
     glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
     WebPFree(rgba);
+    if(argc==3) {
+        file=fopen(argv[2],"rb");
+        if(!file) return 7;
+        bytes=fread(data,1,sizeof data,file);
+        fclose(file);
+        rgba=WebPDecodeRGBA(data,bytes,&w,&h);
+        if(!rgba) return 8;
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D,2);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
+        WebPFree(rgba);
+        glUniform1i(U(horizon),1);
+    }
     glUniform4f(U(uAsphalt),295.5/w,731.5/h,301./w,301./h);
     glUniform3f(U(uRoadMean),.22,.27,.32);
     glUniform4f(U(uFinish),50,50,0,10);

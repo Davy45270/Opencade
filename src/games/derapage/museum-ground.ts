@@ -20,12 +20,13 @@ export function planting(point:number,d:number) {
     return 128;
 }
 
-export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false,vineyard=false,mountain=false,bocage=false,regatta=false,sunset:boolean|'tesselles'=false,garden=false) {
+export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false,vineyard=false,mountain=false,bocage=false,regatta=false,sunset:boolean|'tesselles'|'brumes'=false,garden=false) {
+    const mist=sunset==='brumes';
     return `
 uniform vec4 uRotation,uPixel;
 uniform vec3 uDrift;
 
-${garden ? gardenPaint : sunset==='tesselles' ? mosaicPaint : regatta ? harbourPaint(sunset) : bocage ? springPaint : mountain ? mountainPaint : vineyard ? `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+${mist ? mistPaint : garden ? gardenPaint : sunset==='tesselles' ? mosaicPaint : regatta ? harbourPaint(sunset) : bocage ? springPaint : mountain ? mountainPaint : vineyard ? `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     vec3 grain=atlas(uStone,w/2.3);
     vec3 gold=atlas(uSquare,w/16.+.18*grain.rg);
     vec3 litter=atlas(uRails,mat2(.12,.07,-.07,.12)*w+.09*gold.rg);
@@ -124,7 +125,7 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     ${cliff ? `color*=mix(vec3(.61,.62,.78),vec3(1.),max(smoothstep(.0,.48,mark.r),smoothstep(3.,7.,coarse)));
     vec2 local=mat2(-uPad0.w,-uPad0.z,uPad0.z,-uPad0.w)*(w-uPad0.xy);
     if(dot(local,local)<1.) color=atlas(uBoost,.5+local*.5);` : ''}
-    ${ribbon ? `vec4 pad=${sunset==='tesselles' ? '(w.x<0. ? (w.y<0. ? uPad0 : uPad3) : (w.y<0. ? uPad1 : uPad2))' : garden ? 'uPad0' : (regatta ? 'w.y>0. ? uPad2 : ' : bocage ? 'w.x< -55. ? uPad2 : ' : mountain ? 'w.x< -60. ? uPad2 : ' : '')+'distance(w,uPad0.xy)<distance(w,uPad1.xy) ? uPad0 : uPad1'};
+    ${ribbon ? `vec4 pad=${mist ? '(w.y<0. ? uPad0 : w.x>65. ? uPad1 : w.x>0. ? uPad2 : uPad3)' : sunset==='tesselles' ? '(w.x<0. ? (w.y<0. ? uPad0 : uPad3) : (w.y<0. ? uPad1 : uPad2))' : garden ? 'uPad0' : (regatta ? 'w.y>0. ? uPad2 : ' : bocage ? 'w.x< -55. ? uPad2 : ' : mountain ? 'w.x< -60. ? uPad2 : ' : '')+'distance(w,uPad0.xy)<distance(w,uPad1.xy) ? uPad0 : uPad1'};
     vec2 local=mat2(-pad.w,-pad.z,pad.z,-pad.w)*(w-pad.xy);
     if(dot(local,local)<1.) color=atlas(uBoost,.5+local*.5);` : ''}
     vec2 axis=normalize(uFinish.zw),offset=w-uFinish.xy;
@@ -139,7 +140,18 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     ${bocage ? `// Blend distant fields into the painted hedgerows along the
     // viewing radius, keeping the full road beneath the barriers.
     depth+=smoothstep(2.,9.,coarse)*max(0.,distance(w,uCamera.xy)-depth+10.+5.*sin(.24*w.x+.31*w.y));` : ''}
-    float opacity=1.-smoothstep(${garden ? '55.,97.' : bocage || mountain ? '49.,96.' : '94.,135.'},depth);
+    ${mist ? `// The last row of the painted sky meets an opaque bank of mist.
+    float turn=uRiver.x+(screen.x-180.)*uRiver.y;
+    float ridge=sin(31.*turn+uDrift.x)*1.25+sin(67.*turn)*.5;
+    // Even at depth 180 the lowest foot is 15.95 rows below the horizon.
+    float veil=smoothstep(0.,12.,y-214.-ridge);
+    vec3 haze=atlas(uMeadow,vec2(turn,max(.62,212.*uRiver.z)+(min(y,284.)-212.)*uRiver.z));
+    float glow=uRiver.w;
+    float gold=sin(3.14159*clamp((y-193.)/138.,0.,1.));
+    haze=mix(haze,vec3(.76,.55,.91),.54*smoothstep(241.,265.,y));
+    color=mix(haze,color,veil*(.68+.32*smoothstep(229.,282.,y)));
+    color=mix(color,vec3(1.,.79,.43),.847*gold*gold*glow*smoothstep(241.,253.,y)*(1.-road));
+    float opacity=1.;` : `float opacity=1.-smoothstep(${garden ? '55.,97.' : bocage || mountain ? '49.,96.' : '94.,135.'},depth);`}
     ${mountain ? `if(d>1.26) {
         float bank=smoothstep(.15,.83,mark.g+.19*color.g);
         opacity*=1.-bank;
@@ -271,6 +283,28 @@ vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     float foam=surf.g;
     ${wash}
     return mix(sea,surf,.35*(1.-smoothstep(1.,3.,d)));`}
+}`;
+
+const mistPaint=`
+uniform vec4 uChecks;
+vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+    vec2 p=mat2(.31,.18,-.18,.31)*w;
+    vec3 moss=atlas(uGrass,p);
+    vec3 path=atlas(mark.g>.45 ? uWood : uStone,p+.05*moss.gb);
+    vec3 bank=mix(moss,path,smoothstep(.04,.29,mark.g));
+    if(mark.g<.59) return bank;
+    vec3 sand=atlas(uChecks,p+.04*path.rg);
+    if(mark.g<.71) return sand;
+    vec2 wave=w+.46*sin(mat2(.43,.29,-.28,.53)*w);
+    vec2 q=mat2(.075,.031,-.031,.075)*wave;
+    vec4 poolTile=mark.g>.93 ? uWater : uSquare;
+    vec3 tide=mix(atlas(poolTile,q+vec2(uDrift.x,0.)),atlas(poolTile,q+vec2(uDrift.y,0.)),uDrift.z);
+    vec3 jade=atlas(uRails,mat2(.046,-.024,.024,.046)*wave+.07*tide.gb);
+    vec3 pool=mix(tide,jade,.32);
+    float z=dot(w-uCamera.xy,uRotation.xy)+uLens.y;
+    float turn=uRiver.x+dot(w-uCamera.xy,uRotation.zw)*uLens.x*uRiver.y/z;
+    vec3 sky=atlas(uMeadow,vec2(turn+.018*(jade.g-.5),.57+.12*tide.r));
+    return mix(sand,mix(pool,sky,.31),smoothstep(.71,.81,mark.g));
 }`;
 
 const gardenPaint=`

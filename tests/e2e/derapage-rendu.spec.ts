@@ -85,6 +85,7 @@ async function skyBand(page: Page, level: number): Promise<{ text: number; top: 
 test('R03 ciel 3D : le dessin d\'horizon occupe la bande sous le HUD, à ses proportions, sans bande étirée', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile-chromium');
     await open3d(page);
+    await page.route('**/derapage/brumes/piste.webp',route=>route.fulfill({status:200,body:'incomplete'}));
     // Circuits 26 (cliffs), 17 (forest) and 19 (autumn), portrait: they keep the shared sky, a painted circuit has its own.
     for (const level of [25, 16, 18]) {
         const band = await skyBand(page, level);
@@ -164,6 +165,7 @@ test('R04 sol du shader : chaussée sombre dans un tunnel, sol éclairci sur les
     await open3d(page);
     // Sample the straight inside the first gallery and the open quay.
     const inside = await groundTones(page, 4, 12), outside = await groundTones(page, 4, 4);
+    await page.route('**/derapage/brumes/piste.webp',route=>route.fulfill({status:200,body:'incomplete'}));
     // Circuit 17, in the forest: its highest and its lowest point.
     const [high, low] = await page.evaluate(() => {
         window.requireDerapage().loadLevel(16, 28);

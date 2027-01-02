@@ -174,7 +174,7 @@ function loader(fail='',level=0) {
     })});
     vi.stubGlobal('fetch',vi.fn((url:string)=>{
         const file=required(url.split('/').pop());
-        if(file===fail) return Promise.resolve(new Response(null,{status:404}));
+        if(file===fail || fail.includes('/') && url.endsWith(fail)) return Promise.resolve(new Response(null,{status:404}));
         return Promise.resolve(new Response(readFileSync(url.replace('./','public/'))));
     }));
     for(const name of pages('panda')) {
@@ -397,6 +397,22 @@ test('a second visit can load all selected sheets without a connection',async()=
 });
 
 const courses='lot1 ville-jour ville-jour ville-jour ville-jour lot1 lot1 lot1 campagne campagne campagne campagne anneaux anneaux anneaux anneaux bambou bambou automne automne ville-nuit ville-nuit ville-nuit ville-nuit relief relief volcan relief neige terre'.split(' ');
+
+test('a missing sunset sheet restores the bamboo panorama and relief',async()=>{
+    const {art}=loader('brumes/piste.webp',16);
+    await art.load(0);
+    expect(art.tour).toBeUndefined();
+    expect(art.ready).toBe(true);
+    vi.spyOn(art,'sprite').mockImplementation(()=>({}) as never);
+    art.begin(3,0,false);
+    const sky=art.sky(1400,0);
+    expect(sky.key).toBe('bambou');
+    expect(sky.width/sky.height).toBeCloseTo(2044/724,9);
+    expect(sky.top+sky.height).toBe(212);
+    const {heights}=new Engine(16,28).track;
+    expect([Math.min(...heights),Math.max(...heights)]).toEqual([0,7]);
+    art.destroy();
+});
 
 test('all courses and drivers release the last kit before loading the next',async()=>{
     const {DerapageScene}=await import('../src/games/derapage/scene');
@@ -2277,7 +2293,7 @@ test('a suspended renderer frees the batch once without retiring the next course
     expect(pool.live.size).toBe(0);
 });
 
-test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,21,23,24,26,27,28,29])('resident lap %i fits with the ground and all textures awaiting postrender',async level=>{
+test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,28,29])('resident lap %i fits with the ground and all textures awaiting postrender',async level=>{
     const pool=await deferredTextures(level);
     const art=pool.course(level);
     await art.load(0);
@@ -2293,7 +2309,7 @@ test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,21,23,24,26,27,28,29])('resi
     console.log({level,peak:pool.peak()});
     expect(pool.uploads()).toBe(2);
     const bytes=pool.peak()+2*StreetPass.bufferBytes;
-    if(level===15 || level===1 || level===4 || level===6 || level===7 || level===5 || level===13 || level===12 || level===11 || level===10 || level===9 || level===8 || level===27 || level===21 || level===29) expect(bytes).toBeLessThan(73_000_000);
+    if(tour.folder==='brumes' || level===15 || level===1 || level===4 || level===6 || level===7 || level===5 || level===13 || level===12 || level===11 || level===10 || level===9 || level===8 || level===27 || level===21 || level===29) expect(bytes).toBeLessThan(73_000_000);
     else expect(bytes).toBeLessThanOrEqual(74_000_000);
     art.destroy();
     pool.ground.destroy();
@@ -2372,7 +2388,7 @@ test.each(['replay','place','course'])('peak with deferred postrender on %s',asy
     expect(pool.live.size).toBe(0);
 },20000);
 
-describe.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,21,23,24,26,27,28,29])('streamed course at index %i',level=>{
+describe.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,28,29])('streamed course at index %i',level=>{
     const tour=required(tours[level]),second=required(tour.places[1]).start;
     const resident=['piste',...tour.places.map(p=>p.page)].sort();
     test('one lap keeps every place, including the wrap, within the texture budget',async()=>{
@@ -2589,7 +2605,7 @@ describe.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,21,23,24,26,27,28,29])('
     });
 });
 
-test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,21,23,24,26,27,28,29])('obstacles retain their exact page and frame across boundaries on course %i',async level=>{
+test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,28,29])('obstacles retain their exact page and frame across boundaries on course %i',async level=>{
     const {art}=loader('',level);
     await art.load(0);
     const image={setFlipX(){return this;},setTint(){return this;}};
@@ -2619,7 +2635,7 @@ test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,21,23,24,26,27,28,29])('obst
                     [2,9,16,23,33,43,53,61,72,80,87,94].includes(index) ? ['lieu5','bottes'] :
                     [4,13,21,28,37,48,59,67,75,83,91].includes(index) ? ['lieu1','bac'] :
                     [7,17,26,32,41,46,55,63,70,79,85].includes(index) ? ['lieu4','bobines'] : ['obstacles','soucheCol'];
-                const frame=art.tour?.folder==='tesselles' ? 'bacFleurs' : level===7 ? 'soucheMarais' : level===5 || level===13 || level===12 || level===11 || level===10 || level===6 || level===9 ? prop : level===4 ? 'bornePort' : level===1 ? 'borneOr' : level===8 ? 'soucheFleurie' : level===27 ? 'soucheAlpine' : level===21 ? 'buisObstacle' : level===29 ? 'gresRouge' : level===24 ? 'bloc' : level===14 ? 'tonneau' : level===23 ? 'pot' : level===17 ? 'souche' : level===26 || level===3 ? 'roche' : place.obstacle ?? style.frame;
+                const frame=art.tour?.resident?.obstacle==='bacFleurs' ? 'bacFleurs' : level===7 ? 'soucheMarais' : level===5 || level===13 || level===12 || level===11 || level===10 || level===6 || level===9 ? prop : level===4 ? 'bornePort' : level===1 ? 'borneOr' : level===8 ? 'soucheFleurie' : level===27 ? 'soucheAlpine' : level===21 ? 'buisObstacle' : level===29 ? 'gresRouge' : level===24 ? 'bloc' : level===14 ? 'tonneau' : level===23 ? 'pot' : level===17 ? 'souche' : level===26 || level===3 ? 'roche' : place.obstacle ?? style.frame;
                 const name=art.obstacle(item,point,162);
                 const [actual,...args]=required(sprite.mock.calls.at(-1));
                 expect([actual,args[0],name]).toEqual([page,frame,frame]);
@@ -2637,7 +2653,7 @@ test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,21,23,24,26,27,28,29])('obst
 });
 
 // Bounds of the lowest tenth at alpha >= 90, measured on the shipped frames.
-test.each([28,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,21,23,24,26,27,29])('painted feet are centred and match collision diameters on course %i',async level=>{
+test.each([28,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,29])('painted feet are centred and match collision diameters on course %i',async level=>{
     const {art}=loader('',level);
     await art.load(0);
     const image={setFlipX(){return this;},setTint(){return this;}};
@@ -2771,7 +2787,7 @@ test('a late place response cannot repaint a closed scene or replace the new cou
 
 // Compare both endpoints even when the renderer has nothing to submit.
 // A change of atlas membership must not hide an object from the oracle.
-test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,21,23,24,26,27,28,29])('roadside transitions every 0.4 units across seven lanes on course %i',async level=>{
+test.each([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,23,24,26,27,28,29])('roadside transitions every 0.4 units across seven lanes on course %i',async level=>{
     const {groundField}=await import('../src/games/derapage/ground3d');
     const {billboards}=await import('../src/games/derapage/tour-view');
     const {halfWidth,offset}=await import('../src/games/derapage/places');

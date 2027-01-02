@@ -1,3 +1,4 @@
+import { dryFeet, mistBand, mistPoint, mistSky } from './brumes-view';
 import { museumSky } from './museum';
 import { gardenBand } from './jardin-view';
 import { inlet, quayMark, registerBank } from './harbour';
@@ -197,7 +198,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
             mark[index+1]=bridge ? 255 : 0;
             if(tour.sand==='jardin') {
                 mark[index]=128;
-                mark[index+1]=gardenBand(t,segment,s,x0+(k*4+2)*texel,y0+(j*4+2)*texel,
+                mark[index+1]=(tour.folder==='brumes' ? mistBand : gardenBand)(t,segment,s,x0+(k*4+2)*texel,y0+(j*4+2)*texel,
                     required(best[(j*4+2)*size+k*4+2]));
             }
             if(tour.sand==='regate') {
@@ -323,6 +324,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
             mark[index+3]=tour && tour.sand!=='gorges' && mark[index+2]===255 ? 0 : Math.round(128+115*Math.tanh(patch*1.5));
         } else mark[index+3]=255;
     }
+    if(tour?.folder==='brumes') dryFeet(t,tour,mark,markSize,x0,y0,extent/markSize);
     if(tour?.sand==='marsh') marshBanks(t,tour,mark,markSize,x0,y0,extent/markSize);
     if(tour?.sand==='lavender') farmyards(t,tour,mark,markSize,x0,y0,extent/markSize);
     if(tour?.sand==='alpine') {
@@ -415,7 +417,7 @@ export function meadowMaterials(frame: (name: string) => AtlasCut,tour:boolean|T
     };
     const base={uAsphalt:rect('bitume'),uGrass:rect('herbe'),uStripe:rect('vibreur'),uChecks:rect('ligne'),uBoost:rect('acceleration')};
     if(!tour) return base;
-    if(typeof tour!=='boolean' && (tour.sand==='jardin' || tour.sand==='regate' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh')) return {...base,uWood:rect('lattes'),uWater:rect('eau'),
+    if(typeof tour!=='boolean' && (tour.sand==='jardin' || tour.sand==='regate' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh')) return {...base,...(tour.folder==='brumes' ? {uMeadow:rect('panorama'),uChecks:rect('bordSable')} : {}),uWood:rect('lattes'),uWater:rect('eau'),
         uStone:rect('galets'),uSquare:rect(tour.folder==='spis' || tour.folder==='tesselles' ? 'panorama' : 'or'),uRails:rect('jade'),uChalk:rect('grille')};
     if(typeof tour!=='boolean' && tour.sand==='ribbon') return {...base,uWood:rect('galets'),uWater:rect('eau'),
         uStone:rect('grille'),uSquare:rect('lime'),uRails:rect('foin'),uChalk:rect('grille')};
@@ -744,7 +746,7 @@ export function hazardUniforms(t:Track) {
     return uniforms;
 }
 
-export function tourShader(boosts:number,coast=false,frost=false,canals=false,zones:ReturnType<typeof hazardZones>=[],park:boolean|Tour['sand']=false,sunset:boolean|'tesselles'=false):string {
+export function tourShader(boosts:number,coast=false,frost=false,canals=false,zones:ReturnType<typeof hazardZones>=[],park:boolean|Tour['sand']=false,sunset:boolean|'tesselles'|'brumes'=false):string {
     return tourFragment(padNames.slice(0,boosts),padFunction(true),projection+plane,SDF_RANGE,RELIEF_STRENGTH,coast,frost,canals,zones,park,sunset);
 }
 
@@ -903,7 +905,7 @@ export class Ground3d {
         if (!this.shader) {
             this.shader = this.scene.add.shader({
                 name: this.programKey(t,this.tour),
-                fragmentSource: this.tour ? tourShader(t.boosts.length,Boolean(this.tour.coast),this.tour.frost,this.tour.canals,this.tour.hazards ? hazardZones(t) : undefined,this.tour.sand,this.tour.folder==='tesselles' ? 'tesselles' : this.tour.folder==='spis') : field.size<SDF_SIZE ? groundFragment(true) : GROUND_FRAGMENT,
+                fragmentSource: this.tour ? tourShader(t.boosts.length,Boolean(this.tour.coast),this.tour.frost,this.tour.canals,this.tour.hazards ? hazardZones(t) : undefined,this.tour.sand,this.tour.folder==='brumes' ? 'brumes' : this.tour.folder==='tesselles' ? 'tesselles' : this.tour.folder==='spis') : field.size<SDF_SIZE ? groundFragment(true) : GROUND_FRAGMENT,
                 setupUniforms: (set: (name: string, value: unknown) => void) => {
                     const atlas=this.theme==='meadow';
                     set('uField', 0); set('uRoad', 1); set('uMark', 5);
@@ -919,12 +921,17 @@ export class Ground3d {
             this.shader.setOrigin(0, 0).setDepth(.5);
         }
         // The panorama already covers the sky. Leave one unit of overlap.
-        const top=this.tour ? view.horizon+PANORAMA_OVERLAP-1 : this.theme==='meadow' ? view.horizon-1 : 0;
+        const top=this.tour?.folder==='brumes' ? view.horizon+1 : this.tour ? view.horizon+PANORAMA_OVERLAP-1 : this.theme==='meadow' ? view.horizon-1 : 0;
         if(this.tour) {
             const bridge=this.uniforms.uBridge;
             if(this.tour.sand==='jardin' || this.tour.sand==='regate' || this.tour.sand==='bocage' || this.tour.sand==='mountain' || this.tour.sand==='vineyard' || this.tour.sand==='marsh' || this.tour.sand==='ribbon' || this.tour.sand==='museum' || this.tour.sand==='cliff') {
                 const {uDrift,uPixel,uRotation}=alpineView(t,camera,view,field.period);
                 Object.assign(this.uniforms,{uDrift,uPixel,uRotation});
+                if(this.tour.folder==='brumes') {
+                    const {span,tall}=mistSky(view.width,view.zoom);
+                    const point=mistPoint(t,nearest(t,camera).along);
+                    this.uniforms.uRiver=[camera.angle/(2*Math.PI)+.671,1/span,1/tall,Math.max(0,1-.84*Math.abs(point-77))];
+                }
                 if(this.tour.folder==='spis' || this.tour.folder==='tesselles') {
                     const {span,tall}=museumSky(view.width,view.zoom);
                     const slope=Math.max(1/span,Math.atan(view.width/(2*view.focal))/(Math.PI*view.width));

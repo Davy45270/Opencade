@@ -1,3 +1,4 @@
+import { sprays } from './brumes-view';
 import { FountainClock } from './jardin-view';
 import { FIXED_MS } from '../../engines/derapage/engine';
 import { liveries } from '../../characters/arcade-art';
@@ -108,8 +109,14 @@ export class Meadow extends MeadowAtlas {
         if(!this.tour) return;
         this.view ??= new TourView(this.owner,this.tour);
         this.view.draw(tourBatches(track,this.tour,this.sheets,camera,along,width,this.frame,this.reduced,this.zoom,half,hudBottom,
-            this.tour.sand==='jardin' && !this.reduced ? this.fountain.sample(track,along,this.frame*FIXED_MS) : undefined));
-        if(this.tour.sand==='jardin' && !this.reduced) for(let i=0;i<8;i++) {
+            this.tour.sand==='jardin' && !this.reduced ? this.fountain.sample(track,along,this.frame*FIXED_MS,this.tour.folder==='brumes' ? sprays : undefined) : undefined));
+        if(this.tour.folder==='brumes' && !this.reduced) for(let i=0;i<12;i++) {
+            const t=this.frame*.021+i*7.4;
+            this.sprite('effets','petale',180+width*Math.sin(i*31.7+t*.09)*.46,
+                255+65*Math.sin(i*4.2)+12*Math.cos(t),3+i%3,185,.5,.5)
+                .setTint(0xffed91).setAlpha(.46+.39*Math.sin(t));
+        }
+        if(this.tour.folder==='jardin' && !this.reduced) for(let i=0;i<8;i++) {
             const t=(this.frame/320+i*.38)%1;
             this.sprite('effets','petale',180+(i%2 ? 1 : -1)*width*(.42+.07*Math.sin(t*7+i)),
                 640*t,5+i%4,185,.5,.5).setRotation(11*t+i);
@@ -256,7 +263,7 @@ export class Meadow extends MeadowAtlas {
             const place=this.tour && obstaclePlace(this.tour,this.sheets,tree.obstacle.segment);
             if(place?.obstacle) {
                 const {page,obstacle:name}=place;
-                const {width,origin}=tourFoot(page,name,tree.radius);
+                const {width,origin}=tourFoot(this.tour?.folder==='brumes' ? 'brumes' : page,name,tree.radius);
                 this.sprite(page,name,a.x,a.y,width*a.scale,depth,origin,1,undefined,true);
                 return name;
             }

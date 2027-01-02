@@ -147,7 +147,7 @@ test('Z26 Z27 vues entières et arrivée visible', async ({ page }, info) => {
     else await page.locator('#resume').click();
     for (const [level, name] of [
         [0,'circuit-01'],[7,'circuit-08'],[14,'circuit-15'],[21,'circuit-22'],[29,'circuit-30'],
-        [4,'le-rocher'],[1,'invalides'],[16,'ardennes'],[28,'slalom'],[29,'bmx'],
+        [4,'le-rocher'],[1,'invalides'],[16,'brumes'],[28,'slalom'],[29,'bmx'],
     ] as const) {
         await page.evaluate(i => { const hook=window.requireDerapage(); hook.loadLevel(i,28); hook.overview(true); },level);
         const track=await page.evaluate(()=>window.requireDerapage().read().track);

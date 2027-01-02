@@ -61,7 +61,7 @@ export const blocks:Pick<Place,'left'|'right'>[]=[
         left:[
             [49.55,'rive3',2.14013,1.42675],
             [49.8,'canetons',1.57962,0.74395],
-            [53,'escalier',4.66926,6.97105],
+            [55,'escalier',4.1,4.2],
             [53.395,'buis3',3.32036,1.55642],
         ],
         right:[

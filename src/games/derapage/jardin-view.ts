@@ -78,23 +78,15 @@ export function parterres(track:Track) {
     return plants;
 }
 
-// Successive sections of the long cascade open along the outside bank.
-// Hold the first and last sections in place on approach and departure.
-export function cascade(track:Track,along:number,portrait:boolean) {
-    const s=Math.max(station(track,44),Math.min(station(track,54),along));
-    const progress=(s-station(track,44))/(station(track,54)-station(track,44));
-    return offset(track,s+(portrait ? 10-5*progress : 4-1.6*progress),portrait ? -22 : -17.8);
-}
-
 export const jets=[[45,4],[48,6],[50,9],[52,12],[54,8],[57,5]] as const;
 
 // Presentation clock only. The race frame stops on pause. Crossing a trigger
 // again on the next lap starts a fresh rise, even after turning around.
 export class FountainClock {
     private readonly starts=new Map<number,number>();
-    sample(track:Track,along:number,ms:number) {
+    sample(track:Track,along:number,ms:number,sequence:readonly (readonly [number,number])[]=jets) {
         const heights=new Map<number,number>();
-        for(const [index] of jets) {
+        for(const [index] of sequence) {
             if(along<station(track,index-2.8) || along>station(track,index+5)) {
                 this.starts.delete(index);
                 continue;

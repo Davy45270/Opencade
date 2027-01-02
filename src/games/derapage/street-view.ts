@@ -2,15 +2,17 @@ import { finishes, pool, windowBays } from './rain-view';
 import { required } from '../../engines/derapage/access';
 import type { Track, Vec } from '../../engines/derapage/track';
 import type { Atlas } from './meadow-atlas';
-import { streetPlan, type Site, type Tour } from './places';
+import { station, streetPlan, type Site, type Tour } from './places';
 import { street } from './street';
 import { opaque } from './tour-opaque';
 import { BEHIND, FOCAL, HEIGHT, HORIZON, type Camera } from './view3d';
 
 export type Batch={page:string;vertices:number[];indices:number[];depth:number;alpha?:number;
+    roofSite?:Site;
     edgeDepths?:number[];
     floorDepths?:number[];
     waterEffect?:boolean;
+    sun?:number;
     rail?:boolean;
     curtain?:boolean;
     /** Depth of each corner on a sloped face (rock, tunnel or roof). */
@@ -45,7 +47,7 @@ function contour(frame:Atlas['frames'][string]) {
     return bands;
 }
 
-export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,camera:Camera,width:number,zoom=1) {
+export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,camera:Camera,width:number,zoom=1,along?:number) {
     const cos=Math.cos(camera.angle),sin=Math.sin(camera.angle),left=180-width/2;
     function project(p:Vec) {
         const dx=p.x-camera.x,dy=p.y-camera.y;
@@ -58,6 +60,11 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
     const shared=tour.facadeAtlas?.page;
     for(const house of street(track,tour,width<640)) {
         const range=tour.streetRange;
+        if(tour.folder==='brumes' && along!==undefined) {
+            // Opposite bends can be closer across the water than along the road.
+            const gap=Math.abs(station(track,house.site[0])-along);
+            if(Math.min(gap,track.length-gap)>110) continue;
+        }
         let alpha=1;
         if(range) {
             const x=(house.a.x+house.b.x)*.5-camera.x,y=(house.a.y+house.b.y)*.5-camera.y;
@@ -90,7 +97,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
                 if(tour.sand==='jardin' || tour.sand==='regate') {
                     // Lay courses of slates at a fixed world pitch. Interpolate
                     // in homogeneous space to keep both eaves on the gables.
-                    const mosaic=tour.folder==='tesselles';
+                    const mosaic=tour.folder==='tesselles' || tour.folder==='brumes';
                     const across=mosaic ? 15 : width<640 ? 6 : 10,down=mosaic ? 12 : width<640 ? 5 : 8;
                     if(depths.every((_,j)=>required(vertices[4*j+1])<0)) continue;
                     const panels:Batch={page,vertices:[],indices:[],rockDepths:[],depth:3+100/(1+z)};
@@ -115,7 +122,10 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
                         }
                         start=next;
                     }
-                    if(panels.indices.length) batches.push(panels);
+                    if(panels.indices.length) {
+                        if(tour.folder==='brumes') panels.roofSite=house.site;
+                        batches.push(panels);
+                    }
                     continue;
                 }
                 batches.push({page,vertices,rockDepths:depths,indices:[0,1,2,0,1,2,3,0],depth:3+100/(1+z)});
@@ -353,5 +363,32 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
         }
         if(batch.indices.length) batches.push(batch);
     }
+    if(tour.folder==='brumes') return separateHouses(batches,left,width);
     return batches;
+}
+
+// Around the hairpin the normals of several lots converge. Reserve the
+// complete projected span, including both eaves, before drawing any part
+// of a house. Depth testing alone would weave intersecting walls together.
+function separateHouses(batches:Batch[],left:number,width:number) {
+    type Projection={lo:number;hi:number;front:number;parts:Batch[]};
+    const groups=new Map<Site,Projection>();
+    for(const b of batches) {
+        const site=required(b.plane?.site ?? b.roofSite);
+        const group=groups.get(site) ?? {lo:Infinity,hi:-Infinity,front:0,parts:[]};
+        for(let i=0;i<b.vertices.length;i+=4) {
+            const x=required(b.vertices[i]);
+            group.lo=Math.min(group.lo,Math.max(left,x));
+            group.hi=Math.max(group.hi,Math.min(left+width,x));
+        }
+        if(b.plane) group.front=Math.max(group.front,b.depth);
+        group.parts.push(b);
+        groups.set(site,group);
+    }
+    const visible:Projection[]=[];
+    for(const group of [...groups.values()].sort((a,b)=>b.front-a.front)) {
+        if(!group.front || visible.some(other=>other.lo<group.hi && group.lo<other.hi)) continue;
+        visible.push(group);
+    }
+    return visible.flatMap(group=>group.parts);
 }

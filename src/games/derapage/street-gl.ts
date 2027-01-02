@@ -86,8 +86,35 @@ vec3 marquee(vec2 p){
     if(p.y>.5) color*=.85+.28*cos(391.*p.y)+.4*ripple;
     return clamp(color+ripple*.18,0.,1.);
 }
+uniform sampler2D horizon;
+vec4 eclaircie(vec4 initial, float point) {
+    vec4 cadre=vec4(2.5/1160.,1.-2.5/727.,401./1160.,-413./727.);
+    vec4 ciel=vec4(2.5/2048.,1.-2.5/1085.,2043./2048.,-723./1085.);
+    vec2 local=(uv-cadre.xy)/cadre.zw;
+    vec2 p = local * vec2(487.,501.);
+    float x = p.x, y = p.y;
+    float g = max(166.-(y-185.)*.048,193.-(y-162.)*.92);
+    float d = min(331.+(y-185.)*.053,303.+(y-162.)*.94);
+    float bord = min(min(x-g,d-x),min(y-162.,288.-.215*abs(x-248.)-y));
+    if (bord <= 0. || point == 77.) return initial;
+    float dx = clamp((point-77.)*122.,-126.,126.);
+    float u = x-dx;
+    float poids = clamp(min(u-176.,321.-u)/21.,0.,1.);
+    poids = mix(poids,1.,max(0.,1.-abs(dx)/32.));
+    float r = max(1.,288.-y)*4.3;
+    u = clamp(clamp(u,g+3.,d-3.),248.-r,248.+r);
+    vec4 rayon = texture2D(sheet,cadre.xy+vec2(u/487.,local.y)*cadre.zw);
+    vec4 fond = texture2D(horizon,ciel.xy+vec2(.38+x/2200.,.49+(y-160.)/1050.)*ciel.zw);
+    return mix(initial,mix(fond,rayon,poids),clamp(bord/5.,0.,1.));
+}
 void main(){
     vec4 c=texture2D(sheet,uv);
+    if(paint.y>=5.) {
+        c=eclaircie(c,paint.y-5.);
+        if(c.a<.5) discard;
+        gl_FragColor=vec4(c.rgb/c.a,1.);
+        return;
+    }
     if(paint.y<0.){
         vec2 p=vec2(uv.x,1.-uv.y)*rockMap.xy+rockMap.zw;
         float size=-paint.y*gl_FragCoord.w;
@@ -152,7 +179,7 @@ function pipeline(gl:WebGLRenderingContext) {
         throw new Error(error ?? 'Street program');
     }
     const buffer=gl.createBuffer();
-    return {program,buffer,rockMap:gl.getUniformLocation(program,'rockMap'),
+    return {program,buffer,horizon:gl.getUniformLocation(program,'horizon'),rockMap:gl.getUniformLocation(program,'rockMap'),
         rockLimits:gl.getUniformLocation(program,'rockLimits'),viewport:gl.getUniformLocation(program,'viewport'),gl};
 }
 
@@ -203,14 +230,14 @@ export class StreetPass {
                     n=0;
                 };
                 for(let k=start;k<end;k++) {
-                    const {vertices,plane,rockDepths:rock,rockFootprint,rockMap:map,rockLimits:limits,edgeDepths,floorDepths,depth,alpha,warm,light:shade=1}=required(list[k]);
+                    const {vertices,plane,rockDepths:rock,rockFootprint,rockMap:map,rockLimits:limits,edgeDepths,floorDepths,depth,alpha,warm,sun,light:shade=1}=required(list[k]);
                     if(map && limits) {
                         if(n) flush();
                         gl.uniform4f(rockMap,...map);
                         gl.uniform4f(rockLimits,...limits);
                     }
                     const z=100/(depth-3)-1,depths=plane?.z ?? edgeDepths;
-                    const opacity=alpha ?? 1,light=rockFootprint ? -rockFootprint : plane?.wall ? .72 : warm ? shade+2 : shade;
+                    const opacity=alpha ?? 1,light=sun!==undefined ? 5+sun : rockFootprint ? -rockFootprint : plane?.wall ? .72 : warm ? shade+2 : shade;
                     const data=this.data;
                     for(let i=0;i<vertices.length;i+=16) {
                         if(n===data.length) flush();
@@ -236,9 +263,15 @@ export class StreetPass {
                 }
                 if(n) flush();
             };
+            const sunset=this.batches.some(b=>b.sun!==undefined);
             try {
                 gl.useProgram(program);
                 gl.uniform2f(viewport,2/context.width,-2/context.height);
+                if(sunset) {
+                    gl.activeTexture(gl.TEXTURE1);
+                    gl.bindTexture(gl.TEXTURE_2D,scene.textures.get(meadowKey('piste')).source[0]?.glTexture?.webGLTexture ?? null);
+                    gl.uniform1i(this.resources.horizon,1);
+                }
                 gl.activeTexture(gl.TEXTURE0);
                 gl.enable(gl.DEPTH_TEST);
                 gl.depthMask(true);
@@ -271,6 +304,12 @@ export class StreetPass {
                 gl.disableVertexAttribArray(1);
                 gl.bindBuffer(gl.ARRAY_BUFFER,null);
                 gl.bindTexture(gl.TEXTURE_2D,null);
+                if(sunset) {
+                    gl.uniform1i(this.resources.horizon,0);
+                    gl.activeTexture(gl.TEXTURE1);
+                    gl.bindTexture(gl.TEXTURE_2D,null);
+                    gl.activeTexture(gl.TEXTURE0);
+                }
                 gl.useProgram(null);
             }
         };
