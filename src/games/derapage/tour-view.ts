@@ -1,5 +1,7 @@
 import { cascade, jets, parterres } from './jardin-view';
-import { balloons, inlet, waterfront } from './spis-view';
+import { lifting, needsPier, port } from './tesselles-view';
+import { waterAt } from './harbour';
+import { balloons, waterfront } from './spis-view';
 import { quayside, sailing } from './regate-view';
 import { clearings, hedges } from './bocage-view';
 import { chestnuts, herdPosition, understory } from './mountain-view';
@@ -58,13 +60,15 @@ function alignRail(track:Track,point:{x:number;y:number},margin:number,kartHalf:
     }
 }
 
-type Sample={x:number;y:number;s:number;u:number;joint:boolean;opening?:boolean;rise?:number};
+type Sample={x:number;y:number;s:number;u:number;joint:boolean;opening?:boolean;rise?:number;post?:boolean;rope?:number};
 type LandingPoint={x:number;y:number;dx:number;dy:number;reach?:number};
 type Strip={
     period:number;side:number;page:string;name:string;columns:Sample[];
     rise?:number;gate?:boolean;radius?:number;landing?:LandingPoint[];endCap?:boolean;
 };
 const LANDING_WIDTH=8;
+const POST_HEIGHT=3.05;
+const KNOT_HEIGHT=POST_HEIGHT*.82;
 
 // The nearest segment changes at different stations on opposite banks.
 // Split there once, when caching the mesh, sharing the exact same endpoint.
@@ -101,7 +105,8 @@ function splitStrips(track:Track,strip:Strip,out:Strip[],margin:number,kartHalf:
                 const fold=switchback(track,margin+kartHalf);
                 x=fold.x; y=fold.y;
             }
-            if(track.circuit.name==='Le Ruban plié' && after.index-prev.index>1) {
+            if((track.circuit.name==='Le Ruban plié' && after.index-prev.index>1) ||
+                (track.circuit.name==='Le Triangle arrondi' && Math.abs(after.index-prev.index)>1)) {
                 // Both normals fold inside the dairy turn. Find the change
                 // of collision state on the surviving chord itself.
                 let lo=0,hi=1;
@@ -179,6 +184,12 @@ export function ribbons(track:Track,tour:Tour,kartHalf=2,portrait=false) {
     const margin=track.circuit.theme.urban ? URBAN_MARGIN : tour.border?.margin;
     for(const side of [-1,1]) {
         const points=corners(track,side,tour.border?.offset ?? 1.108,kartHalf,margin);
+        if(tour.folder==='tesselles' && side===1 && kartHalf>3) {
+            // At the finish the inner normals reverse. Sample the chord
+            // across the turn before snapping it to the collision envelope.
+            const a=required(points[94]),b=required(points[2]);
+            for(let j=1;j<4;j++) points[(94+j)%96]={x:a.x+(b.x-a.x)*j/4,y:a.y+(b.y-a.y)*j/4};
+        }
         if(tour.sand==='lavender' && side===1) {
             const tip=innerCorner(track,kartHalf+3);
             for(let j=47;j<54;j++) {
@@ -266,6 +277,65 @@ export function ribbons(track:Track,tour:Tour,kartHalf=2,portrait=false) {
         const fork=shortcutAt(track,point);
         if(fork && fork.distance<fork.width+.3) point.opening=true;
     }
+    if(tour.sand==='regate') {
+        // Survey each continuous open bank once, across panel joints.
+        const posts:Sample[]=[];
+        let span:Sample[]=[];
+        const finish=()=>{
+            if(!span.length) return;
+            const first=required(span[0]),last=required(span.at(-1));
+            first.post=true;
+            posts.push(first);
+            let start=0;
+            for(let j=1;j<span.length;j++) {
+                const end=required(span[j]),a=required(span[start]);
+                if(j<span.length-1 && (Math.hypot(end.x-a.x,end.y-a.y)<9 ||
+                    Math.hypot(end.x-last.x,end.y-last.y)<8)) continue;
+                if(posts.every(p=>Math.hypot(p.x-end.x,p.y-end.y)>=8)) {
+                    end.post=true;
+                    posts.push(end);
+                } else if(j<span.length-1) continue;
+                // Both copies of a panel joint use the same height.
+                const distance=(q:Sample)=>q.s-a.s+(q.s<a.s-1e-6 ? track.length : 0);
+                const length=distance(end);
+                for(let k=start;k<=j;k++) {
+                    const u=length>0 ? distance(required(span[k]))/length : 0;
+                    required(span[k]).rope=KNOT_HEIGHT-3.4*u*(1-u);
+                }
+                start=j;
+            }
+            span=[];
+        };
+        // A bank can straddle the lap seam. Begin at a closed panel so
+        // both ends of a run meet masonry, even inside the final hairpin.
+        for(const side of [-1,1]) {
+            const bank=strips.filter(strip=>strip.side===side);
+            // At a folded finish the opening can be traced twice: the
+            // first short chord runs back to the very same wall joint.
+            const head=required(bank[0]),end=required(head.columns.at(-1));
+            if(head.name===tour.border?.open && head.columns.length===2 && bank.slice(1).some(other=>{
+                const q=required(other.columns.at(-1));
+                return other.name===head.name && Math.hypot(q.x-end.x,q.y-end.y)<1e-6;
+            })) {
+                bank.shift();
+                strips.splice(strips.indexOf(head),1);
+            }
+            const start=bank.findIndex(strip=>strip.name!==tour.border?.open);
+            for(const strip of [...bank.slice(start),...bank.slice(0,start)]) {
+                if(strip.name!==tour.border?.open) {
+                    finish();
+                    continue;
+                }
+                span.push(...strip.columns);
+                strip.landing=strip.columns.map(p=>{
+                    const e=nearest(track,p);
+                    const dx=(e.x-p.x)/e.distance,dy=(e.y-p.y)/e.distance;
+                    return {x:p.x-dx,y:p.y-dy,dx,dy,reach:tour.folder==='tesselles' ? 2 : 2.92};
+                });
+            }
+            finish();
+        }
+    }
     return strips;
 }
 // Keep only geometry and normalized texture coordinates, never a texture.
@@ -332,7 +402,9 @@ function paintings(track:Track,tour:Tour,place:Place,atlas:Atlas,portrait:boolea
             {...foot,...offset(track,foot.along,Math.sign(foot.lateral)*Math.max(31,Math.abs(foot.lateral)*halfWidth(track,index)*.8)),width:26} : undefined;
         const slipway=tour.sand==='regate' && name==='carenage' && foot ?
             {...foot,...offset(track,station(track,72),31),width:portrait ? 26 : 34} : undefined;
-        const world=slipway ?? landmark ?? herd ?? hollow ?? troupe ?? boat ?? rooster ?? swan ?? foot ?? hills?.get(site) ?? pasture?.get(site);
+        const guests=tour.folder==='tesselles' && name.endsWith('B') && foot && place.crowd.includes(name) ?
+            {...foot,...offset(track,foot.along,(place.left.includes(site) ? -1 : 1)*(halfWidth(track,index)+10.5))} : undefined;
+        const world=guests ?? slipway ?? landmark ?? herd ?? hollow ?? troupe ?? boat ?? rooster ?? swan ?? foot ?? hills?.get(site) ?? pasture?.get(site);
         if(!world) continue;
         if(hills && foot && tour.relief?.includes(name)) {
             if(rocks.some(p=>p.name===name && Math.hypot(p.x-world.x,p.y-world.y)<4)) continue;
@@ -416,7 +488,7 @@ export function facingPost(origin:{x:number;y:number},planted:{x:number;y:number
 }
 // Lay the landing flat behind the step. Split each board at its projected
 // corners so the depth pass can keep its vertical pairs of vertices.
-function landing(ends:LandingPoint[],camera:Camera,b:Batch,sheet:Atlas,left:number,right:number,zoom:number,material='bois') {
+function landing(ends:LandingPoint[],camera:Camera,b:Batch,sheet:Atlas,left:number,right:number,zoom:number,material='bois',shift=0) {
     const f=required(sheet.frames[material]).frame,{w,h}=sheet.meta.size;
     const depth:number[]=[];
     b.floorDepths=depth;
@@ -424,7 +496,8 @@ function landing(ends:LandingPoint[],camera:Camera,b:Batch,sheet:Atlas,left:numb
     const near=HEIGHT*FOCAL/(640-HORIZON);
     function corner(p:LandingPoint,d:number) {
         const x=p.x+p.dx*d-camera.x,y=p.y+p.dy*d-camera.y;
-        return {x:(y*cos-x*sin)*FOCAL,z:BEHIND+x*cos+y*sin};
+        const z=BEHIND+x*cos+y*sin;
+        return {x:(y*cos-x*sin)*FOCAL+shift*z,z};
     }
     type Vertex={x:number;z:number;u:number;v:number};
     function mix(a:Vertex,c:Vertex,t:number) {
@@ -471,7 +544,7 @@ function landing(ends:LandingPoint[],camera:Camera,b:Batch,sheet:Atlas,left:numb
     const size=Math.min(ends[0]?.reach===undefined ? 4 : 9,1.98*(f.w-1)/pixels);
     const across=Math.min(9,1.98*(f.h-1)/pixels);
     const apron=ends[0]?.reach ?? LANDING_WIDTH;
-    const rows=material==='grille' ? Math.ceil(Math.max(...ends.map(p=>p.reach ?? 0))/across) : Math.ceil((ends[0]?.reach===undefined ? apron : material==='galets' ? 7 : 28)/(ends[0]?.reach===undefined ? size : across));
+    const rows=material==='ligne' || material==='grille' ? Math.ceil(Math.max(...ends.map(p=>p.reach ?? 0))/across) : Math.ceil((ends[0]?.reach===undefined ? apron : material==='galets' ? 7 : 28)/(ends[0]?.reach===undefined ? size : across));
     for(let i=1;i<ends.length;i++) {
         const a=required(ends[i-1]),c=required(ends[i]);
         const l=corner(a,0),r=corner(c,0),L=corner(a,a.reach ?? apron),R=corner(c,c.reach ?? apron);
@@ -700,7 +773,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
     }
     // The canyon fills the frame behind the ground shader (depth .5).
     const garden=tour.sand==='jardin';
-    const sunset=tour.folder==='spis';
+    const sunset=tour.folder==='spis',mosaic=tour.folder==='tesselles';
     const regatta=tour.sand==='regate',bocage=tour.sand==='bocage',mountain=tour.sand==='mountain',vineyard=garden || regatta || bocage || mountain || tour.sand==='vineyard',marsh=tour.sand==='marsh',museum=tour.sand==='museum',lavender=tour.sand==='lavender',cliff=tour.sand==='cliff',ribbon=tour.sand==='ribbon',terraces=museum || lavender || cliff || vineyard || marsh || ribbon,alpine=terraces || tour.sand==='alpine',wet=tour.sand==='rain',red=tour.sand==='gorges',canyon=alpine || wet || red || tour.sand==='canyon';
     const sky=batch('piste',canyon ? .1 : 1.5);
     const portrait=width<640;
@@ -729,7 +802,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
     // Map each ray onto the cylindrical painting. Split exactly at the
     // wrap so interpolation never crosses the whole texture in one triangle.
     if(museum || cliff || vineyard || marsh || ribbon) {
-        const heading=turn+(garden || sunset ? .41 : regatta || bocage || mountain ? .033 : vineyard ? .46 : cliff || marsh || ribbon ? .15 : .545);
+        const heading=turn+(garden || sunset || mosaic ? .41 : regatta || bocage || mountain ? .033 : vineyard ? .46 : cliff || marsh || ribbon ? .15 : .545);
         // Beyond the lens's resolution limit continue at the tangent,
         // keeping two physical pixels per painted texel even at the edges.
         const limit=Math.sqrt(Math.max(0,span*FOCAL/(2*Math.PI)-FOCAL*FOCAL));
@@ -828,7 +901,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
     // reflection, with broken arcs of light on the two outer ripples.
     function pondEdge(layer:Batch,name:string,x:number,y:number,w:number,h:number) {
         const leaves=painter(layer,name);
-        const mirror=regatta && !sunset ? undefined : batch(layer.page,layer.depth);
+        const mirror=regatta && !sunset && !mosaic ? undefined : batch(layer.page,layer.depth);
         if(mirror) { mirror.alpha=.34; mirror.waterEffect=true; }
         const reflected=mirror && painter(mirror,name);
         const foot=(u:number)=>regatta ?
@@ -842,7 +915,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             leaves.quad(l,r,u,v);
             reflected?.quad(reflection(l),reflection(r),u,v,0,1,.965,.52);
         }
-        if(w*zoom<(sunset ? 34 : 80)) return;
+        if(!mosaic && w*zoom<(sunset ? 34 : 80)) return;
         const rings=batch('piste',layer.depth+.0001);
         rings.alpha=sunset ? .72 : .52;
         rings.waterEffect=true;
@@ -853,6 +926,20 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
                 if(j===5 || j===6 || j===12 || (radius>.5 && j>8)) continue;
                 glint.quad(point(Math.PI*j/16),point(Math.PI*(j+1)/16),0,1);
             }
+        }
+    }
+    function pontoon(depth:number,x:number,y:number,width:number) {
+        const shelf=batch('piste',3+100/(1.04+depth));
+        const boards=painter(shelf,'lattes'),piles=painter(shelf,'galets');
+        const span=1.1*width,count=Math.ceil(span*zoom/(1.85*(boards.f.w-1)));
+        const h=Math.min(.16*span,1.8*(boards.f.h-1)/zoom);
+        shelf.light=.83;
+        for(let i=0;i<count;i++) {
+            const l=x-span/2+i*span/count,r=l+span/count;
+            const top={y:y+.49*h,h:.61*h};
+            boards.quad({...top,x:l},{...top,x:r},0,1);
+            const base={y:y+.94*h,h:.46*h};
+            piles.quad({...base,x:l+.09*(r-l)},{...base,x:r-.09*(r-l)},0,1);
         }
     }
     const petals=batch('piste',1.9);
@@ -967,6 +1054,46 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
     }
     const {strips}=geometry;
     if(sheets.size<2) return batches;
+    if(mosaic) {
+        // Collision planters stand on independent piles out in the basin.
+        for(const tree of track.trees) {
+            const p=projectPoint(tree,camera);
+            if(!p || p.y>665 || Math.abs(p.x-180)>width/2+tree.radius*p.scale*1.25) continue;
+            if(needsPier(track,tree,camera.angle,tree.radius*2)) {
+                pontoon(p.depth,p.x,p.y,Math.min(2.2*tree.radius*p.scale,235/zoom));
+            }
+        }
+        for(const crane of lifting(track,camera,reduced ? 0 : frame/60)) {
+            const layer=batch('piste',3+100/(1+crane.depth));
+            const paint=painter(layer,crane.name);
+            const column=(u:number)=>crane.column(u,paint.f.w,paint.f.h,zoom);
+            paint.cut(column);
+            if(!crane.arm) {
+                // Add complete trellis sections between the base and pivot.
+                const a=column(0),b=column(1);
+                pontoon(crane.depth,(a.x+b.x)/2,a.y,Math.abs(b.x-a.x));
+                const gap=crane.lift-a.h*.96;
+                if(gap>0) {
+                    const count=Math.ceil(gap/(.32*a.h));
+                    for(let j=0;j<count;j++) {
+                        const y=a.y-a.h*.96-j*gap/count,h=gap/count;
+                        paint.quad({...a,y,h},{...b,y,h},0,1,0,1,.25,.57);
+                    }
+                }
+            }
+        }
+        for(const index of [29,31,33]) for(const side of [-1,1]) {
+            const p=projectPoint(offset(track,station(track,index),side*14.5),camera);
+            if(!p || p.depth>70) continue;
+            const time=(frame*1000/60+index*215)%1400;
+            const rise=reduced ? 1 : Math.min(1,time/320,(1400-time)/480);
+            const layer=batch('piste',3+100/(1+p.depth));
+            const paint=painter(layer,'embruns');
+            const h=Math.min((index-25)*p.scale,1.9*(paint.f.h-1)/zoom);
+            const w=h*paint.f.w/paint.f.h;
+            paint.quad({x:p.x-w/2,y:p.y,h},{x:p.x+w/2,y:p.y,h},0,1,1-rise);
+        }
+    }
     if(garden && !reduced) for(const [index,height] of jets) {
         const rise=jetLevels?.get(index) ?? 0;
         if(!rise) continue;
@@ -980,10 +1107,16 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             paint.quad({x:p.x-radius,y:p.y,h},{x:p.x+radius,y:p.y,h},0,1,1-rise);
         }
     }
+    let market=false;
     if(garden || regatta || mountain || bocage) {
         if(mountain) batches.push(...chestnuts(track,sheets,camera,along,width,zoom));
         const clearing=bocage ? clearings(track,tour,sheets,camera,zoom) : undefined;
-        for(const plant of garden ? parterres(track) : sunset ? waterfront(track,camera,width) : regatta ? quayside(track) : bocage ? hedges(track) : understory(track,tour)) {
+        const flowers=new Set<string>();
+        for(const plant of garden ? parterres(track) : mosaic ? port(track,camera,width) : sunset ? waterfront(track,camera,width) : regatta ? quayside(track) : bocage ? hedges(track) : understory(track,tour)) {
+            if(mosaic && plant.name.startsWith('brin')) {
+                if(flowers.has(plant.name)) continue;
+                flowers.add(plant.name);
+            }
             const atlas=sheets.get(plant.page);
             if(!atlas) continue;
             const p=projectPoint(plant,camera);
@@ -998,13 +1131,24 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             // for the herds. Cut around the transparent tops of the rocks.
             const ratio=atlas.resident ?? residentScale(tour,plant.page);
             const pond=(bocage || regatta) && 'pond' in plant && plant.pond;
-            const pixels=(sunset && pond ? 1.82 : garden ? 1.91 : regatta ? 1.87 : 1.99)*(garden || plant.page==='lieu1' ? ratio : Math.min(.82,ratio))/zoom;
+            const pixels=(mosaic && pond ? 1.65 : sunset && pond ? 1.82 : garden ? 1.91 : regatta ? 1.87 : 1.99)*(garden || mosaic || plant.page==='lieu1' ? ratio : Math.min(.82,ratio))/zoom;
             const full=detail*Math.min(plant.width*p.scale,pixels*(paint.f.w-1),
-                garden ? pixels*(paint.f.h-1)*paint.f.w/paint.f.h : Infinity);
+                garden || mosaic ? pixels*(paint.f.h-1)*paint.f.w/paint.f.h : Infinity);
             const w=clearing ? full*clearing(p.x,p.y,full,full*paint.f.h/paint.f.w) : full;
             const h=w*paint.f.h/paint.f.w;
             if(w>0 && pond) {
-                pondEdge(layer,plant.name,p.x,p.y,w,h);
+                const jet=mosaic && plant.name==='embruns';
+                const rise=jet && !reduced ? .78+.21*Math.sin(frame/38+plant.x) : 1;
+                pondEdge(layer,plant.name,p.x,p.y,w,h*rise);
+                if(mosaic && plant.name.startsWith('ponton')) {
+                    const key='brin'+plant.name.slice(-1);
+                    if(flowers.has(key)) continue;
+                    flowers.add(key);
+                    const bud=painter(layer,key);
+                    const size=Math.min(.44*w,1.8*(bud.f.w-1)/zoom);
+                    const top={y:p.y-.46*h,h:size*bud.f.h/bud.f.w};
+                    bud.quad({...top,x:p.x-size/2},{...top,x:p.x+size/2},0,1);
+                }
                 continue;
             }
             if(garden && plant.name.startsWith('bord')) {
@@ -1015,6 +1159,12 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
                 continue;
             }
             if(bocage && plant.name==='rive8') {
+                paint.quad({x:p.x-w/2,y:p.y,h},{x:p.x+w/2,y:p.y,h},0,1);
+                continue;
+            }
+            if(mosaic) {
+                if(plant.name==='stand' || plant.name==='etal') market=true;
+                if(needsPier(track,plant,camera.angle,w/p.scale)) pontoon(p.depth,p.x,p.y,w);
                 paint.quad({x:p.x-w/2,y:p.y,h},{x:p.x+w/2,y:p.y,h},0,1);
                 continue;
             }
@@ -1171,9 +1321,11 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
         if(!atlas) continue;
         for(const item of billboards(track,tour,place,atlas,portrait)) {
             if(garden && !item.second && !tour.landmarks?.includes(item.pose) && !item.pose.startsWith('buis')) continue;
+            if(mosaic && market && item.pose==='rive1') continue;
+            if(mosaic && !item.second && !tour.landmarks?.includes(item.pose) && !item.pose.startsWith('pin') && !item.pose.startsWith('rive')) continue;
             if(sunset && !item.second && !tour.landmarks?.includes(item.pose) && !item.pose.startsWith('voile') && !item.pose.startsWith('rive')) continue;
             if(inFlight && portrait && item.pose==='moulin') continue;
-            const sail=sunset ? balloons(track,item.pose,reduced ? 0 : frame,portrait,along) : regatta ? sailing(track,item.pose,reduced ? 0 : frame,portrait,reduced ? undefined : along) : undefined;
+            const sail=sunset ? balloons(track,item.pose,reduced ? 0 : frame,portrait,along) : regatta && !mosaic ? sailing(track,item.pose,reduced ? 0 : frame,portrait,reduced ? undefined : along) : undefined;
             const falls=garden && item.pose==='escalier';
             const subject=falls ? cascade(track,along,portrait) : sail ?? item.world;
             const dx=subject.x-camera.x,dy=subject.y-camera.y;
@@ -1212,6 +1364,12 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             // Contract opaque silhouettes towards the far plane, retaining their foot.
             const growth=distant ? Math.min(1,(FAR-p.depth)/90) : 1;
             if(garden && !portrait && tour.landmarks?.includes(item.pose)) framing=1.38;
+            // Keep the near-plane silhouette within the low verge profile.
+            // Full-size portraits begin at eight metres, before the kart.
+            if(mosaic && item.second && item.pose.endsWith('B1')) {
+                framing=1+(12/item.height-1)*Math.min(1,(p.depth-2)/6);
+            }
+            if(mosaic && tour.landmarks?.includes(item.pose)) framing=item.pose==='vigie' ? .4 : item.pose==='convoyeur' ? (portrait ? 1.38 : 1.45) : 1;
             if(falls) framing=(portrait ? 28 : 18)/item.width;
             const close=growth*Math.min(framing,sail ? (p.y-(launch ? 16 : portrait ? 115 : 86))/(item.height*p.scale) : clearance,pixels*(item.f.w-1)/(item.width*p.scale),pixels*(item.f.h-1)/(item.height*p.scale));
             const w=item.width*p.scale*close;
@@ -1230,13 +1388,15 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
                 const high=span*.58,foot=y+.32*high;
                 paint.quad({x:p.x-span,y:foot,h:high},{x:p.x+span,y:foot,h:high},0,1);
             }
-            if(sunset && item.second && inlet(item.index)!==place.left.some(site=>site[0]===item.index)) {
+            if(mosaic && needsPier(track,subject,camera.angle,w/p.scale)) {
+                pontoon(p.depth,p.x,y,w);
+            } else if(sunset && item.second && waterAt(track,subject)) {
                 const shelf=batch('piste',3+100/(1.06+p.depth));
                 const paint=painter(shelf,'ponton'+String(tour.places.indexOf(place)%4));
                 const span=Math.min(w*1.6,6*p.scale,1.85*(paint.f.w-1)/zoom);
                 const high=span*paint.f.h/paint.f.w,foot=y+.8*high;
                 paint.quad({x:p.x-span/2,y:foot,h:high},{x:p.x+span/2,y:foot,h:high},0,1);
-            } else if(regatta && !sunset && item.second && place.left.some(site=>site[0]===item.index)) {
+            } else if(regatta && !sunset && !mosaic && item.second && place.left.some(site=>site[0]===item.index)) {
                 const shelf=batch(page,3+100/(1.06+p.depth));
                 const key=required(['rive0','rive1','rive2','rive3','rive5','rive8'][tour.places.indexOf(place)]);
                 const f=required(atlas.frames[key]).frame;
@@ -1275,7 +1435,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
                 pondEdge(apron,key,p.x,y+.12*h,span,span*f.h/f.w);
             }
             if(sunset && (item.pose==='rive7' || item.pose==='rive8')) continue;
-            if(regatta && item.pose.startsWith('rive') && (sunset || place.left.some(site=>site[0]===item.index))) {
+            if(regatta && !mosaic && item.pose.startsWith('rive') && (sunset ? waterAt(track,subject) : place.left.some(site=>site[0]===item.index))) {
                 pondEdge(layer,item.pose,p.x,y,w*.94,h*.94);
                 continue;
             }
@@ -1419,7 +1579,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             if(alpha<1 && (bocage || !(vineyard || marsh || ribbon) || distance<=range)) b.alpha=alpha;
             if(!alpineFinish && belowMap && center.depth<21) b.alpha=passage?.posts ? alpha*Math.min(1,(center.depth-16)/1.5) : alpha*(center.depth-16)/5;
             if(canyon) {
-                canyonSpan(track,camera,index,name,atlas,b,left,right,reserve,zoom,red,wet,alpine,terraces,museum || cliff || vineyard || marsh || ribbon,cliff || vineyard || marsh || ribbon,vineyard || marsh || ribbon,reduced || vineyard || marsh ? 0 : frame,marsh || vineyard,vineyard,bocage,regatta || garden,sunset,garden);
+                canyonSpan(track,camera,index,name,atlas,b,left,right,reserve,zoom,red,wet,alpine,terraces,museum || cliff || vineyard || marsh || ribbon,cliff || vineyard || marsh || ribbon,vineyard || marsh || ribbon,reduced || vineyard || marsh ? 0 : frame,marsh || vineyard,vineyard,bocage,regatta || garden,sunset,garden,mosaic);
                 continue;
             }
             if(tour.sand && passage?.posts) {
@@ -1638,7 +1798,7 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
         const paint=painter(b,strip.name);
         const borderHeight=canyon ? height/scale : strip.gate ? required(strip.rise)*lift : strip.rise ?? (tour.courtyards ? strip.period*paint.f.h/paint.f.w : height);
         const slab=strip.name===tour.border?.open;
-        if(strip.landing && distance<(alpine || wet || red ? 88 : 50)) {
+        if(!regatta && strip.landing && distance<(alpine || wet || red ? 88 : 50)) {
             // Ground is behind every upright cutout. Its four vertex
             // depths, not the sorting key, drive the depth test.
             const deck=batch('piste',3+100/(1+FAR));
@@ -1656,9 +1816,110 @@ export function tourBatches(track:Track,tour:Tour,sheets:Map<string,Atlas>,camer
             if(material==='gravier') deck.light=.82;
             landing(strip.landing,camera,deck,required(sheets.get('piste')),left,right,zoom,material);
         }
-        // Open shoulders use discrete stones. Project them upright at
-        // their surveyed feet instead of stretching one along a whole bend.
-        if((garden || regatta || bocage || mountain) && slab) {
+        if(regatta && slab) {
+            // The ground shader fills the apron. Give the raised coping
+            // a shaded face and a narrow sunlit upper arris.
+            b.rail=true;
+            b.light=.56;
+            const coping=painter(b,'galets');
+            const layer=(name:string,light:number,bias=0)=>{
+                const part=batch('piste',b.depth+bias);
+                part.rail=name==='galets';
+                part.light=light;
+                return painter(part,name);
+            };
+            const rim=layer('galets',1.22),core=layer('ligne',.31),strand=layer('ligne',.83);
+            const shadow=batch('piste',b.depth);
+            shadow.alpha=.36;
+            shadow.light=.12;
+            shadow.rail=true;
+
+            const iron=layer(strip.name,1,.001);
+            const half=mosaic ? .49 : sunset ? .5 : .48;
+            const height=(scale:number)=>Math.min(POST_HEIGHT*scale,1.93*(iron.f.h-1)/zoom);
+            const rise=.45;
+            const sheet=required(sheets.get('piste'));
+            const ends=required(strip.landing);
+            const edge=(distance:number)=>ends.map(q=>{
+                const d=Math.min(distance,required(q.reach));
+                return projectPoint({x:q.x+d*q.dx,y:q.y+d*q.dy},camera);
+            });
+            const outer=edge(0),crest=edge(1),inner=edge(2.16);
+            // The coping slopes away from the iron foot on both sides.
+            // Each of its four corners has its own depth, as on a roof.
+            const slope=batch('piste',b.depth);
+            slope.rockDepths=[];
+            slope.light=.95;
+            const stone=required(sheet.frames.galets).frame;
+            const bevel=(j:number,base:typeof crest,top:number)=>{
+                const a=crest[j-1],c=crest[j],l=base[j-1],r=base[j];
+                if(!a || !c || !l || !r) return;
+                const f=stone;
+                const v=slope.vertices,n=v.length/4;
+                for(const q of [a,l,c,r]) {
+                    const high=q===a || q===c;
+                    const u=(f.x+.5+(q===a || q===l ? 0 : f.w-1))/sheet.meta.size.w;
+                    const t=(f.y+.5+(high ? 0 : f.h-1))/sheet.meta.size.h;
+                    v.push(q.x,q.y-q.scale*(high ? rise : top),u,t);
+                    required(slope.rockDepths).push(q.depth);
+                }
+                slope.indices.push(n,n+1,n+2,0,n+1,n+2,n+3,0);
+            };
+            // The rope casts a shorter curve on the upper surface.
+            const trace=ends.map((q,j)=>{
+                const d=2.16+.42*required(required(strip.columns[j]).rope);
+                return {...q,x:q.x+d*q.dx,y:q.y+d*q.dy,reach:.16};
+            });
+            landing(trace,camera,shadow,sheet,left,right,zoom,'ligne',camera.shift);
+            let prev:ReturnType<typeof projectPoint>=null;
+            for(const [j,point] of strip.columns.entries()) {
+                const p=projectPoint(point,camera);
+                if(p && prev) {
+                    const a=prev;
+                    const knot=(scale:number,sample:Sample)=>rise*scale+height(scale)*required(sample.rope)/POST_HEIGHT;
+                    const previous=required(strip.columns[j-1]);
+                    const y=a.y-knot(a.scale,previous),Y=p.y-knot(p.scale,point);
+                    // Keep the twist fixed in world space as the camera approaches.
+                    const count=Math.max(1,Math.round(Math.hypot(point.x-previous.x,point.y-previous.y)/.26));
+                    const column=(u:number,top:number,size:number,bias=0)=>{
+                        const scale=a.scale+u*(p.scale-a.scale);
+                        const base=y+u*(Y-y);
+                        return {x:a.x+u*(p.x-a.x),y:base+(size-top)*scale,z:FOCAL/scale-bias,h:size*scale};
+                    };
+                    // A second course of masonry projects towards the road.
+                    const ledge=(brush:typeof rim,base:typeof crest,h:number,top:number)=>{
+                        const l=base[j-1],r=base[j];
+                        if(!l || !r) return;
+                        const length=Math.hypot(r.x-l.x,r.y-l.y)+top*Math.abs(l.scale-r.scale);
+                        const n=Math.max(1,Math.ceil(length*zoom*Math.max(l.depth/r.depth,r.depth/l.depth)/(1.6*(brush.f.w-1))));
+                        const side=(u:number)=>{
+                            const scale=l.scale+u*(r.scale-l.scale);
+                            return {x:l.x+u*(r.x-l.x),y:l.y+u*(r.y-l.y)-(top-h)*scale,z:FOCAL/scale,h:h*scale};
+                        };
+                        for(let i=0;i<n;i++) brush.quad(side(i/n),side((i+1)/n),0,1);
+                    };
+                    ledge(coping,crest,rise,rise);
+                    bevel(j,outer,.26);
+                    bevel(j,inner,.04);
+                    ledge(coping,outer,.26,.26);
+                    ledge(rim,outer,.08,.28);
+                    for(let k=0;k<count;k++) {
+                        const l=k/count,r=(k+1)/count;
+                        core.quad(column(l,.17,.34),column(r,.17,.34),0,1);
+                        // A diagonal turn of pale hemp over a continuous dark core.
+                        strand.quad(column(l,.17,.16,.006),column(l+.72*(r-l),-.01,.16,.006),0,1);
+                    }
+                }
+                prev=p;
+                if(!point.post || !p) continue;
+                const h=height(p.scale);
+                const r=Math.min(.96*p.scale,.95*half*(iron.f.w-1)/zoom);
+                const col={y:p.y-rise*p.scale,h,z:p.depth-.012};
+                iron.quad({...col,x:p.x-r},{...col,x:p.x+r},0,half);
+            }
+            continue;
+        }
+        if((garden || bocage || mountain) && slab) {
             b.rail=true;
             for(let j=1;j<strip.columns.length;j++) {
                 const a=required(strip.columns[j-1]),c=required(strip.columns[j]);

@@ -20,11 +20,12 @@ function axis(track:Track,index:number) {
 // Project each occupied rectangle on the same transverse plane. The two
 // posts and the hanging rope share a fade, even on an oblique approach.
 export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
-    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false,ribbon=false,frame=0,marsh=false,vineyard=false,spring=false,harbour=false,sunset=false,garden=false) {
+    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false,ribbon=false,frame=0,marsh=false,vineyard=false,spring=false,harbour=false,sunset=false,garden=false,mosaic=false) {
     const point=axis(track,index);
     const a=point(0),b=point(1);
     const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
-    const column=(d:number)=>projectPoint(point(d*sign),camera);
+    const column=(d:number)=>projectPoint(mosaic && name!=='arrivee' ?
+        {x:a.x-d*Math.sin(camera.angle),y:a.y+d*Math.cos(camera.angle)} : point(d*sign),camera);
     const {w,h}=atlas.meta.size,scale=atlas.resident ?? .8;
     const pixels=zoom/Math.min(Math.floor(w*scale)/w,Math.floor(h*scale)/h);
     let fade=batch.alpha ?? 1;
@@ -32,7 +33,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         const {frame:f,boxes}=required(atlas.frames[key]);
         // Extend the middle festoon in complete repeats. Do not scale
         // the timbers or move the ends of the painted feet independently.
-        const lengths=harbour ? 4 : track.circuit.name==='Le Ruban plié' ? (key==='feuilles' ? 8 : 4) : key==='frondes' ? 4 : 2;
+        const lengths=mosaic ? 3 : harbour ? 4 : track.circuit.name==='Le Ruban plié' ? (key==='feuilles' ? 8 : 4) : key==='frondes' ? 4 : 2;
         const unit=vertical ? size/f.h : size/(ribbon ? f.w+lengths*Math.floor(f.w*.45) : f.w);
         const period=ribbon ? Math.floor(f.w*.45) : wet || alpine ? 0 : key==='portail' ? 48 : key==='arrivee' ? 72 : 0;
         const repeats=ribbon ? lengths : key==='arrivee' ? (red ? 11 : 6) : period ? Math.ceil(((index===54 ? 37 : 33)/unit-.30*f.w)/period) : 0;
@@ -42,12 +43,15 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         if(!l || !r || l.x>=r.x) { fade=0; return; }
         // In portrait the driver looks down from much higher. Insert
         // complete shaft sections below the flags to put the cable in the sky.
-        const shafts=ribbon && portrait ? Math.round((36-height)/(24*unit)) : 0;
+        const shafts=ribbon && (portrait || mosaic) ? Math.round(((mosaic ? portrait ? 39 : 16 : 36)-height)/(24*unit)) : 0;
         const high=base+height+shafts*24*unit;
         const peak=high+(ribbon ? .016*height : 0);
         const top=Math.min(l.y-peak*l.scale,r.y-peak*r.scale);
         const ratio=Math.max(l.depth/r.depth,r.depth/l.depth);
-        const stretch=pixels*Math.max((ribbon ? 1.016 : 1)*height*Math.max(l.scale,r.scale)/(f.h-1),(r.x-l.x)*ratio/full*f.w/(f.w-1));
+        // On a tight bend the foot of the near pillar advances faster
+        // vertically than horizontally. Bound both axes of its texture.
+        const tilt=mosaic ? Math.max(Math.abs(l.y-r.y),Math.abs(l.y-r.y-peak*(l.scale-r.scale))) : 0;
+        const stretch=pixels*Math.max((ribbon ? 1.016 : 1)*height*Math.max(l.scale,r.scale)/(f.h-1),(mosaic ? Math.hypot(r.x-l.x,tilt) : r.x-l.x)*ratio/full*f.w/(f.w-1));
         fade=Math.min(fade,(2-stretch)*3,(top-reserve)/15,(l.x-left)/12,(right-r.x)/12);
         if(fade<=0) return;
         for(const [x,y,X,Y] of boxes ?? [[0,0,f.w,f.h] as const]) {
@@ -86,7 +90,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
     if((ribbon && name!=='arrivee') || (cliff && name==='pavillons')) {
         // Keep the entire painted cable between its own posts. In the
         // harbour a detached sliver used to run across the waterline.
-        panel(name,0,0,garden ? 38 : sunset ? 36 : harbour ? 34 : ribbon ? 47 : 45,false);
+        panel(name,0,0,garden ? 38 : mosaic || sunset ? 36 : harbour ? 34 : ribbon ? 47 : 45,false);
     } else if(lavender && name!=='arrivee') {
         // The quay carries flags on cables. At the hairpin the inner
         // bank folds behind the preceding wall, leaving no room for posts.

@@ -1,3 +1,4 @@
+import { tessellesShift } from './tesselles';
 import { spisShift } from './spis';
 import { jardinShift } from './jardin';
 import { regateShift } from './regate';
@@ -117,7 +118,7 @@ declare global {
         __DERAPAGE_TEST__?: DerapageHook;
     }
 }
-const paintedFoliage=new Set(['bacBuis','tonneauSpi','tonneauPort','soucheBocage','soucheMontagne','tonneauVigne','soucheMarais','soucheCol','soucheFleurie','soucheAlpine','topiaire','bouleau','bambous','pin','peuplier','cypres','saule','epicea','meleze']);
+const paintedFoliage=new Set(['bacFleurs','bacBuis','tonneauSpi','tonneauPort','soucheBocage','soucheMontagne','tonneauVigne','soucheMarais','soucheCol','soucheFleurie','soucheAlpine','topiaire','bouleau','bambous','pin','peuplier','cypres','saule','epicea','meleze']);
 
 export class DerapageScene extends Phaser.Scene {
     private view3d = false;
@@ -1342,7 +1343,7 @@ export class DerapageScene extends Phaser.Scene {
             const start=required(t.distances[edge.index]);
             const point=edge.index+(edge.along-start)/(required(t.distances[edge.index+1])-start);
             const ribbons=meadow?.tour?.sand==='ribbon';
-            const camera={x:p.x,y:p.y,angle:this.chase ?? p.angle,shift:meadow?.tour?.sand==='jardin' ? jardinShift(point,width) : meadow?.tour?.folder==='spis' ? spisShift(point,width) : meadow?.tour?.sand==='regate' ? regateShift(point,width) : meadow?.tour?.sand==='bocage' ? bocageShift(point,width) : meadow?.tour?.sand==='mountain' ? mountainShift(point,width) : meadow?.tour?.sand==='vineyard' ? vineyardShift(point,width) : meadow?.tour?.sand==='marsh' ? marshShift(point,width) : ribbons ? ribbonShift(point,width) : 0};
+            const camera={x:p.x,y:p.y,angle:this.chase ?? p.angle,shift:meadow?.tour?.folder==='tesselles' ? tessellesShift(point,width) : meadow?.tour?.sand==='jardin' ? jardinShift(point,width) : meadow?.tour?.folder==='spis' ? spisShift(point,width) : meadow?.tour?.sand==='regate' ? regateShift(point,width) : meadow?.tour?.sand==='bocage' ? bocageShift(point,width) : meadow?.tour?.sand==='mountain' ? mountainShift(point,width) : meadow?.tour?.sand==='vineyard' ? vineyardShift(point,width) : meadow?.tour?.sand==='marsh' ? marshShift(point,width) : ribbons ? ribbonShift(point,width) : 0};
             const dusty=(Boolean(meadow) || !reduced) && !t.circuit.theme.urban && !p.jumpMs && offRoad(t,p,edge)>0 && Math.hypot(p.vx,p.vy)>2;
             const tour=meadow?.tour;
             if(tour) tourCamera(width,tour.camera,ribbons ? ribbonHorizon(point,width) : undefined);

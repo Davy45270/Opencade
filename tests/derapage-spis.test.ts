@@ -152,3 +152,28 @@ test.each([390,844])('flowered rocks meet their reflections and ripples at %i',c
     expect(models.size).toBe(10);
     expect(contacts).toBeGreaterThanOrEqual(96);
 });
+
+test('the landscape sea samples the same panorama row as the sky at the join',async()=>{
+    const {tourShader}=await import('../src/games/derapage/ground3d');
+    const width=844*640/390,zoom=390*3/640;
+    tourCamera(width,course.camera);
+    const v=required(tourBatches(track,course,pages,camera(55),0,width,0,false,zoom)[0]).vertices;
+    const top=(required(v[3])*1078-2.5)/723,bottom=(required(v[7])*1078-2.5)/723;
+    const row=top+(bottom-top)*212/309;
+    expect(row).toBeCloseTo(.77,5);
+    expect(tourShader(3,false,false,false,[],'regate',true)).toContain('uRiver.y+min(row,74.)*uRiver.w');
+});
+
+test('both coves support every accessory on its actual ground',()=>{
+    const field=groundField(track,1024,true,course);
+    const width=844*640/390;
+    tourCamera(width,course.camera);
+    const errors:string[]=[];
+    for(let i=0;i<96;i++) for(const item of waterfront(track,camera(i),width)) {
+        const x=Math.floor((item.x-field.x)*256/field.extent);
+        const y=Math.floor((item.y-field.y)*256/field.extent);
+        const wet=required(field.mark[4*(y*256+x)+1])<128;
+        if(wet!==Boolean(item.pond) || wet && !/^(brin|touffe)/.test(item.name)) errors.push(String(i)+' '+item.name);
+    }
+    expect(errors).toEqual([]);
+});

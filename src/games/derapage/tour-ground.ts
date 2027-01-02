@@ -23,7 +23,7 @@ export function riverView([x=0,y=0,dx=0,dy=0]:number[],camera:Vec):number[] {
 
 // Only the six-place renderer uses this field layout. The panorama covers
 // the sky and all depths beyond 99 units, including the old haze transition.
-export function tourFragment(pads:string[],padFunction:string,projection:string,range:number,relief:number,coast=false,frost=false,canals=false,zones:{kind:string}[]=[],park:boolean|Tour['sand']=false,sunset=false):string {
+export function tourFragment(pads:string[],padFunction:string,projection:string,range:number,relief:number,coast=false,frost=false,canals=false,zones:{kind:string}[]=[],park:boolean|Tour['sand']=false,sunset:boolean|'tesselles'=false):string {
     const lavender=park==='lavender';
     const alpine=park==='alpine';
     const wet=park==='rain';
@@ -199,12 +199,15 @@ ${launch}    }
 ` : `        line=max(line,(1.-special)*dash*cover(.16,abs(lateral-3.43),aa));
         asphalt=mix(asphalt,vec3(1.,.945,.84),line*(1.-smoothstep(.28,1.,aa)));
 `;
-    const header=`
-#ifdef GL_FRAGMENT_PRECISION_HIGH
+    // Reprojecting world coordinates into the 2043-texel sunset panorama
+    // needs full precision on both axes, including the first rows of water.
+    const precision=sunset===true ? 'precision highp float;' : `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
-#endif
+#endif`;
+    const header=`
+${precision}
 varying vec2 outTexCoord;
 uniform sampler2D uField, uRoad, uMark;
 uniform vec4 uCamera, uView, uLens, uBox, uKerbStyle, uFinish, uBridge, uRiver;

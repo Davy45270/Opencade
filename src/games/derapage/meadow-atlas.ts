@@ -175,7 +175,8 @@ export class MeadowAtlas {
         else if(name==='variete') names=Object.keys(collections[this.kit].decor);
         else if(name==='arbres') names=[...new Set(paintedTrees[this.kit])];
         else names=(shared[name] ?? poses+(name.endsWith('-rival') ? turned : '')).split(' ');
-        if((tour?.folder==='spis' || tour?.sand==='jardin') && name==='piste') for(let i=0;i<4;i++) names.push('brin'+String(i),'ponton'+String(i));
+        if(tour?.folder==='tesselles' && name==='piste') names.push('piedTurquoise','brasTurquoise','piedCorail','brasCorail','piedCitron','brasCitron','chalutier0','chalutier1','balise');
+        if((tour?.folder==='tesselles' || tour?.folder==='spis' || tour?.sand==='jardin') && name==='piste') for(let i=0;i<4;i++) names.push('brin'+String(i),'ponton'+String(i));
         if((tour?.sand==='jardin' || tour?.sand==='regate') && name==='piste') names.push('embruns');
         if(tour?.sand==='bocage' && name==='piste') names.push('petale');
         if(tour?.sand==='mountain') {

@@ -1,6 +1,6 @@
 import { museumSky } from './museum';
 import { gardenBand } from './jardin-view';
-import { inlet } from './spis-view';
+import { inlet, quayMark, registerBank } from './harbour';
 import { marshBanks } from './marsh-ground';
 import { cliffMark } from './cliff-ground';
 import { planting } from './museum-ground';
@@ -208,7 +208,8 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
                 const inland=a && b ? (b.x-a.x)*(y-a.y)>(b.y-a.y)*(x-a.x) : (x/94)**2+(y/51)**2<1;
                 mark[index]=128;
                 const cove=tour.folder==='spis' && inlet(segment);
-                mark[index+1]=inland!==cove ? 255 : 0;
+                mark[index+1]=tour.folder==='tesselles' ?
+                    quayMark(t,segment,s,inland,required(best[(j*4+2)*size+k*4+2])) : inland!==cove ? 255 : 0;
             }
             if(tour.sand==='bocage') {
                 mark[index]=128;
@@ -225,7 +226,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
                 const edge=gap>3 ? Math.max(end,open) : end;
                 mark[index+1]=Math.round(255*Math.max(0,Math.min(1,.5+edge/6)));
             }
-            mark[index+2]=Math.round(127.5*(1+radius*Math.cos(phase)));
+            mark[index+2]=tour.sand==='regate' ? (t.walls[segment] ? 0 : 255) : Math.round(127.5*(1+radius*Math.cos(phase)));
             mark[index+3]=Math.round(127.5*(1+radius*Math.sin(phase)));
             continue;
         }
@@ -363,6 +364,7 @@ function* buildField(t:Track,size:number,painted:boolean,tour?:Tour):Generator<v
         }
     }
     if(tour?.hazards) paintHazards(t,data,size,mark,markSize,x0,y0,extent);
+    if(tour?.sand==='regate') registerBank(t,{mark,markSize,x:x0,y:y0,extent});
     return { data, size, x: x0, y: y0, extent, period, half: meanHalf, mark, markSize };
 }
 
@@ -414,7 +416,7 @@ export function meadowMaterials(frame: (name: string) => AtlasCut,tour:boolean|T
     const base={uAsphalt:rect('bitume'),uGrass:rect('herbe'),uStripe:rect('vibreur'),uChecks:rect('ligne'),uBoost:rect('acceleration')};
     if(!tour) return base;
     if(typeof tour!=='boolean' && (tour.sand==='jardin' || tour.sand==='regate' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh')) return {...base,uWood:rect('lattes'),uWater:rect('eau'),
-        uStone:rect('galets'),uSquare:rect(tour.folder==='spis' ? 'panorama' : 'or'),uRails:rect('jade'),uChalk:rect('grille')};
+        uStone:rect('galets'),uSquare:rect(tour.folder==='spis' || tour.folder==='tesselles' ? 'panorama' : 'or'),uRails:rect('jade'),uChalk:rect('grille')};
     if(typeof tour!=='boolean' && tour.sand==='ribbon') return {...base,uWood:rect('galets'),uWater:rect('eau'),
         uStone:rect('grille'),uSquare:rect('lime'),uRails:rect('foin'),uChalk:rect('grille')};
     if(typeof tour!=='boolean' && (tour.sand==='museum' || tour.sand==='cliff')) return {...base,
@@ -742,7 +744,7 @@ export function hazardUniforms(t:Track) {
     return uniforms;
 }
 
-export function tourShader(boosts:number,coast=false,frost=false,canals=false,zones:ReturnType<typeof hazardZones>=[],park:boolean|Tour['sand']=false,sunset=false):string {
+export function tourShader(boosts:number,coast=false,frost=false,canals=false,zones:ReturnType<typeof hazardZones>=[],park:boolean|Tour['sand']=false,sunset:boolean|'tesselles'=false):string {
     return tourFragment(padNames.slice(0,boosts),padFunction(true),projection+plane,SDF_RANGE,RELIEF_STRENGTH,coast,frost,canals,zones,park,sunset);
 }
 
@@ -859,6 +861,7 @@ export class Ground3d {
                 last.heights[i]===t.heights[i] && last.distances[i]===t.distances[i]) && last.length===t.length &&
             this.fieldPainted) {
             keepMoorings(last,t);
+            if(tour?.sand==='regate') registerBank(t,this.field);
             this.track=t;
             return true;
         }
@@ -900,7 +903,7 @@ export class Ground3d {
         if (!this.shader) {
             this.shader = this.scene.add.shader({
                 name: this.programKey(t,this.tour),
-                fragmentSource: this.tour ? tourShader(t.boosts.length,Boolean(this.tour.coast),this.tour.frost,this.tour.canals,this.tour.hazards ? hazardZones(t) : undefined,this.tour.sand,this.tour.folder==='spis') : field.size<SDF_SIZE ? groundFragment(true) : GROUND_FRAGMENT,
+                fragmentSource: this.tour ? tourShader(t.boosts.length,Boolean(this.tour.coast),this.tour.frost,this.tour.canals,this.tour.hazards ? hazardZones(t) : undefined,this.tour.sand,this.tour.folder==='tesselles' ? 'tesselles' : this.tour.folder==='spis') : field.size<SDF_SIZE ? groundFragment(true) : GROUND_FRAGMENT,
                 setupUniforms: (set: (name: string, value: unknown) => void) => {
                     const atlas=this.theme==='meadow';
                     set('uField', 0); set('uRoad', 1); set('uMark', 5);
@@ -922,10 +925,10 @@ export class Ground3d {
             if(this.tour.sand==='jardin' || this.tour.sand==='regate' || this.tour.sand==='bocage' || this.tour.sand==='mountain' || this.tour.sand==='vineyard' || this.tour.sand==='marsh' || this.tour.sand==='ribbon' || this.tour.sand==='museum' || this.tour.sand==='cliff') {
                 const {uDrift,uPixel,uRotation}=alpineView(t,camera,view,field.period);
                 Object.assign(this.uniforms,{uDrift,uPixel,uRotation});
-                if(this.tour.folder==='spis') {
+                if(this.tour.folder==='spis' || this.tour.folder==='tesselles') {
                     const {span,tall}=museumSky(view.width,view.zoom);
-                    const limit=Math.sqrt(Math.max(0,span*view.focal/(2*Math.PI)-view.focal**2));
-                    this.uniforms.uRiver=[camera.angle/(2*Math.PI)+.41,limit,1/span,1/tall];
+                    const slope=Math.max(1/span,Math.atan(view.width/(2*view.focal))/(Math.PI*view.width));
+                    this.uniforms.uRiver=[camera.angle/(2*Math.PI)+.41,Math.min(.77,1-97/tall),slope,1/tall];
                 }
             }
             else if(this.tour.sand==='lavender') {

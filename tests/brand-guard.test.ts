@@ -18,6 +18,8 @@ test('tracked files contain no forbidden commercial game names', () => {
     const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { encoding: 'utf8' }).split('\0').filter(file => file && file !== 'package-lock.json' && existsSync(file));
     const violations = files.flatMap(file => {
         const text = readFileSync(file, 'utf8');
+        // No pattern spans a line: a clean file needs no split, only an offender is searched line by line.
+        if (!pattern.test(text)) return [];
         return text.split('\n').flatMap((line, i) => pattern.test(line) ? [`${file}:${String(i + 1)}`] : []);
     });
     assert.deepEqual(violations, [], 'Forbidden names at these locations');

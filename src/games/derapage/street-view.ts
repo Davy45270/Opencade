@@ -90,7 +90,8 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
                 if(tour.sand==='jardin' || tour.sand==='regate') {
                     // Lay courses of slates at a fixed world pitch. Interpolate
                     // in homogeneous space to keep both eaves on the gables.
-                    const across=width<640 ? 6 : 10,down=width<640 ? 5 : 8;
+                    const mosaic=tour.folder==='tesselles';
+                    const across=mosaic ? 15 : width<640 ? 6 : 10,down=mosaic ? 12 : width<640 ? 5 : 8;
                     if(depths.every((_,j)=>required(vertices[4*j+1])<0)) continue;
                     const panels:Batch={page,vertices:[],indices:[],rockDepths:[],depth:3+100/(1+z)};
                     const point=(i:number,j:number)=>{
@@ -173,6 +174,38 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
         const high=FOCAL*(HEIGHT-(solid ? height*.77 : height)),low=FOCAL*HEIGHT;
         const plane={z:[] as number[],wall,site};
         const batch:Batch={page,vertices:[],indices:[],depth:3+100/(1+Math.max(2,depth)),plane};
+        // A masonry quay follows each visible wall, including the return.
+        // Clip it with the wall, then repeat the stone at a screen-safe pitch.
+        const pier=tour.folder==='tesselles' && sheets.get('piste');
+        if(pier) {
+            const stone=required(pier.frames.galets).frame,size=pier.meta.size;
+            const plinth:Batch={page:'piste',vertices:[],indices:[],edgeDepths:[],depth:batch.depth};
+            const point=(u:number)=>{
+                const z=l.z+u*(r.z-l.z);
+                return {x:180+(l.x+u*(r.x-l.x))/z,y:HORIZON+low/z,z};
+            };
+            const lay=(u:number,v:number)=>{
+                const a=point(u),b=point(v);
+                if(Math.max(a.z,b.z)<2 || Math.min(a.y,b.y)>650) return;
+                const span=Math.hypot(a.x-b.x,a.y-b.y)*zoom*Math.max(a.z/b.z,b.z/a.z);
+                if((Math.min(a.z,b.z)<2 || span>1.65*(stone.w-1)) && v-u>1e-6) {
+                    lay(u,(u+v)/2);
+                    lay((u+v)/2,v);
+                    return;
+                }
+                const n=plinth.vertices.length/4;
+                for(const [j,p] of [a,b].entries()) {
+                    const x=(stone.x+.5+j*(stone.w-1))/size.w;
+                    const top=p.y-.4*FOCAL/p.z;
+                    plinth.vertices.push(p.x,top,x,(stone.y+.5)/size.h,
+                        p.x,top+Math.min(2.2*FOCAL/p.z,1.8*(stone.h-1)/zoom),x,(stone.y+stone.h-.5)/size.h);
+                }
+                plinth.edgeDepths?.push(a.z,b.z);
+                plinth.indices.push(n,n+1,n+2,0,n+1,n+2,n+3,0);
+            };
+            lay(first,lastU);
+            if(plinth.indices.length) batches.push(plinth);
+        }
         const fan=wet && name==='eventail';
         const rows=(f.h-1)*(fan ? .5 : 1);
         if(fan) {

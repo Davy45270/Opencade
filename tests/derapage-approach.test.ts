@@ -10,7 +10,7 @@ import { sailing } from '../src/games/derapage/regate-view';
 import { billboards, tourBatches } from '../src/games/derapage/tour-view';
 import { tourCamera } from '../src/games/derapage/view3d';
 
-test.each([12,13,5])('course %i brings distant silhouettes into view below 24 pixels',level=>{
+test.each([12,13,5,15])('course %i brings distant silhouettes into view below 24 pixels',level=>{
     const track=new Engine(level,28).track,tour=required(tours[level]);
     const pages=new Map(['piste',...tour.places.map(place=>place.page)].map(page=>
         [page,JSON.parse(readFileSync('public/derapage/'+tour.folder+'/'+page+'.json','utf8')) as Atlas]));
@@ -43,6 +43,6 @@ test.each([12,13,5])('course %i brings distant silhouettes into view below 24 pi
                 }
             }
         }
-        expect(checked.size).toBe(tour.folder==='jardin' ? 6 : 15);
+        expect(checked.size).toBe(tour.folder==='jardin' || tour.folder==='tesselles' ? 6 : 15);
     }
 },60000);

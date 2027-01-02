@@ -30,6 +30,7 @@ int main(int argc,char **argv) {
     glUniform4f(U(uFinish),50,50,0,10);
     glUniform4f(U(uPad0),50,50,0,1);
     glUniform4f(U(uPad2),50,50,0,1);
+    glUniform4f(U(uPad3),50,50,0,1);
     glUniform4f(U(uPad1),50,50,0,1);
     const GLfloat triangle[]={-1,-1,3,-1,-1,3};
     glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,triangle);
