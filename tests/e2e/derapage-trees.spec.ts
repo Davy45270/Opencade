@@ -23,11 +23,11 @@ async function nearTree(page: Page, level: number, treeIndex?: number): Promise<
 const essence = (key: string): string => key.replace(/_(side|side_far|top)$/, '');
 type TreeCase = [number, string, string[]];
 const topCases: TreeCase[] = [
-    [8, 'desert', ['palmier']], [12, 'galaxie', []], [5, 'pres', ['feuillu', 'cerisier']],
+    [8, 'desert', ['palmier']], [13, 'galaxie', []], [5, 'pres', ['feuillu', 'cerisier']],
     [16, 'ardennes', ['sapin', 'feuillu']], [27, 'alpin', ['sapin']],
 ];
 const rearCases: TreeCase[] = [
-    [11, 'bocage', ['soucheBocage']], [10, 'chevres', ['soucheMontagne']], [4, 'rocher', []], [6, 'rubans', ['soucheCol']], [7, 'roseaux', ['soucheMarais']], [8, 'lavandes', ['soucheFleurie']], [12, 'anneaux', ['topiaire']], [5, 'pres', ['feuillu', 'cerisier', 'saule', 'cypres']],
+    [11, 'bocage', ['soucheBocage']], [10, 'chevres', ['soucheMontagne']], [4, 'rocher', []], [6, 'rubans', ['soucheCol']], [7, 'roseaux', ['soucheMarais']], [8, 'lavandes', ['soucheFleurie']], [12, 'regate', ['tonneauPort']], [13, 'anneaux', ['topiaire']], [5, 'pres', ['feuillu', 'cerisier', 'saule', 'cypres']],
     [16, 'bambou', ['bambou', 'cerisier', 'bambous', 'pin']], [27, 'alpin', ['soucheAlpine']],
 ];
 test('Z44 arbres dessinés par David : essences selon l’ambiance, vue de dessus d’en haut, vue de côté en 3D', async ({ page }, info) => {

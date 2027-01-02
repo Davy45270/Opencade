@@ -145,7 +145,7 @@ export class Meadow extends MeadowAtlas {
         if(page==='variete' || page==='arbres' || page==='decor' || (allowUpscale && (page==='obstacles' || this.tour?.facades))) {
             // Whatever stands by the road stays within two screen pixels per painted one.
             const source=(this.sheets.get(page)?.frames[name]?.frame.w ?? image.frame.width)/image.frame.width;
-            const scale=Math.min(width/image.frame.width,(height ?? Infinity)/image.frame.height,(allowUpscale ? this.tour ? 2*source : 2 : 1)/this.zoom);
+            const scale=Math.min(width/image.frame.width,(height ?? Infinity)/image.frame.height,(allowUpscale ? this.tour ? (name==='tonneauPort' ? 1.99 : 2)*source : 2 : 1)/this.zoom);
             return image.setDisplaySize(image.frame.width*scale,image.frame.height*scale);
         }
         // A rival beside the player and the panorama may reach twice their pixels.

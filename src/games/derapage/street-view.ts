@@ -62,13 +62,13 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
             const x=(house.a.x+house.b.x)*.5-camera.x,y=(house.a.y+house.b.y)*.5-camera.y;
             const distance=x*x+y*y;
             if(distance>=range*range) continue;
-            if(tour.sand!=='bocage' && tour.sand!=='mountain' && tour.sand!=='vineyard' && tour.sand!=='marsh' && tour.sand!=='ribbon' && distance>(range-12)**2) alpha=(range-Math.sqrt(distance))/12;
+            if(tour.sand!=='regate' && tour.sand!=='bocage' && tour.sand!=='mountain' && tour.sand!=='vineyard' && tour.sand!=='marsh' && tour.sand!=='ribbon' && distance>(range-12)**2) alpha=(range-Math.sqrt(distance))/12;
         }
         const page=shared && tour.facades?.includes(house.site[1]) && sheets.has(shared) ? shared : house.page;
         const atlas=sheets.get(page);
         if(!atlas) continue;
         const a=project(house.a),b=project(house.b);
-        if(tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') {
+        if(tour.sand==='regate' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') {
             // The ridge joins the peaks of both returns. Give each corner
             // its own depth so the tile rows stay fixed through a turn.
             const gable=required(tour.gables?.[house.site[1]]);
@@ -86,6 +86,36 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
                 }
                 const z=Math.min(...depths);
                 if(z<2 || [-1,1].some(sign=>depths.every((_,j)=>sign*(required(vertices[4*j])-180)>width/2))) continue;
+                if(tour.sand==='regate') {
+                    // Lay courses of slates at a fixed world pitch. Interpolate
+                    // in homogeneous space to keep both eaves on the gables.
+                    const across=width<640 ? 6 : 10,down=width<640 ? 5 : 8;
+                    if(depths.every((_,j)=>required(vertices[4*j+1])<0)) continue;
+                    const panels:Batch={page,vertices:[],indices:[],rockDepths:[],depth:3+100/(1+z)};
+                    const point=(i:number,j:number)=>{
+                        const u=i/across,v=j/down,d=.5+side*.5*v;
+                        const p=project({x:corner.x+u*dx+d*(end.x-corner.x),y:corner.y+u*dy+d*(end.y-corner.y)});
+                        return {x:180+p.x/p.z,y:HORIZON+FOCAL*(HEIGHT-height*(1-.46*v))/p.z,z:p.z};
+                    };
+                    let start=Array.from({length:down+1},(_,j)=>point(0,j));
+                    for(let i=1;i<=across;i++) {
+                        const next=Array.from({length:down+1},(_,j)=>point(i,j));
+                        for(let j=0;j<down;j++) {
+                            const quad=[required(start[j]),required(start[j+1]),required(next[j]),required(next[j+1])];
+                            if(quad.every(p=>p.x<left) || quad.every(p=>p.x>left+width) ||
+                                quad.every(p=>p.y<0) || quad.every(p=>p.y>640)) continue;
+                            const n=panels.vertices.length/4;
+                            for(const [k,p] of quad.entries()) {
+                                panels.vertices.push(p.x,p.y,required(vertices[k*4+2]),required(vertices[k*4+3]));
+                                panels.rockDepths?.push(p.z);
+                            }
+                            panels.indices.push(n,n+1,n+2,0,n+1,n+2,n+3,0);
+                        }
+                        start=next;
+                    }
+                    if(panels.indices.length) batches.push(panels);
+                    continue;
+                }
                 batches.push({page,vertices,rockDepths:depths,indices:[0,1,2,0,1,2,3,0],depth:3+100/(1+z)});
             }
         }
@@ -104,7 +134,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
                 if((wet && house.site[1]==='eventail') || tour.panels || tour.landmarks?.includes(house.site[1])) continue;
                 l=project(house.corner);
                 r=project(house.end);
-                if(wet || (tour.sand==='museum' || (tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') || tour.sand==='alpine')) {
+                if(wet || (tour.sand==='museum' || (tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='regate' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') || tour.sand==='alpine')) {
                     // On the way out the other end of the block faces us.
                     // Translate both ends of the return along the frontage.
                     if((l.x*r.z>r.x*l.z)===(wet ? house.reverse : !rear)) {
@@ -168,7 +198,7 @@ export function projectStreet(track:Track,tour:Tour,sheets:Map<string,Atlas>,cam
             const z=l.z+(r.z-l.z)*u;
             return {x:180+(l.x+(r.x-l.x)*u)/z,z};
         }
-        const bands=wet || (tour.sand==='museum' || (tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') || tour.sand==='alpine') || wall || (!tour.panels && f.w<.7*f.h) ? undefined : contour(required(atlas.frames[name]));
+        const bands=wet || (tour.sand==='museum' || (tour.sand==='lavender' || tour.sand==='cliff' || tour.sand==='regate' || tour.sand==='bocage' || tour.sand==='mountain' || tour.sand==='vineyard' || tour.sand==='marsh' || tour.sand==='ribbon') || tour.sand==='alpine') || wall || (!tour.panels && f.w<.7*f.h) ? undefined : contour(required(atlas.frames[name]));
         function quad(a:number,b:number,top=0,bottom=1) {
             if(a>b) [a,b]=[b,a];
             if(!bands) {

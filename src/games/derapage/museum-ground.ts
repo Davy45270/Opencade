@@ -20,12 +20,12 @@ export function planting(point:number,d:number) {
     return 128;
 }
 
-export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false,vineyard=false,mountain=false,bocage=false) {
+export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false,vineyard=false,mountain=false,bocage=false,regatta=false) {
     return `
 uniform vec4 uRotation,uPixel;
 uniform vec3 uDrift;
 
-${bocage ? springPaint : mountain ? mountainPaint : vineyard ? `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+${regatta ? harbourPaint : bocage ? springPaint : mountain ? mountainPaint : vineyard ? `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     vec3 grain=atlas(uStone,w/2.3);
     vec3 gold=atlas(uSquare,w/16.+.18*grain.rg);
     vec3 litter=atlas(uRails,mat2(.12,.07,-.07,.12)*w+.09*gold.rg);
@@ -96,15 +96,15 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     }
     if(road>0.) {
         vec3 asphalt=uRoadMean;
-        ${bocage ? `if(aa<.45) {
+        ${regatta || bocage ? `if(aa<.45) {
             // Fold at texel centres and cancel the painted corner light.
             // Two oblique waves keep adjacent folds from forming straight rows.
             vec2 grain=abs(2.*fract(mat2(.12,.09,-.09,.12)*w)-1.);
             vec2 jitter=texture2D(uRoad,uAsphalt.xy+grain*uAsphalt.zw).rg;
-            vec2 p=w*.41+.045*jitter+.09*sin(mat2(.83,1.31,1.57,-.72)*w);
+            vec2 p=${regatta ? 'mat2(.38,.23,-.23,.38)*w' : 'w*.41'}+.045*jitter+.09*sin(mat2(.83,1.31,1.57,-.72)*w);
             vec2 uv=abs(2.*fract(.5*p)-1.);
             vec3 stone=texture2D(uRoad,uAsphalt.xy+uv*uAsphalt.zw).rgb;
-            stone+=.078*(uv.x+uv.y-1.);
+            stone+=${regatta ? '.055*uv.x+.074*uv.y-.0645' : '.078*(uv.x+uv.y-1.)'};
             asphalt=mix(stone,uRoadMean,smoothstep(.035,.45,aa));
         }` : 'if(aa<.45) asphalt=mix(atlas(uAsphalt,w/2.+.16*atlas(uAsphalt,w/3.61).rg),uRoadMean,smoothstep(.035,.45,aa));'}
         ${mountain ? `if(mark.g>.5) {
@@ -124,7 +124,7 @@ ${projectedField}    float coarse=(2.*field.r-1.)*${range.toFixed(1)},d=8.*field
     ${cliff ? `color*=mix(vec3(.61,.62,.78),vec3(1.),max(smoothstep(.0,.48,mark.r),smoothstep(3.,7.,coarse)));
     vec2 local=mat2(-uPad0.w,-uPad0.z,uPad0.z,-uPad0.w)*(w-uPad0.xy);
     if(dot(local,local)<1.) color=atlas(uBoost,.5+local*.5);` : ''}
-    ${ribbon ? `vec4 pad=${bocage ? 'w.x< -55. ? uPad2 : ' : mountain ? 'w.x< -60. ? uPad2 : ' : ''}distance(w,uPad0.xy)<distance(w,uPad1.xy) ? uPad0 : uPad1;
+    ${ribbon ? `vec4 pad=${regatta ? 'w.y>0. ? uPad2 : ' : bocage ? 'w.x< -55. ? uPad2 : ' : mountain ? 'w.x< -60. ? uPad2 : ' : ''}distance(w,uPad0.xy)<distance(w,uPad1.xy) ? uPad0 : uPad1;
     vec2 local=mat2(-pad.w,-pad.z,pad.z,-pad.w)*(w-pad.xy);
     if(dot(local,local)<1.) color=atlas(uBoost,.5+local*.5);` : ''}
     vec2 axis=normalize(uFinish.zw),offset=w-uFinish.xy;
@@ -214,4 +214,32 @@ vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     if(mark.g>.4) return mix(field,atlas(uSquare,w/6.+.15*turf.gb),smoothstep(.4,.6,mark.g));
     vec3 boards=atlas(uWood,vec2(d/6.,along*2.));
     return mix(field,boards,smoothstep(.15,.24,mark.g)*cover(1.7,abs(d-5.),aa));
+}`;
+
+// Two painted wave fields travel at different angles. The smaller
+// ripples also displace the crests, keeping their edges out of phase.
+const harbourPaint=`
+vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+    if(mark.g>.5) {
+        vec3 stone=atlas(uStone,w/2.1);
+        vec3 paving=atlas(uGrass,mat2(.31,.18,-.18,.31)*w+.035*stone.rg);
+        return mix(paving,stone,.27);
+    }
+    // Wrap an integral number of wave trains around the harbour.
+    // The azimuth is periodic even across the negative x axis.
+    float turn=atan(w.y,w.x)/PI2;
+    vec2 flow=w+.54*sin(mat2(.42,.27,-.23,.56)*w);
+    vec2 uv=mat2(.38,.19,-.19,.38)*flow;
+    vec3 tide=mix(atlas(uWater,uv+vec2(uDrift.x,0.)),atlas(uWater,uv+vec2(uDrift.y,0.)),uDrift.z);
+    vec3 swell=atlas(uSquare,mat2(.34,-.24,.24,.34)*flow+.045*tide.gb);
+    vec3 surf=atlas(uRails,w/2.+.06*swell.gb);
+    // Let larger rollers take over only as their texels recede.
+    float r=length(w)+.95*sin(turn*PI2*14.)+.8*sin(dot(w,vec2(.31,.43)));
+    vec3 rollers=atlas(uSquare,vec2(r/6.,turn*102.+.04*r)+.05*tide.gb);
+    vec3 offshore=atlas(uWater,vec2(r/15.,turn*43.-.015*r)+.05*rollers.rg);
+    vec3 sea=mix(tide,swell,.2+.6*swell.r);
+    sea=mix(sea,rollers,.79*smoothstep(.017,.036,aa));
+    sea=mix(sea,offshore,.83*smoothstep(.045,.094,aa));
+    sea=mix(sea,vec3(.10,.31,.57),.47*smoothstep(.19,.62,aa));
+    return mix(sea,surf,.35*(1.-smoothstep(1.,3.,d)));
 }`;

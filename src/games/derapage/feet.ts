@@ -22,6 +22,7 @@ export const treeBases={bambou:[0,94,94],cerisier:[8,129,135],erable:[6,126,136]
 const tourFeet:Record<string,Bounds>={
     buisson:[5,168,174],rocher:[4,141,144],foin:[3,136,138],...treeBases,
     'lieu1/bac':[11,93,123],'lieu4/bobines':[21,116,123],'lieu5/bottes':[2,105,109],
+    tonneauPort:[13,142,157],
     soucheBocage:[4,157,162],
     soucheMontagne:[3,133,134],'lieu3/cuivre':[7,97,98],'lieu4/auge':[5,96,105],'lieu5/hotte':[2,77,77],
     'obstacles/tonneauVigne':[20,107,121],'lieu3/panier':[9,99,100],'lieu4/foin':[4,96,105],'lieu5/pommes':[1,92,114],

@@ -8,6 +8,7 @@
     { "path": "public/ferraille/lot3/", "maxImage": 560000, "maxSide": 2048, "maxTotal": 2000000 },
     { "path": "public/ferraille/lot2/", "maxImage": 480000, "maxSide": 2048, "maxTotal": 1900000 },
     { "path": "public/ferraille/", "maxImage": 1400000, "maxSide": 2048, "maxTotal": 2100000 },
+    { "path": "public/derapage/regate/", "maxImage": 320000, "maxSide": 2048, "maxTotal": 1950000 },
     { "path": "public/derapage/bocage/", "maxImage": 380000, "maxSide": 2048, "maxTotal": 2180000 },
     { "path": "public/derapage/chevres/", "maxImage": 380000, "maxSide": 2048, "maxTotal": 2180000 },
     { "path": "public/derapage/vendanges/", "maxImage": 454000, "maxSide": 2048, "maxTotal": 2180000 },

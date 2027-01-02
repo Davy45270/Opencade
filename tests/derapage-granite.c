@@ -2,7 +2,7 @@
 #include "derapage-egl.h"
 #include <webp/decode.h>
 
-int main(void) {
+int main(int argc,char **argv) {
     int status=start(512,512);
     if(status) return status;
     char fragment[65536]={0};
@@ -13,7 +13,7 @@ int main(void) {
     glBindAttribLocation(program,0,"p");
     glLinkProgram(program);
     glUseProgram(program);
-    FILE *file=fopen("public/derapage/bocage/piste.webp","rb");
+    FILE *file=fopen(argc==2 ? argv[1] : "public/derapage/bocage/piste.webp","rb");
     if(!file) return 7;
     static unsigned char data[4000000];
     int w,h;
@@ -29,6 +29,7 @@ int main(void) {
     glUniform3f(U(uRoadMean),.22,.27,.32);
     glUniform4f(U(uFinish),50,50,0,10);
     glUniform4f(U(uPad0),50,50,0,1);
+    glUniform4f(U(uPad2),50,50,0,1);
     glUniform4f(U(uPad1),50,50,0,1);
     const GLfloat triangle[]={-1,-1,3,-1,-1,3};
     glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,triangle);

@@ -20,7 +20,7 @@ function axis(track:Track,index:number) {
 // Project each occupied rectangle on the same transverse plane. The two
 // posts and the hanging rope share a fade, even on an oblique approach.
 export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
-    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false,ribbon=false,frame=0,marsh=false,vineyard=false,spring=false) {
+    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false,ribbon=false,frame=0,marsh=false,vineyard=false,spring=false,harbour=false) {
     const point=axis(track,index);
     const a=point(0),b=point(1);
     const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
@@ -32,7 +32,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         const {frame:f,boxes}=required(atlas.frames[key]);
         // Extend the middle festoon in complete repeats. Do not scale
         // the timbers or move the ends of the painted feet independently.
-        const lengths=track.circuit.name==='Le Ruban plié' ? (key==='feuilles' ? 8 : 4) : key==='frondes' ? 4 : 2;
+        const lengths=harbour ? 4 : track.circuit.name==='Le Ruban plié' ? (key==='feuilles' ? 8 : 4) : key==='frondes' ? 4 : 2;
         const unit=vertical ? size/f.h : size/(ribbon ? f.w+lengths*Math.floor(f.w*.45) : f.w);
         const period=ribbon ? Math.floor(f.w*.45) : wet || alpine ? 0 : key==='portail' ? 48 : key==='arrivee' ? 72 : 0;
         const repeats=ribbon ? lengths : key==='arrivee' ? (red ? 11 : 6) : period ? Math.ceil(((index===54 ? 37 : 33)/unit-.30*f.w)/period) : 0;
@@ -86,7 +86,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
     if((ribbon && name!=='arrivee') || (cliff && name==='pavillons')) {
         // Keep the entire painted cable between its own posts. In the
         // harbour a detached sliver used to run across the waterline.
-        panel(name,0,0,ribbon ? 47 : 45,false);
+        panel(name,0,0,harbour ? 34 : ribbon ? 47 : 45,false);
     } else if(lavender && name!=='arrivee') {
         // The quay carries flags on cables. At the hairpin the inner
         // bank folds behind the preceding wall, leaving no room for posts.
@@ -98,8 +98,8 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
         // Keep the posts fixed clear of both shoulders. Extend only the
         // checked bunting and the straight wood below the two brackets.
         const {frame:f}=required(atlas.frames[name]);
-        const span=museum ? 38.15 : lavender ? 38.8 : 37.6,period=spring ? 78 : marsh ? 32 : cliff ? 28 : museum ? 56 : lavender ? 62 : 150,repeats=spring ? 28 : vineyard ? 40 : marsh ? 31 : ribbon ? 36 : cliff ? 52 : museum ? 16 : lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
-        const beam=spring ? 122 : ribbon ? 68 : lavender ? 88 : 106,shaft=cliff ? 8 : 14,sections=spring || ribbon ? 39 : cliff ? 54 : museum ? 20 : lavender ? 14 : 18,extension=sections*shaft;
+        const span=museum ? 38.15 : lavender ? 38.8 : 37.6,period=harbour ? 108 : spring ? 78 : marsh ? 32 : cliff ? 28 : museum ? 56 : lavender ? 62 : 150,repeats=harbour ? 14 : spring ? 28 : vineyard ? 40 : marsh ? 31 : ribbon ? 36 : cliff ? 52 : museum ? 16 : lavender ? 13 : 5,extra=repeats*period,full=f.w+extra,unit=span/full;
+        const beam=harbour ? 235 : spring ? 122 : ribbon ? 68 : lavender ? 88 : 106,shaft=cliff ? 8 : 14,sections=harbour ? 28 : spring || ribbon ? 39 : cliff ? 54 : museum ? 20 : lavender ? 14 : 18,extension=sections*shaft;
         const l=column(-span/2),r=column(span/2);
         if(!l || !r || l.x>=r.x) { batch.indices.length=0; return; }
         const high=(f.h+extension)*unit;
@@ -140,15 +140,16 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
             const mid=(f.w-period)/2;
             piece(0,mid,0,beam,0,0);
             for(let j=0;j<=repeats;j++) {
-                piece(mid,mid+period,0,spring ? 96 : ribbon ? 68 : lavender ? 88 : 82,j*period,0);
-                if(spring) piece(mid,mid+period,24,90,j*period,66);
+                piece(mid,mid+period,0,harbour ? 226 : spring ? 96 : ribbon ? 68 : lavender ? 88 : 82,j*period,0);
+                if(harbour) piece(mid,mid+period,144,189,j*period,45);
+                else if(spring) piece(mid,mid+period,24,90,j*period,66);
                 else if(marsh) {
                     for(const shift of [24,48]) piece(mid,mid+period,25,49,j*period,shift);
                 } else if(ribbon) piece(mid,mid+period,25,45,j*period,20);
                 else if(cliff) piece(mid,mid+period,32,58,j*period,26);
             }
             piece(mid+period,f.w,0,beam,extra,0);
-            const post=spring ? 175 : 76;
+            const post=harbour ? 170 : spring ? 175 : 76;
             for(const x of [0,f.w-post]) {
                 const dx=x ? extra : 0;
                 for(let j=0;j<sections;j++) piece(x,x+post,beam,beam+shaft,dx,j*shaft);
