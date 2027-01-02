@@ -36,6 +36,7 @@ interface FrameRect { x:number; y:number; w:number; h:number }
 /** Share of its painted size at which a page of scenery stays in memory. */
 export function residentScale(tour:Tour,page:string):number {
     if(tour.sand==='museum') return page==='lieu1' ? 1 : .76;
+    if(tour.folder==='spis' && page==='lieu3') return .82;
     if(tour.sand==='regate') return page==='lieu1' || page==='obstacles' ? 1 : .78;
     if(tour.sand==='bocage') return page==='lieu1' ? 1 : .78;
     if(tour.sand==='mountain') return page==='lieu1' ? 1 : page==='lieu2' || page==='lieu5' ? .86 : page==='lieu4' ? .765 : .73;
@@ -173,6 +174,7 @@ export class MeadowAtlas {
         else if(name==='variete') names=Object.keys(collections[this.kit].decor);
         else if(name==='arbres') names=[...new Set(paintedTrees[this.kit])];
         else names=(shared[name] ?? poses+(name.endsWith('-rival') ? turned : '')).split(' ');
+        if(tour?.folder==='spis' && name==='piste') for(let i=0;i<4;i++) names.push('brin'+String(i),'ponton'+String(i));
         if(tour?.sand==='regate' && name==='piste') names.push('embruns');
         if(tour?.sand==='bocage' && name==='piste') names.push('petale');
         if(tour?.sand==='mountain') {

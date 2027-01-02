@@ -747,12 +747,16 @@ describe('offscreen GLES composite',()=>{
     it.for([
         [11,390,'wall sharpness',0],[11,844,'wall sharpness',0],
         [12,390,'wall sharpness',0],[12,844,'wall sharpness',0],
+        [13,390,'wall sharpness',0],[13,844,'wall sharpness',0],
         [11,390,'wall sharpness',1],[11,844,'wall sharpness',1],
         [12,390,'wall sharpness',1],[12,844,'wall sharpness',1],
+        [13,390,'wall sharpness',1],[13,844,'wall sharpness',1],
         [11,390,'wall sharpness',2],[11,844,'wall sharpness',2],
         [12,390,'wall sharpness',2],[12,844,'wall sharpness',2],
+        [13,390,'wall sharpness',2],[13,844,'wall sharpness',2],
         [11,390,'wall sharpness',3],[11,844,'wall sharpness',3],
         [12,390,'wall sharpness',3],[12,844,'wall sharpness',3],
+        [13,390,'wall sharpness',3],[13,844,'wall sharpness',3],
         [10,390,'wall sharpness',0],[10,844,'wall sharpness',0],
         [10,390,'wall sharpness',1],[10,844,'wall sharpness',1],
         [10,390,'wall sharpness',2],[10,844,'wall sharpness',2],
@@ -796,9 +800,9 @@ describe('offscreen GLES composite',()=>{
             if(reason) return ctx.skip(reason);
             execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
             if(checkName==='wall sharpness') {
-                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===12 || course===11 || course===21 || course===27) ? i*4+phase : 10+i),true);
+                const walls=composite(dir,course,w,Array.from({length:24},(_,i)=>(course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===13 || course===12 || course===11 || course===21 || course===27) ? i*4+phase : 10+i),true);
                 expect(walls.count).toBeGreaterThan(100_000);
-                if((course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===12 || course===11 || course===21 || course===27)) {
+                if((course===1 || course===4 || course===7 || course===8 || course===9 || course===10 || course===13 || course===12 || course===11 || course===21 || course===27)) {
                     console.log({course,w,phase,peak:walls.peak});
                     expect(walls.peak).toBeLessThanOrEqual(w===390 ? 9.67 : 25.88);
                     return;
@@ -959,7 +963,7 @@ it.for([390,844].flatMap(w=>[0,1,2,3].flatMap(phase=>
         }
     });
 
-it.for(['bocage','regate'] as const)('%s granite has no periodic luminance bands on either world axis',(surface,ctx)=>{
+it.for(['bocage','regate','spis'] as const)('%s granite has no periodic luminance bands on either world axis',(surface,ctx)=>{
     const dir=mkdtempSync(join(tmpdir(),'granite-'));
     try {
         const binary=join(dir,'granite'),flags=['-o',binary,'-lEGL','-lGLESv2','-lwebp'];
@@ -967,7 +971,7 @@ it.for(['bocage','regate'] as const)('%s granite has no periodic luminance bands
         if(reason) return ctx.skip(reason);
         execFileSync('cc',['tests/derapage-granite.c',...flags],{stdio:['ignore','pipe','pipe']});
         // Flatten perspective on a 16 × 16 patch to compare equal world distances.
-        const input=tourShader(3,false,false,false,[],surface).replace(/vec2 screen=[\s\S]*?mark=texture2D\(uMark,uv\);/,
+        const input=tourShader(3,false,false,false,[],surface==='spis' ? 'regate' : surface,surface==='spis').replace(/vec2 screen=[\s\S]*?mark=texture2D\(uMark,uv\);/,
             'vec2 w=8.*outTexCoord;float depth=10.,aa=.03;vec4 field=vec4(0.),mark=vec4(.5,0.,.5,.5);');
         const shader=join(dir,'granite.frag');
         writeFileSync(shader,input);
@@ -1038,3 +1042,95 @@ it.for([390,844].flatMap(w=>[0,1,2,3].flatMap(phase=>
             rmSync(dir,{recursive:true,force:true});
         }
     });
+
+it.for([390,844].flatMap(w=>[0,1,2,3].flatMap(phase=>
+    (['empty','road','detail'] as const).map(mode=>[w,phase,mode] as const))))(
+    'spis at %i part %i checks %s',async([w,phase,mode],ctx)=>{
+        const {composite}=await import('./derapage-composite');
+        const dir=mkdtempSync(join(tmpdir(),'spis-'));
+        try {
+            const flags=['-o',join(dir,'composite'),'-lEGL','-lGLESv2'];
+            const reason=missingGles(dir,flags);
+            if(reason) return ctx.skip(reason);
+            execFileSync('cc',['tests/derapage-composite.c',...flags],{stdio:['ignore','pipe','pipe']});
+            const stations=Array.from({length:24},(_,i)=>4*i+phase);
+            if(mode==='road') {
+                expect(composite(dir,13,w,stations)).toEqual([]);
+                return;
+            }
+            if(mode==='detail') {
+                const report=composite(dir,13,w,stations,mode);
+                expect(report.count).toBeGreaterThan(100000);
+                expect(report.peak).toBeLessThanOrEqual(2);
+                return;
+            }
+            const report=composite(dir,13,w,stations,mode);
+            console.log({w,phase,mode,...report});
+
+            expect(report.mean).toBeLessThanOrEqual(.09);
+            expect(report.peak).toBeLessThanOrEqual(.17);
+        } finally {
+            rmSync(dir,{recursive:true,force:true});
+        }
+    });
+
+it('spis near water retains the hue and luminance of the painted bay',async ctx=>{
+    const dir=mkdtempSync(join(tmpdir(),'spis-water-'));
+    try {
+        const binary=join(dir,'water'),flags=['-o',binary,'-lEGL','-lGLESv2','-lwebp'];
+        const reason=missingGles(dir,flags);
+        if(reason) return ctx.skip(reason);
+        execFileSync('cc',['tests/derapage-granite.c',...flags],{stdio:['ignore','pipe','pipe']});
+        const {tours}=await import('../src/games/derapage/places');
+        const {required}=await import('../src/engines/derapage/access');
+        const sheet=JSON.parse(readFileSync('public/derapage/spis/piste.json','utf8')) as import('../src/games/derapage/meadow-atlas').Atlas;
+        const cut=(name:string)=>{
+            const f=required(sheet.frames[name]).frame;
+            return {cutX:f.x,cutY:f.y,cutWidth:f.w,cutHeight:f.h,source:{width:2048,height:1078}};
+        };
+        // The WebP probe uploads rows top first, unlike Phaser.
+        const rect=([x,y,w,h]:readonly number[])=>'vec4('+[x,1-required(y),w,-required(h)].join(',')+')';
+        const materials=meadowMaterials(cut,required(tours[13]));
+        const uniforms=Object.entries(materials).map(([name,value])=>'#define '+name+' '+rect(value)).join('\n');
+        // One turn across the upper half, the band just above the landscape join
+        // below it. Sample the water between 125 and 425 rows below the sky.
+        const source=tourShader(3,false,false,false,[],'regate',true);
+        const shader=source.slice(0,source.indexOf('void main')).replace('vec3 plaza',`
+${uniforms}
+#define uRotation vec4(1.,0.,0.,1.)
+#define uView vec4(0.,1385.,212.,2872.)
+#define uLens vec4(318.,10.,0.,0.)
+#define uRiver vec4(.5,0.,.0007142857,.00202)
+vec3 plaza`)+`
+void main(){
+    float u=.5+.5*outTexCoord.x;
+    float z=2872./(125.+300.*outTexCoord.y);
+    vec2 w=vec2(z-10.,700.*outTexCoord.x*z/318.);
+    vec3 bay=atlas(${rect([2.5/2048,1-2.5/1078,2043/2048,-723/1078])},vec2(u,.862+.022*outTexCoord.y));
+    gl_FragColor=vec4(outTexCoord.y<0. ? bay : plaza(w,vec4(0.),10.,.01),1.);
+}`;
+        const path=join(dir,'water.frag');
+        writeFileSync(path,shader);
+        const fd=openSync(path,'r');
+        const pixels=execFileSync(binary,['public/derapage/spis/piste.webp'],{stdio:[fd,'pipe','pipe'],maxBuffer:2**21,
+            env:{...process.env,EGL_PLATFORM:'surfaceless',LIBGL_ALWAYS_SOFTWARE:'1'}});
+        closeSync(fd);
+        expect(pixels.length).toBe(512*512*4);
+        const mean=(start:number)=>{
+            let r=0,g=0,b=0;
+            for(let k=start;k<start+512*256*4;k+=4) {
+                r+=required(pixels[k]);
+                g+=required(pixels[k+1]);
+                b+=required(pixels[k+2]);
+            }
+            return {hue:Math.atan2(Math.sqrt(3)*(g-b),2*r-g-b)*180/Math.PI,
+                luminance:(.2126*r+.7152*g+.0722*b)/(512*256)};
+        };
+        const bay=mean(0),near=mean(512*256*4);
+        console.log({bay,near});
+        expect.soft(Math.abs(near.hue-bay.hue)).toBeLessThan(6);
+        expect(Math.abs(near.luminance-bay.luminance)).toBeLessThan(12);
+    } finally {
+        rmSync(dir,{recursive:true,force:true});
+    }
+});

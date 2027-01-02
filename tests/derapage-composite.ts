@@ -1,3 +1,4 @@
+import { spisShift } from '../src/games/derapage/spis';
 import { regateShift } from '../src/games/derapage/regate';
 import { bocageShift } from '../src/games/derapage/bocage';
 import { mountainShift } from '../src/games/derapage/mountain';
@@ -28,7 +29,7 @@ export function composite(dir:string,level:number,w:number,stations:number[],mod
 export function composite(dir:string,level:number,w:number,stations:number[],mode:boolean|'detail'|'shore'|'soil'|'empty'=false) {
     const sharp=mode===true || mode==='detail',soil=mode==='soil' || mode==='empty',shore=mode==='shore' || soil;
     const race=new Engine(level,28),track=race.track,course=required(tours[level]);
-    const full=level===12 || level===11 || level===10 || level===1 || level===4 || level===7 || level===8 || level===9 || level===27 || level===21 || sharp || level===29 || level===24;
+    const full=level===13 || level===12 || level===11 || level===10 || level===1 || level===4 || level===7 || level===8 || level===9 || level===27 || level===21 || sharp || level===29 || level===24;
     const keys=['piste',...course.places.map(p=>p.page),...(full ? ['obstacles'] : [])];
     const pages=new Map(keys.map(key=>{
         const atlas=JSON.parse(readFileSync('public/derapage/'+course.folder+'/'+key+'.json','utf8')) as Atlas;
@@ -44,13 +45,13 @@ export function composite(dir:string,level:number,w:number,stations:number[],mod
     const kartHalf=220*playerScale(w*3,h*3,3)*BEHIND/(FOCAL*zoom);
     const uploads:Uint8Array[]=[],atlas=Buffer.alloc(16*16*4);
     // The marsh grille is the start checker painted on the road.
-    const colors:Record<string,number[]>={bitume:[255,0,0],lattes:[255,255,0],or:[255,0,255],jade:[255,0,255],tablier:[255,255,0],vibreur:[0,255,0],rouge:[255,0,255],gravier:[255,0,255],braise:[255,0,255],bois:[255,0,255],dalles:[255,0,255],galets:[255,0,255],grille:level===12 || level===11 || level===10 || level===7 || level===9 ? [255,0,0] : [255,0,255],eau:[255,0,255],herbe:[255,0,255]};
+    const colors:Record<string,number[]>={bitume:[255,0,0],lattes:[255,255,0],or:[255,0,255],jade:[255,0,255],tablier:[255,255,0],vibreur:[0,255,0],rouge:[255,0,255],gravier:[255,0,255],braise:[255,0,255],bois:[255,0,255],dalles:[255,0,255],galets:[255,0,255],grille:level===13 || level===12 || level===11 || level===10 || level===7 || level===9 ? [255,0,0] : [255,0,255],eau:[255,0,255],herbe:[255,0,255]};
     // Cyan water, magenta exposed bank (including grass), blue scenery.
     if(shore && !soil) for(const key of ['or','jade','eau']) colors[key]=[0,255,255];
     // Empty ground includes moss, leaves and grass at every distance.
     // Flat landing meshes do not count as upright cover in this pass.
     if(mode==='empty') {
-        if(level===12) colors.or=colors.jade=colors.eau=[0,0,0];
+        if(level===13 || level===12) colors.or=colors.jade=colors.eau=[0,0,0];
         else if(level===11) colors.lattes=[255,0,255];
         else colors.eau=[0,0,0];
     } else if(soil && level===11) {
@@ -81,7 +82,7 @@ export function composite(dir:string,level:number,w:number,stations:number[],mod
     const commands:string[]=[];
     const views=stations.map(i=>{
         const p=required(track.points[i]),q=required(track.points[(i+1)%96]);
-        const camera={...p,...(level===12 ? {shift:regateShift(i,width)} : level===11 ? {shift:bocageShift(i,width)} : level===10 ? {shift:mountainShift(i,width)} : level===9 ? {shift:vineyardShift(i,width)} : level===7 ? {shift:marshShift(i,width)} : {}),angle:Math.atan2(q.y-p.y,q.x-p.x)};
+        const camera={...p,...(level===13 ? {shift:spisShift(i,width)} : level===12 ? {shift:regateShift(i,width)} : level===11 ? {shift:bocageShift(i,width)} : level===10 ? {shift:mountainShift(i,width)} : level===9 ? {shift:vineyardShift(i,width)} : level===7 ? {shift:marshShift(i,width)} : {}),angle:Math.atan2(q.y-p.y,q.x-p.x)};
         return {camera,along:required(track.distances[i])};
     });
     if(level===24) {
@@ -101,7 +102,7 @@ export function composite(dir:string,level:number,w:number,stations:number[],mod
         });
         const scene=tourBatches(track,course,pages,camera,along,width,0,false,zoom,kartHalf);
         if(full) {
-            const standard=level===12 ? ['tonneauPort',64.5,77.5] as const : level===11 ? ['soucheBocage',76.5,80.5] as const : level===10 ? ['soucheMontagne',65,68] as const : level===9 ? ['tonneauVigne',43.5,63.5] as const : level===7 ? ['soucheMarais',55.5,66.5] as const : level===4 ? ['bornePort',62.5,70.5] as const : level===1 ? ['borneOr',39.5,40.5] as const : level===8 ? ['soucheFleurie',56,66] as const : level===27 ? ['soucheAlpine',69.5,69.5] as const : level===21 ? ['buisObstacle',67.5,67.5] as const : level===23 ? ['pot',147/.91,226] as const :
+            const standard=level===13 ? ['tonneauSpi',70.5,81.5] as const : level===12 ? ['tonneauPort',64.5,77.5] as const : level===11 ? ['soucheBocage',76.5,80.5] as const : level===10 ? ['soucheMontagne',65,68] as const : level===9 ? ['tonneauVigne',43.5,63.5] as const : level===7 ? ['soucheMarais',55.5,66.5] as const : level===4 ? ['bornePort',62.5,70.5] as const : level===1 ? ['borneOr',39.5,40.5] as const : level===8 ? ['soucheFleurie',56,66] as const : level===27 ? ['soucheAlpine',69.5,69.5] as const : level===21 ? ['buisObstacle',67.5,67.5] as const : level===23 ? ['pot',147/.91,226] as const :
                 level===26 ? ['roche',67,79] as const : level===29 ? ['gresRouge',81,81] as const : ['bloc',80,81] as const;
             for(const tree of track.trees) {
                 const p=projectPoint(tree,camera);
@@ -126,7 +127,7 @@ export function composite(dir:string,level:number,w:number,stations:number[],mod
         // Perspective-correct UV and depth per corner. Use the actual
         // silhouettes so openings in arches and ledges remain transparent.
         // Falling petals, ripples and reflections are not upright cover.
-        const upright=(level===12 || level===11) && soil ? scene.filter(b=>b.depth!==1.9 && b.alpha!==.31 && !b.waterEffect) : scene;
+        const upright=(level===13 || level===12 || level===11) && soil ? scene.filter(b=>b.depth!==1.9 && b.alpha!==.31 && !b.waterEffect) : scene;
         const layers=upright.filter(b=>(mode!=='empty' || !b.floorDepths) && (full || b.depth<1.9) && b.indices.length).map(b=>{
             const xy:number[]=[];
             for(let j=0;j<b.indices.length;j+=4) {

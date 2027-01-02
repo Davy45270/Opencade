@@ -20,7 +20,7 @@ function axis(track:Track,index:number) {
 // Project each occupied rectangle on the same transverse plane. The two
 // posts and the hanging rope share a fade, even on an oblique approach.
 export function canyonSpan(track:Track,camera:Camera,index:number,name:string,atlas:Atlas,
-    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false,ribbon=false,frame=0,marsh=false,vineyard=false,spring=false,harbour=false) {
+    batch:Batch,left:number,right:number,reserve:number,zoom:number,red=false,wet=false,alpine=false,lavender=false,museum=false,cliff=false,ribbon=false,frame=0,marsh=false,vineyard=false,spring=false,harbour=false,sunset=false) {
     const point=axis(track,index);
     const a=point(0),b=point(1);
     const sign=Math.sign((b.y-a.y)*Math.cos(camera.angle)-(b.x-a.x)*Math.sin(camera.angle));
@@ -86,7 +86,7 @@ export function canyonSpan(track:Track,camera:Camera,index:number,name:string,at
     if((ribbon && name!=='arrivee') || (cliff && name==='pavillons')) {
         // Keep the entire painted cable between its own posts. In the
         // harbour a detached sliver used to run across the waterline.
-        panel(name,0,0,harbour ? 34 : ribbon ? 47 : 45,false);
+        panel(name,0,0,sunset ? 36 : harbour ? 34 : ribbon ? 47 : 45,false);
     } else if(lavender && name!=='arrivee') {
         // The quay carries flags on cables. At the hairpin the inner
         // bank folds behind the preceding wall, leaving no room for posts.

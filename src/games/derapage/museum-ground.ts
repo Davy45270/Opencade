@@ -20,12 +20,12 @@ export function planting(point:number,d:number) {
     return 128;
 }
 
-export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false,vineyard=false,mountain=false,bocage=false,regatta=false) {
+export function museumFragment(projectedField:string,range:number,cliff=false,ribbon=false,marsh=false,vineyard=false,mountain=false,bocage=false,regatta=false,sunset=false) {
     return `
 uniform vec4 uRotation,uPixel;
 uniform vec3 uDrift;
 
-${regatta ? harbourPaint : bocage ? springPaint : mountain ? mountainPaint : vineyard ? `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
+${regatta ? harbourPaint(sunset) : bocage ? springPaint : mountain ? mountainPaint : vineyard ? `vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     vec3 grain=atlas(uStone,w/2.3);
     vec3 gold=atlas(uSquare,w/16.+.18*grain.rg);
     vec3 litter=atlas(uRails,mat2(.12,.07,-.07,.12)*w+.09*gold.rg);
@@ -218,13 +218,30 @@ vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
 
 // Two painted wave fields travel at different angles. The smaller
 // ripples also displace the crests, keeping their edges out of phase.
-const harbourPaint=`
+const harbourPaint=(sunset:boolean)=>`
 vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     if(mark.g>.5) {
         vec3 stone=atlas(uStone,w/2.1);
         vec3 paving=atlas(uGrass,mat2(.31,.18,-.18,.31)*w+.035*stone.rg);
         return mix(paving,stone,.27);
     }
+    ${sunset ? `// Continue the cylindrical panorama along the same ray as the sky.
+    float z=dot(w-uCamera.xy,uRotation.xy)+uLens.y;
+    float x=dot(w-uCamera.xy,uRotation.zw)*uLens.x/z;
+    float inner=clamp(x,-uRiver.y,uRiver.y);
+    float ray=uRiver.x+atan(inner/uLens.x)/PI2+(x-inner)*uRiver.z;
+    float row=uView.w/z;
+    float nearWater=smoothstep(29.,103.,row);
+    // Stagger the short wavelets on long, gently bending swells.
+    vec2 p=vec2(x*.00165+dot(uCamera.xy,uRotation.zw)*.026,row*.0076);
+    p.y+=.022*sin(13.*p.x+row*.046)+.01*cos(29.*p.x-row*.023);
+    float wave=mix(atlas(uWater,p+vec2(uDrift.x,0.)).r,atlas(uWater,p+vec2(uDrift.y,0.)).r,uDrift.z);
+    float crest=atlas(uRails,p*vec2(2.7,1.9)+.013*wave).r;
+    vec3 sky=atlas(uSquare,vec2(ray+.014*nearWater*(wave-.45),
+        1.+(min(row,74.)-97.)*uRiver.w-.085*nearWater*crest));
+    vec3 copper=mix(vec3(.30,.105,.28),vec3(1.,.51,.29),smoothstep(.06,.68,wave));
+    vec3 sea=mix(sky,copper,.44*nearWater);
+    return sea+nearWater*smoothstep(1.49,1.88,crest+wave)*vec3(.57,.48,.21);` : `
     // Wrap an integral number of wave trains around the harbour.
     // The azimuth is periodic even across the negative x axis.
     float turn=atan(w.y,w.x)/PI2;
@@ -241,5 +258,5 @@ vec3 plaza(vec2 w,vec4 mark,float d,float aa) {
     sea=mix(sea,rollers,.79*smoothstep(.017,.036,aa));
     sea=mix(sea,offshore,.83*smoothstep(.045,.094,aa));
     sea=mix(sea,vec3(.10,.31,.57),.47*smoothstep(.19,.62,aa));
-    return mix(sea,surf,.35*(1.-smoothstep(1.,3.,d)));
+    return mix(sea,surf,.35*(1.-smoothstep(1.,3.,d)));`}
 }`;

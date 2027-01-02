@@ -22,6 +22,7 @@ export type Batch={page:string;vertices:number[];indices:number[];depth:number;a
     rockMap?:[number,number,number,number];
     arch?:boolean;
     light?:number;
+    warm?:boolean;
     plane?:{z:number[];wall:boolean;site:Site}};
 
 // Bound groups of adjacent alpha runs once per frame. The same UV

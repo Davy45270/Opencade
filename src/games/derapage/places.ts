@@ -1,3 +1,4 @@
+import { spis } from './spis';
 import { regate } from './regate';
 import { bocage } from './bocage';
 import { mountain } from './mountain';
@@ -150,7 +151,7 @@ function meadow():Tour {
 }
 
 // By circuit name: a tour follows its circuit through the catalogue.
-const factories={'La Grande ellipse':regate,'Les Coudes de cuivre':bocage,'Le Ruban plié':mountain,'La Clef des champs':vineyard,'Le Vent des plaines':marsh,'Les Deux horizons':ribbon,'Le Rocher':cliff,'Autour des Invalides':museum,'Les Trois replis':lavender,'Les Sept lacets':alpine,'La Terrasse des quais':rain,'Le Petit guidon':gorges,'La Combe des échos':canyon,'L’Anneau des vents':fair,'La Cour des arches':arches,'Bambou Express':park,'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
+const factories={'Le Bol incliné':spis,'La Grande ellipse':regate,'Les Coudes de cuivre':bocage,'Le Ruban plié':mountain,'La Clef des champs':vineyard,'Le Vent des plaines':marsh,'Les Deux horizons':ribbon,'Le Rocher':cliff,'Autour des Invalides':museum,'Les Trois replis':lavender,'Les Sept lacets':alpine,'La Terrasse des quais':rain,'Le Petit guidon':gorges,'La Combe des échos':canyon,'L’Anneau des vents':fair,'La Cour des arches':arches,'Bambou Express':park,'La Flèche des prés':meadow,'Les Docks clairs':docks,'Les Balcons de pierre':canals,'Volcan Turbo':caldera,'La Descente en ruban':summit};
 export const tours:Partial<Record<number,Tour>>={};
 for(const [name,create] of Object.entries(factories)) {
     const level=circuits.findIndex(c=>c.name===name);
@@ -327,7 +328,7 @@ export function castShadows(t:Track,tour:Tour,masks:Record<string,string>,field:
             const [index,name]=site,foot=layout(t,tour).get(site);
             if(!foot || tour.coast?.birds.includes(name)) continue;
             if(tour.sand==='regate' && name.startsWith('voile')) continue;
-            if(tour.sand==='regate' && name==='regate') continue;
+            if(tour.sand==='regate' && (name==='regate' || name==='spi')) continue;
             if(tour.sand==='regate' && name==='carenage') {
                 cast(index,name,31/halfWidth(t,index),26/halfWidth(t,index),2);
                 continue;

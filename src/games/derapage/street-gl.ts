@@ -117,7 +117,14 @@ void main(){
         gl_FragColor=vec4(mix(sandstone(p,detail),c.rgb/c.a,mural),1.)*paint.x;
     }else{
         if(c.a<.5) discard;
-        gl_FragColor=vec4(c.rgb*paint.y/c.a,1.)*paint.x;
+        // The offset tags backlit cloth. As the sun clears the loft,
+        // restore the full colour of the fabric.
+        vec3 light=vec3(paint.y);
+        if(paint.y>2.) {
+            float sun=paint.y-2.;
+            light=mix(vec3(.94,.68,.63),vec3(1.08),smoothstep(.51,1.08,sun));
+        }
+        gl_FragColor=vec4(c.rgb*light/c.a,1.)*paint.x;
     }
 }`;
 
@@ -196,14 +203,14 @@ export class StreetPass {
                     n=0;
                 };
                 for(let k=start;k<end;k++) {
-                    const {vertices,plane,rockDepths:rock,rockFootprint,rockMap:map,rockLimits:limits,edgeDepths,floorDepths,depth,alpha,light:shade=1}=required(list[k]);
+                    const {vertices,plane,rockDepths:rock,rockFootprint,rockMap:map,rockLimits:limits,edgeDepths,floorDepths,depth,alpha,warm,light:shade=1}=required(list[k]);
                     if(map && limits) {
                         if(n) flush();
                         gl.uniform4f(rockMap,...map);
                         gl.uniform4f(rockLimits,...limits);
                     }
                     const z=100/(depth-3)-1,depths=plane?.z ?? edgeDepths;
-                    const opacity=alpha ?? 1,light=rockFootprint ? -rockFootprint : plane?.wall ? .72 : shade;
+                    const opacity=alpha ?? 1,light=rockFootprint ? -rockFootprint : plane?.wall ? .72 : warm ? shade+2 : shade;
                     const data=this.data;
                     for(let i=0;i<vertices.length;i+=16) {
                         if(n===data.length) flush();
